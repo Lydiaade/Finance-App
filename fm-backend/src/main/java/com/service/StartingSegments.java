@@ -12,6 +12,7 @@ public final class StartingSegments {
     public static final String SAVINGS = "Savings";
     public static final String SALARY = "Salary";
     public static final String REPAYMENTS_FROM_OTHERS = "Repayments from others";
+    public static final String CREDIT_CARD_PAYMENT = "Credit card payment";
 
     public static final Map<String, List<String>> GROUPS = new LinkedHashMap<>();
 
@@ -26,7 +27,7 @@ public final class StartingSegments {
         GROUPS.put("Personal care", List.of("Hair", "Hygiene and health", "Pampering"));
         GROUPS.put("Home and learning", List.of("Home and property", "Learning and development"));
         GROUPS.put("Other", List.of("Cultural expenses", "Cash withdrawal", REPAYMENTS_FROM_OTHERS,
-                "Extra student loan payments", "Credit card payment", "Other"));
+                "Extra student loan payments", CREDIT_CARD_PAYMENT, "Other"));
         GROUPS.put(SAVINGS, List.of("Savings", "Investments"));
     }
 

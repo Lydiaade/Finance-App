@@ -12,7 +12,7 @@ function jsonResponse(status, body) {
   });
 }
 
-function dashboardFor(month, { uncategorised = [], spending = 230 } = {}) {
+function dashboardFor(month, { uncategorised = [], typeChecks = [], spending = 230 } = {}) {
   return {
     month,
     summary: {
@@ -33,6 +33,7 @@ function dashboardFor(month, { uncategorised = [], spending = 230 } = {}) {
       },
     ],
     uncategorised,
+    typeChecks,
   };
 }
 
@@ -136,6 +137,24 @@ test("categorising a transaction reloads the month", async () => {
   expect(dashboardCalls()).toHaveLength(2);
   expect(screen.getByRole("heading", { name: "Uncategorised (0)" })).toBeInTheDocument();
   expect(screen.getByText("£226.80")).toBeInTheDocument();
+});
+
+test("lists savings moves and card payments that aren't marked as transfers", async () => {
+  const cardPayment = { ...coffee, id: 12, paid_to: "BARCLAYCARD", amount: -300, segment: "Credit card payment" };
+  setupFetchMock((month) => jsonResponse(200, dashboardFor(month, { typeChecks: [cardPayment] })));
+
+  await renderPage();
+
+  expect(screen.getByRole("heading", { name: "Check these are transfers (1)" })).toBeInTheDocument();
+  expect(screen.getByRole("combobox", { name: "Type for transaction 12" })).toHaveValue("SPENDING");
+});
+
+test("shows no transfer checks when there are none", async () => {
+  setupFetchMock();
+
+  await renderPage();
+
+  expect(screen.queryByRole("heading", { name: /Check these are transfers/ })).not.toBeInTheDocument();
 });
 
 test("shows an error with a retry when the month can't load", async () => {

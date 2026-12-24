@@ -52,6 +52,32 @@ test("a segment without a budget shows its actual and dashes", () => {
   expect(other.queryByRole("progressbar")).not.toBeInTheDocument();
 });
 
+test("a refund bigger than the spending shows a negative actual and an empty bar", () => {
+  render(
+    <BudgetTable
+      groups={[{ groupId: 1, groupName: "Leisure", segments: [{ segmentId: 7, segmentName: "Hobbies", actual: -20, budget: 100, carriedOver: 0 }] }]}
+      includeCarryOver
+    />
+  );
+
+  const hobbies = within(rowFor("Hobbies"));
+  expect(hobbies.getByText("-£20.00")).toBeInTheDocument();
+  expect(hobbies.getByText("£120.00")).toBeInTheDocument();
+  expect(hobbies.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "0");
+});
+
+test("saving more than planned is not shown as overspending", () => {
+  render(
+    <BudgetTable
+      groups={[{ groupId: 11, groupName: "Savings", segments: [{ segmentId: 8, segmentName: "Savings", actual: 600, budget: 500, carriedOver: 0 }] }]}
+      includeCarryOver={false}
+    />
+  );
+
+  const saved = within(rowFor("Savings")).getByText("£100.00 more than planned");
+  expect(saved).not.toHaveClass("text-danger");
+});
+
 test("says so when there is nothing to show", () => {
   render(<BudgetTable groups={[]} includeCarryOver />);
 

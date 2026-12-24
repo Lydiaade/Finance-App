@@ -9,6 +9,7 @@ public record MonthlyDashboardResponse(
         YearMonth month,
         MonthSummaryResponse summary,
         List<BudgetGroupResponse> groups,
-        List<Transaction> uncategorised
+        List<Transaction> uncategorised,
+        List<Transaction> typeChecks
 ) {
 }

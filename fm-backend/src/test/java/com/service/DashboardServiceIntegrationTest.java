@@ -243,6 +243,57 @@ class DashboardServiceIntegrationTest {
     }
 
     @Test
+    void theBudgetLinesAlwaysAddUpToSpendingTitheAndSaved() {
+        add("2026-03-01", "2500", "Salary", TransactionType.INCOME);
+        add("2026-03-02", "40", "Gifts received", TransactionType.SPENDING);
+        add("2026-03-03", "-250", "Tithe", TransactionType.SPENDING);
+        add("2026-03-04", "-10", "Hobbies", TransactionType.SPENDING);
+        add("2026-03-05", "30", "Hobbies", TransactionType.SPENDING);
+        add("2026-03-06", "50", "Repayments from others", TransactionType.INCOME);
+        add("2026-03-07", "-500", "Savings", TransactionType.TRANSFER);
+        add("2026-03-08", "-12", "Undefined", TransactionType.SPENDING);
+        Transaction refund = new Transaction(LocalDate.of(2026, 3, 9), current, new BigDecimal("15"), "Card Purchase", "SHOP", "");
+        refund.setSegment("Supermarket");
+        transactionRepository.save(refund);
+
+        MonthlyDashboardResponse dashboard = dashboardService.getMonth(MARCH);
+
+        BigDecimal lineTotal = dashboard.groups().stream()
+                .flatMap(group -> group.segments().stream())
+                .map(SegmentBudgetLineResponse::actual)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        MonthSummaryResponse summary = dashboard.summary();
+        assertMoney(summary.spending().add(summary.tithe()).add(summary.saved()).toPlainString(), lineTotal);
+        assertMoney("-113", summary.spending());
+        assertMoney("-40", line(dashboard, "Gifts received").actual());
+        assertMoney("-20", line(dashboard, "Hobbies").actual());
+        assertMoney("-50", line(dashboard, "Repayments from others").actual());
+        assertMoney("-15", line(dashboard, "Supermarket").actual());
+    }
+
+    @Test
+    void aTransferInTheGivingGroupIsNotTithe() {
+        add("2026-03-03", "-250", "Tithe", TransactionType.TRANSFER);
+
+        assertMoney("0", dashboardService.getMonth(MARCH).summary().tithe());
+    }
+
+    @Test
+    void savingsAndCardPaymentsNotTypedAsTransfersAreListedForChecking() {
+        Transaction savingsAsSpending = add("2026-03-02", "-500", "Savings", TransactionType.SPENDING);
+        Transaction cardAsSpending = add("2026-03-01", "-300", "Credit card payment", TransactionType.SPENDING);
+        add("2026-03-03", "-200", "Investments", TransactionType.TRANSFER);
+        add("2026-03-04", "-40", "Supermarket", TransactionType.SPENDING);
+
+        MonthlyDashboardResponse dashboard = dashboardService.getMonth(MARCH);
+
+        assertEquals(List.of(cardAsSpending.getId(), savingsAsSpending.getId()),
+                dashboard.typeChecks().stream().map(Transaction::getId).toList());
+        assertMoney("840", dashboard.summary().spending());
+        assertMoney("200", dashboard.summary().saved());
+    }
+
+    @Test
     void theUsersOwnUngroupedSegmentsAreShownUnderUngrouped() {
         segmentService.getOrCreateSegment("Dog");
         add("2026-03-05", "-60", "Dog", TransactionType.SPENDING);

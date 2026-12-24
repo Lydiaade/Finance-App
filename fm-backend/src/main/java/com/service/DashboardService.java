@@ -72,6 +72,8 @@ public class DashboardService {
         // Spending, tithe and saved per segment name and month, for budget lines and carry-over.
         Map<String, Map<YearMonth, BigDecimal>> budgetedActuals = new HashMap<>();
         List<Transaction> uncategorised = new ArrayList<>();
+        List<Transaction> typeChecks = new ArrayList<>();
+        Map<String, String> displayNames = new HashMap<>();
 
         for (Transaction transaction : transactionRepository.findAllWithAccountByDateBetween(from, month.atEndOfMonth())) {
             YearMonth transactionMonth = YearMonth.from(transaction.getDate());
@@ -80,21 +82,40 @@ public class DashboardService {
                     && contribution.get().bucket() != Bucket.OTHER_INCOME) {
                 budgetedActuals.computeIfAbsent(key(transaction.getSegment()), name -> new HashMap<>())
                         .merge(transactionMonth, contribution.get().amount(), BigDecimal::add);
+                displayNames.putIfAbsent(key(transaction.getSegment()), transaction.getSegment());
             }
             if (transactionMonth.equals(month)) {
                 contribution.ifPresent(c -> totals.merge(c.bucket(), c.amount(), BigDecimal::add));
                 if (UNDEFINED_SEGMENT_NAME.equalsIgnoreCase(transaction.getSegment())) {
                     uncategorised.add(transaction);
                 }
+                if (shouldBeTransfer(transaction, segmentsByName)) {
+                    typeChecks.add(transaction);
+                }
             }
         }
-        uncategorised.sort(Comparator.comparing(Transaction::getDate).thenComparing(Transaction::getId));
+        Comparator<Transaction> byDate = Comparator.comparing(Transaction::getDate).thenComparing(Transaction::getId);
+        uncategorised.sort(byDate);
+        typeChecks.sort(byDate);
 
         return new MonthlyDashboardResponse(
                 month,
                 summarise(totals),
-                buildGroups(month, segments, budgetsBySegment, budgetedActuals),
-                uncategorised);
+                buildGroups(month, segments, budgetsBySegment, budgetedActuals, displayNames),
+                uncategorised,
+                typeChecks);
+    }
+
+    // Moves to savings and card payments only work out right as transfers; typed as spending or
+    // income they'd be counted as that instead, so the dashboard lists them for checking.
+    private boolean shouldBeTransfer(Transaction transaction, Map<String, Segment> segmentsByName) {
+        if (transaction.getType() == TransactionType.TRANSFER) {
+            return false;
+        }
+        Segment segment = segmentsByName.get(key(transaction.getSegment()));
+        boolean savings = segment != null && segment.getGroup() != null
+                && StartingSegments.SAVINGS.equalsIgnoreCase(segment.getGroup().getName());
+        return savings || StartingSegments.CREDIT_CARD_PAYMENT.equalsIgnoreCase(transaction.getSegment());
     }
 
     // Tithe is kept apart from spending (rule 1). Money others pay back reduces spending (rule 2).
@@ -140,10 +161,12 @@ public class DashboardService {
     }
 
     // Every group except Income, in order, listing segments that have a budget or any activity.
-    // Ungrouped segments and uncategorised spending come last.
+    // Ungrouped segments come last, then any other activity (such as a refund on an income
+    // segment), so the lines always add up to spending, tithe and saved.
     private List<BudgetGroupResponse> buildGroups(YearMonth month, List<Segment> segments,
                                                   Map<Integer, List<SegmentBudget>> budgetsBySegment,
-                                                  Map<String, Map<YearMonth, BigDecimal>> budgetedActuals) {
+                                                  Map<String, Map<YearMonth, BigDecimal>> budgetedActuals,
+                                                  Map<String, String> displayNames) {
         List<BudgetGroupResponse> groups = new ArrayList<>();
         for (SegmentGroup group : segmentGroupRepository.findAllByOrderByPositionAsc()) {
             if (StartingSegments.INCOME.equalsIgnoreCase(group.getName())) {
@@ -158,6 +181,21 @@ public class DashboardService {
 
         List<SegmentBudgetLineResponse> ungrouped = linesFor(month, segments, budgetsBySegment, budgetedActuals,
                 segment -> segment.getGroup() == null);
+        Set<String> listed = new HashSet<>();
+        for (BudgetGroupResponse group : groups) {
+            group.segments().forEach(line -> listed.add(key(line.segmentName())));
+        }
+        ungrouped.forEach(line -> listed.add(key(line.segmentName())));
+        List<SegmentBudgetLineResponse> otherActivity = new ArrayList<>();
+        for (Map.Entry<String, Map<YearMonth, BigDecimal>> entry : budgetedActuals.entrySet()) {
+            BigDecimal actual = entry.getValue().getOrDefault(month, BigDecimal.ZERO);
+            if (!listed.contains(entry.getKey()) && !key(UNDEFINED_SEGMENT_NAME).equals(entry.getKey()) && actual.signum() != 0) {
+                otherActivity.add(new SegmentBudgetLineResponse(null, displayNames.get(entry.getKey()), actual, null, BigDecimal.ZERO));
+            }
+        }
+        otherActivity.sort(Comparator.comparing(SegmentBudgetLineResponse::segmentName, String.CASE_INSENSITIVE_ORDER));
+        ungrouped.addAll(otherActivity);
+
         BigDecimal uncategorisedActual = actualFor(budgetedActuals, UNDEFINED_SEGMENT_NAME, month);
         if (uncategorisedActual.signum() != 0) {
             ungrouped.add(new SegmentBudgetLineResponse(null, UNCATEGORISED_LINE_NAME, uncategorisedActual, null, BigDecimal.ZERO));

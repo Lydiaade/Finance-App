@@ -30,7 +30,7 @@ class DashboardControllerTest {
     private MonthlyDashboardResponse emptyMonth(YearMonth month) {
         BigDecimal zero = BigDecimal.ZERO;
         return new MonthlyDashboardResponse(month,
-                new MonthSummaryResponse(zero, zero, zero, zero, zero, zero, zero, null), List.of(), List.of());
+                new MonthSummaryResponse(zero, zero, zero, zero, zero, zero, zero, null), List.of(), List.of(), List.of());
     }
 
     @Test

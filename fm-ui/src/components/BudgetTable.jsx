@@ -6,14 +6,16 @@ function available(line, includeCarryOver) {
   return Number(line.budget) + (includeCarryOver ? Number(line.carriedOver) : 0);
 }
 
-function BudgetLine({ line, includeCarryOver }) {
+// Going past a savings budget means saving more than planned, which isn't a problem.
+function BudgetLine({ line, includeCarryOver, isSavings }) {
   const availableAmount = available(line, includeCarryOver);
   const left = availableAmount === null ? null : availableAmount - Number(line.actual);
   const percentUsed =
     availableAmount === null || availableAmount <= 0
       ? null
-      : Math.min(100, (Number(line.actual) / availableAmount) * 100);
-  const overspent = left !== null && left < 0;
+      : Math.min(100, Math.max(0, (Number(line.actual) / availableAmount) * 100));
+  const overspent = left !== null && left < 0 && !isSavings;
+  const overSaved = left !== null && left < 0 && isSavings;
 
   return (
     <tr>
@@ -27,12 +29,18 @@ function BudgetLine({ line, includeCarryOver }) {
       <td>{availableAmount === null ? "—" : formatMoney(availableAmount)}</td>
       <td>{formatMoney(line.actual)}</td>
       <td className={overspent ? "text-danger fw-bold" : ""}>
-        {left === null ? "—" : overspent ? `${formatMoney(-left)} over` : formatMoney(left)}
+        {left === null
+          ? "—"
+          : overspent
+          ? `${formatMoney(-left)} over`
+          : overSaved
+          ? `${formatMoney(-left)} more than planned`
+          : formatMoney(left)}
       </td>
       <td style={{ minWidth: "6rem" }}>
         {percentUsed !== null && (
           <ProgressBar
-            now={overspent ? 100 : percentUsed}
+            now={overspent || overSaved ? 100 : percentUsed}
             variant={overspent ? "danger" : percentUsed > 90 ? "warning" : "success"}
             aria-label={`${line.segmentName}: ${Math.round(percentUsed)}% of budget used`}
           />
@@ -71,6 +79,7 @@ function BudgetTable({ groups, includeCarryOver }) {
               key={line.segmentId ?? line.segmentName}
               line={line}
               includeCarryOver={includeCarryOver}
+              isSavings={group.groupName === "Savings"}
             />
           ))}
         </tbody>

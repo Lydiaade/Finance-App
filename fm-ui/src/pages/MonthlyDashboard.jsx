@@ -81,6 +81,19 @@ function MonthlyDashboard() {
             <BudgetTable groups={dashboard.groups} includeCarryOver={includeCarryOver} />
           </section>
 
+          {dashboard.typeChecks.length > 0 && (
+            <section aria-labelledby="type-checks-heading" className="mt-4">
+              <h2 id="type-checks-heading" className="h4">
+                Check these are transfers ({dashboard.typeChecks.length})
+              </h2>
+              <p>
+                Moves to savings and credit card payments only count correctly as transfers. These
+                are marked as income or spending, so they&apos;re counted that way for now.
+              </p>
+              <TransactionTable items={dashboard.typeChecks} onTransactionChanged={load} />
+            </section>
+          )}
+
           <section aria-labelledby="uncategorised-heading" className="mt-4">
             <h2 id="uncategorised-heading" className="h4">
               Uncategorised ({dashboard.uncategorised.length})
