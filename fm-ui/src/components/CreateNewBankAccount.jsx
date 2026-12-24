@@ -59,7 +59,10 @@ class CurrentAccountOverview extends Component {
       sortCode: this.state.account.sortCode.join("-"),
       accountNumber: this.state.account.accountNumber,
       accountBank: this.state.account.bankName,
-      currentBalance: parseInt(this.state.account.currentBalance),
+      currentBalance:
+        this.state.account.currentBalance === ""
+          ? null
+          : Number(this.state.account.currentBalance),
       balanceDate: this.state.account.balanceDate,
       currency: this.state.account.currency,
       isMainAccount: this.state.account.isMainAccount,
@@ -352,6 +355,7 @@ class CurrentAccountOverview extends Component {
             <Col sm={8}>
               <input
                 type="number"
+                step="0.01"
                 className="form-control"
                 name="Current Balance"
                 value={this.state.account.currentBalance}
