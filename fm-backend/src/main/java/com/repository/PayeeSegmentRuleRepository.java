@@ -34,4 +34,8 @@ public interface PayeeSegmentRuleRepository extends JpaRepository<PayeeSegmentRu
     // pointing at the deleted segment's name, so a stale rule can't silently reintroduce a segment
     // name that's no longer selectable on the next CSV import/manual add.
     long deleteAllBySegment(String segment);
+
+    List<PayeeSegmentRule> findAllBySegmentIgnoreCase(String segment);
+
+    long deleteAllBySegmentIgnoreCase(String segment);
 }

@@ -16,4 +16,6 @@ public interface SegmentBudgetRepository extends JpaRepository<SegmentBudget, In
     Optional<SegmentBudget> findBySegment_IdAndStartMonth(int segmentId, LocalDate startMonth);
 
     long deleteAllBySegment_Id(int segmentId);
+
+    List<SegmentBudget> findAllBySegment_IdOrderByStartMonthAsc(int segmentId);
 }

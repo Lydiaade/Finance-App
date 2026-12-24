@@ -2,9 +2,12 @@ package com.service;
 
 import com.dto.PayeeSegmentRule;
 import com.dto.Segment;
+import com.dto.SegmentBudget;
 import com.dto.SegmentGroup;
 import com.dto.SegmentRole;
 import com.dto.Transaction;
+import com.dto.response.MergePreviewResponse;
+import com.dto.response.MergeSegmentResponse;
 import com.dto.response.RenameSegmentResponse;
 import com.dto.response.SegmentUsageResponse;
 import com.repository.PayeeSegmentRuleRepository;
@@ -17,13 +20,16 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.FileNotFoundException;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
 @Service
 public class SegmentService {
 
-    private static final String UNDEFINED_SEGMENT_NAME = "Undefined";
 
     @Autowired
     private SegmentRepository segmentRepository;
@@ -40,8 +46,12 @@ public class SegmentService {
     @Autowired
     private SegmentBudgetRepository segmentBudgetRepository;
 
-    // Runs once, while no groups exist, so segments the user later renames or deletes don't come
-    // back. Reuses existing segments by name (ignoring case) and puts them into their group.
+    @Autowired
+    private BudgetService budgetService;
+
+    // Runs while no groups exist, which in practice means once, on the first startup, so segments
+    // the user later renames or deletes don't come back (unless every group is deleted). Reuses
+    // existing segments by name (ignoring case) and puts them into their group.
     @Transactional
     public void ensureStartingSegments() {
         if (segmentGroupRepository.count() > 0) {
@@ -111,14 +121,38 @@ public class SegmentService {
         return segmentRepository.findAll();
     }
 
-    public void addSegment(Segment segment) {
-        segmentRepository.save(segment);
+    // The Segments page's add box: unlike getOrCreateSegment, an existing name is an error here.
+    @Transactional
+    public Segment addSegment(String name) {
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("Segment name is required");
+        }
+        String trimmed = name.trim();
+        if (!segmentRepository.findAllByNameIgnoreCaseOrderByIdAsc(trimmed).isEmpty()) {
+            throw new IllegalArgumentException("A segment named '" + trimmed + "' already exists");
+        }
+        return segmentRepository.save(new Segment(trimmed));
     }
 
-    // FM-19: backs the two new "create inline" affordances (inline segment edit,
-    // AddTransactionForm's "+ Add new segment") - deliberately NOT wired into addSegment()/the
-    // existing POST /segments/segment flow, which stays a bare save with zero dedup
-    // (SegmentContainer.jsx's existing add-flow is unchanged by this ticket - AC-12/Flag F4).
+    // What a merge would move, so it can be shown before confirming. monthlyBudget is the source's
+    // budget this month, or null if it has none.
+    public MergePreviewResponse previewMerge(int segmentId) throws FileNotFoundException {
+        Segment segment = getSegmentOrThrow(segmentId);
+        BigDecimal monthlyBudget = null;
+        LocalDate thisMonth = YearMonth.now().atDay(1);
+        for (SegmentBudget budget : segmentBudgetRepository.findAllBySegment_IdOrderByStartMonthAsc(segmentId)) {
+            if (!budget.getStartMonth().isAfter(thisMonth)) {
+                monthlyBudget = budget.getMonthlyAmount().signum() == 0 ? null : budget.getMonthlyAmount();
+            }
+        }
+        return new MergePreviewResponse(
+                (int) transactionRepository.countBySegmentIgnoreCase(segment.getName()),
+                payeeSegmentRuleRepository.findAllBySegmentIgnoreCase(segment.getName()).size(),
+                monthlyBudget);
+    }
+
+    // FM-19: backs the two "create inline" affordances (inline segment edit, AddTransactionForm's
+    // "+ Add new segment"), which reuse an existing segment rather than rejecting the name.
     // Case-insensitive: typing "groceries" when "Groceries" already exists reuses the existing
     // row (and its stored casing) rather than creating a duplicate.
     public Segment getOrCreateSegment(String name) {
@@ -135,7 +169,7 @@ public class SegmentService {
     // name - zero side effects.
     public SegmentUsageResponse getSegmentUsage(int segmentId) throws FileNotFoundException {
         Segment segment = getSegmentOrThrow(segmentId);
-        long count = transactionRepository.countBySegment(segment.getName());
+        long count = transactionRepository.countBySegmentIgnoreCase(segment.getName());
         return new SegmentUsageResponse((int) count);
     }
 
@@ -166,13 +200,13 @@ public class SegmentService {
         segment.setName(trimmedName);
         segment = segmentRepository.save(segment);
 
-        List<Transaction> transactions = transactionRepository.findAllBySegment(oldName);
+        List<Transaction> transactions = transactionRepository.findAllBySegmentIgnoreCase(oldName);
         for (Transaction transaction : transactions) {
             transaction.setSegment(trimmedName);
         }
         transactionRepository.saveAll(transactions);
 
-        List<PayeeSegmentRule> rules = payeeSegmentRuleRepository.findAllBySegment(oldName);
+        List<PayeeSegmentRule> rules = payeeSegmentRuleRepository.findAllBySegmentIgnoreCase(oldName);
         for (PayeeSegmentRule rule : rules) {
             rule.setSegment(trimmedName);
         }
@@ -181,29 +215,127 @@ public class SegmentService {
         return new RenameSegmentResponse(segment, transactions.size(), rules.size());
     }
 
-    // FM-19 follow-up: deleting a segment must not delete the transactions that used it - instead
-    // every Transaction.segment value currently equal to this segment's name is reset back to
-    // "Undefined". Also removes every PayeeSegmentRule row pointing at this segment's name,
-    // unconditionally (even when the transaction usage count is zero) - otherwise a stale rule
-    // could silently reintroduce a segment name that's no longer a selectable Segment on the next
-    // CSV import/manual add. This rule-cleanup step is a judgment call, not explicitly requested by
-    // the ticket - flagged for confirmation. Atomic: reset, rule cleanup, and the Segment row
-    // deletion itself all commit or roll back together.
+    // Only unused segments can be deleted, so transactions never silently become uncategorised;
+    // a segment in use can be merged or archived instead. Its budgets and payee rules go with it.
     @Transactional
     public void deleteSegment(int segmentId) throws FileNotFoundException {
         Segment segment = getSegmentOrThrow(segmentId);
-        String name = segment.getName();
+        long usage = transactionRepository.countBySegmentIgnoreCase(segment.getName());
+        if (usage > 0) {
+            throw new IllegalArgumentException("'" + segment.getName() + "' is used by " + usage + " transaction"
+                    + (usage == 1 ? "" : "s") + ". Merge it into another segment or archive it instead.");
+        }
+        payeeSegmentRuleRepository.deleteAllBySegmentIgnoreCase(segment.getName());
+        segmentBudgetRepository.deleteAllBySegment_Id(segmentId);
+        segmentRepository.delete(segment);
+    }
 
-        List<Transaction> transactions = transactionRepository.findAllBySegment(name);
+    // Moves the source's transactions, payee rules and budgets to the target, then deletes the
+    // source. The target keeps its own name, group and role.
+    @Transactional
+    public MergeSegmentResponse mergeSegment(int sourceId, Integer targetId) throws FileNotFoundException {
+        if (targetId == null) {
+            throw new IllegalArgumentException("Choose a segment to merge into");
+        }
+        if (targetId == sourceId) {
+            throw new IllegalArgumentException("A segment can't be merged into itself");
+        }
+        Segment source = getSegmentOrThrow(sourceId);
+        Segment target = getSegmentOrThrow(targetId);
+        if (target.isArchived()) {
+            throw new IllegalArgumentException("Unarchive '" + target.getName() + "' before merging into it");
+        }
+
+        List<Transaction> transactions = transactionRepository.findAllBySegmentIgnoreCase(source.getName());
         for (Transaction transaction : transactions) {
-            transaction.setSegment(UNDEFINED_SEGMENT_NAME);
+            transaction.setSegment(target.getName());
         }
         transactionRepository.saveAll(transactions);
 
-        payeeSegmentRuleRepository.deleteAllBySegment(name);
-        segmentBudgetRepository.deleteAllBySegment_Id(segmentId);
+        List<PayeeSegmentRule> rules = payeeSegmentRuleRepository.findAllBySegmentIgnoreCase(source.getName());
+        for (PayeeSegmentRule rule : rules) {
+            rule.setSegment(target.getName());
+        }
+        payeeSegmentRuleRepository.saveAll(rules);
 
-        segmentRepository.delete(segment);
+        budgetService.mergeBudgets(source, target);
+        segmentRepository.delete(source);
+        return new MergeSegmentResponse(target, transactions.size(), rules.size());
+    }
+
+    @Transactional
+    public Segment setArchived(int segmentId, boolean archived) throws FileNotFoundException {
+        Segment segment = getSegmentOrThrow(segmentId);
+        segment.setArchived(archived);
+        return segmentRepository.save(segment);
+    }
+
+    @Transactional
+    public SegmentGroup createGroup(String name) {
+        String trimmed = requireGroupName(name);
+        segmentGroupRepository.findByNameIgnoreCase(trimmed).ifPresent(existing -> {
+            throw new IllegalArgumentException("A group named '" + existing.getName() + "' already exists");
+        });
+        int position = segmentGroupRepository.findAllByOrderByPositionAsc().stream()
+                .mapToInt(SegmentGroup::getPosition).max().orElse(-1) + 1;
+        return segmentGroupRepository.save(new SegmentGroup(trimmed, position));
+    }
+
+    @Transactional
+    public SegmentGroup renameGroup(int groupId, String name) throws FileNotFoundException {
+        String trimmed = requireGroupName(name);
+        SegmentGroup group = getGroupOrThrow(groupId);
+        segmentGroupRepository.findByNameIgnoreCaseAndIdNot(trimmed, groupId).ifPresent(existing -> {
+            throw new IllegalArgumentException("A group named '" + existing.getName() + "' already exists");
+        });
+        group.setName(trimmed);
+        return segmentGroupRepository.save(group);
+    }
+
+    // Swaps the group with its neighbour; moving the first group up or the last down does nothing.
+    @Transactional
+    public List<SegmentGroup> moveGroup(int groupId, String direction) throws FileNotFoundException {
+        if (!"up".equals(direction) && !"down".equals(direction)) {
+            throw new IllegalArgumentException("Direction must be up or down");
+        }
+        getGroupOrThrow(groupId);
+        List<SegmentGroup> groups = new ArrayList<>(segmentGroupRepository.findAllByOrderByPositionAsc());
+        int index = -1;
+        for (int i = 0; i < groups.size(); i++) {
+            if (groups.get(i).getId() == groupId) {
+                index = i;
+            }
+        }
+        int other = "up".equals(direction) ? index - 1 : index + 1;
+        if (other >= 0 && other < groups.size()) {
+            groups.add(other, groups.remove(index));
+            for (int i = 0; i < groups.size(); i++) {
+                groups.get(i).setPosition(i);
+            }
+            segmentGroupRepository.saveAll(groups);
+        }
+        return segmentGroupRepository.findAllByOrderByPositionAsc();
+    }
+
+    @Transactional
+    public void deleteGroup(int groupId) throws FileNotFoundException {
+        SegmentGroup group = getGroupOrThrow(groupId);
+        if (segmentRepository.countByGroup_Id(groupId) > 0) {
+            throw new IllegalArgumentException("Move this group's segments to another group before deleting it");
+        }
+        segmentGroupRepository.delete(group);
+    }
+
+    private String requireGroupName(String name) {
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("Group name is required");
+        }
+        return name.trim();
+    }
+
+    private SegmentGroup getGroupOrThrow(int groupId) throws FileNotFoundException {
+        return segmentGroupRepository.findById(groupId)
+                .orElseThrow(() -> new FileNotFoundException("This group does not exist"));
     }
 
     private Segment getSegmentOrThrow(int segmentId) throws FileNotFoundException {

@@ -5,7 +5,8 @@ import "bootstrap/dist/css/bootstrap.min.css";
 import SegmentContainer from "../components/SegmentContainer";
 import PayeeRules from "../components/PayeeRules";
 import { Alert } from "react-bootstrap";
-import { fetchSegmentGroups } from "../helpers/segments";
+import { activeSegments, fetchSegmentGroups } from "../helpers/segments";
+import GroupManager from "../components/GroupManager";
 import { fetchBudgets } from "../helpers/budgets";
 
 class TransactionsPage extends Component {
@@ -18,11 +19,27 @@ class TransactionsPage extends Component {
 
   componentDidMount() {
     this.getSegments();
+    this.getGroups();
+    this.getBudgets();
+  }
+
+  getGroups = () => {
     fetchSegmentGroups()
       .then((groups) => this.setState({ groups }))
       .catch((error) => this.setState({ loadError: error.message }));
+  };
+
+  // Group changes alter what each segment shows (its group's name and order), so reload both.
+  handleGroupsChanged = () => {
+    this.getGroups();
+    this.getSegments();
+  };
+
+  // A merge moves transactions, rules and budgets and deletes a segment, so reload everything.
+  handleSegmentsMerged = () => {
+    this.getSegments();
     this.getBudgets();
-  }
+  };
 
   getBudgets = () => {
     fetchBudgets()
@@ -82,9 +99,18 @@ class TransactionsPage extends Component {
                 budgets={this.state.budgets}
                 onSegmentChanged={this.handleSegmentChanged}
                 onBudgetsChanged={this.getBudgets}
+                onSegmentsMerged={this.handleSegmentsMerged}
+                onSegmentAdded={(segment) =>
+                  this.setState((prevState) => ({ segmentData: [...prevState.segmentData, segment] }))
+                }
               />
             </div>
-            <PayeeRules segments={this.state.segmentData} />
+            <GroupManager
+              groups={this.state.groups}
+              segments={this.state.segmentData}
+              onGroupsChanged={this.handleGroupsChanged}
+            />
+            <PayeeRules segments={activeSegments(this.state.segmentData)} />
           </main>
         </React.Fragment>
       </div>

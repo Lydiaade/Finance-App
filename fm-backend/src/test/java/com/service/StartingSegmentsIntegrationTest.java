@@ -52,7 +52,7 @@ class StartingSegmentsIntegrationTest {
         List<SegmentGroup> groups = segmentService.getGroups();
         assertEquals(List.copyOf(StartingSegments.GROUPS.keySet()), groups.stream().map(SegmentGroup::getName).toList());
         assertEquals(startingSegmentCount(), segmentRepository.count());
-        assertEquals("Food", segmentNamed("Supermarket").getGroup().getName());
+        assertEquals("Essentials", segmentNamed("Supermarket").getGroup().getName());
         assertEquals("Savings", segmentNamed("Investments").getGroup().getName());
         assertEquals("Other", segmentNamed("Credit card payment").getGroup().getName());
     }
@@ -62,7 +62,7 @@ class StartingSegmentsIntegrationTest {
         segmentService.ensureStartingSegments();
 
         assertEquals(SegmentRole.TAKE_HOME_PAY, segmentNamed("Salary").getRole());
-        assertEquals(SegmentRole.OTHER_INCOME, segmentNamed("Gifts received").getRole());
+        assertEquals(SegmentRole.OTHER_INCOME, segmentNamed("Other income").getRole());
         assertEquals(SegmentRole.GIVING, segmentNamed("Tithe").getRole());
         assertEquals(SegmentRole.SPENDING, segmentNamed("Supermarket").getRole());
         assertEquals(SegmentRole.REPAYMENT, segmentNamed("Repayments from others").getRole());
@@ -137,7 +137,7 @@ class StartingSegmentsIntegrationTest {
         segmentService.setSegmentRole(pot.getId(), SegmentRole.TRANSFER_ONLY);
 
         assertEquals(SegmentRole.TRANSFER_ONLY, segmentService.setSegmentGroup(pot.getId(), groupId("Savings")).getRole());
-        assertEquals(SegmentRole.GIVING, segmentService.setSegmentGroup(segmentNamed("Tithe").getId(), groupId("Bills")).getRole());
+        assertEquals(SegmentRole.GIVING, segmentService.setSegmentGroup(segmentNamed("Tithe").getId(), groupId("Essentials")).getRole());
     }
 
     @Test
@@ -181,31 +181,31 @@ class StartingSegmentsIntegrationTest {
         assertEquals(startingSegmentCount(), segmentRepository.count());
         Segment existing = segmentNamed("supermarket");
         assertEquals("supermarket", existing.getName());
-        assertEquals("Food", existing.getGroup().getName());
+        assertEquals("Essentials", existing.getGroup().getName());
     }
 
     @Test
     void leavesASegmentTheUserMovedInItsNewGroup() throws FileNotFoundException {
         segmentService.ensureStartingSegments();
-        SegmentGroup leisure = segmentGroupRepository.findByNameIgnoreCase("Leisure").orElseThrow();
-        segmentService.setSegmentGroup(segmentNamed("Car").getId(), leisure.getId());
+        SegmentGroup leisure = segmentGroupRepository.findByNameIgnoreCase("Lifestyle").orElseThrow();
+        segmentService.setSegmentGroup(segmentNamed("Transport").getId(), leisure.getId());
 
         segmentService.ensureStartingSegments();
 
-        assertEquals("Leisure", segmentNamed("Car").getGroup().getName());
+        assertEquals("Lifestyle", segmentNamed("Transport").getGroup().getName());
     }
 
     @Test
     void doesNotBringBackAStartingSegmentTheUserDeletedOrRenamed() throws FileNotFoundException {
         segmentService.ensureStartingSegments();
-        segmentService.deleteSegment(segmentNamed("Pampering").getId());
-        segmentService.renameSegment(segmentNamed("Phone").getId(), "Mobile");
+        segmentService.deleteSegment(segmentNamed("Holidays").getId());
+        segmentService.renameSegment(segmentNamed("Bills").getId(), "Monthly bills");
 
         segmentService.ensureStartingSegments();
 
-        assertTrue(segmentRepository.findByNameIgnoreCase("Pampering").isEmpty());
-        assertTrue(segmentRepository.findByNameIgnoreCase("Phone").isEmpty());
-        assertEquals("Bills", segmentNamed("Mobile").getGroup().getName());
+        assertTrue(segmentRepository.findByNameIgnoreCase("Holidays").isEmpty());
+        assertTrue(segmentRepository.findByNameIgnoreCase("Bills").isEmpty());
+        assertEquals("Essentials", segmentNamed("Monthly bills").getGroup().getName());
     }
 
     @Test
@@ -215,7 +215,7 @@ class StartingSegmentsIntegrationTest {
 
         segmentService.ensureStartingSegments();
 
-        assertEquals("Food", segmentRepository.findById(first.getId()).orElseThrow().getGroup().getName());
+        assertEquals("Essentials", segmentRepository.findById(first.getId()).orElseThrow().getGroup().getName());
         assertNull(segmentRepository.findById(second.getId()).orElseThrow().getGroup());
     }
 
@@ -232,7 +232,7 @@ class StartingSegmentsIntegrationTest {
     void aSegmentCanBeTakenOutOfItsGroup() throws FileNotFoundException {
         segmentService.ensureStartingSegments();
 
-        Segment updated = segmentService.setSegmentGroup(segmentNamed("Car").getId(), null);
+        Segment updated = segmentService.setSegmentGroup(segmentNamed("Transport").getId(), null);
 
         assertNull(updated.getGroup());
     }
@@ -240,7 +240,7 @@ class StartingSegmentsIntegrationTest {
     @Test
     void movingToAnUnknownGroupIsRejected() {
         segmentService.ensureStartingSegments();
-        int carId = segmentNamed("Car").getId();
+        int carId = segmentNamed("Transport").getId();
 
         assertThrows(IllegalArgumentException.class, () -> segmentService.setSegmentGroup(carId, 999999));
     }

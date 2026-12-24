@@ -50,4 +50,9 @@ public interface TransactionRepository extends JpaRepository<Transaction, Intege
     // reset-to-Undefined step of segment delete (SegmentService.deleteSegment) - every transaction
     // currently carrying this exact segment name.
     List<Transaction> findAllBySegment(String segment);
+
+    // Segment names match ignoring case everywhere segments are managed, as on the dashboard.
+    long countBySegmentIgnoreCase(String segment);
+
+    List<Transaction> findAllBySegmentIgnoreCase(String segment);
 }

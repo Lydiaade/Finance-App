@@ -24,21 +24,12 @@ public final class StartingSegments {
     static {
         GROUPS.put(INCOME, List.of(
                 new StartingSegment(SALARY, SegmentRole.TAKE_HOME_PAY),
-                new StartingSegment("Other income", SegmentRole.OTHER_INCOME),
-                new StartingSegment("Gifts received", SegmentRole.OTHER_INCOME)));
+                new StartingSegment("Other income", SegmentRole.OTHER_INCOME)));
         GROUPS.put(GIVING, List.of(new StartingSegment("Tithe", SegmentRole.GIVING)));
-        GROUPS.put("Bills", spending("Phone", "TV and broadband", "Subscriptions"));
-        GROUPS.put("Food", spending("Supermarket", "Eating out"));
-        GROUPS.put("Transport", spending("Travel card", "Other transport", "Car"));
-        GROUPS.put("Travel", spending("Travel and holidays"));
-        GROUPS.put("Leisure", spending("Shopping", "Fitness", "Hobbies"));
-        GROUPS.put("Personal care", spending("Hair", "Hygiene and health", "Pampering"));
-        GROUPS.put("Home and learning", spending("Home and property", "Learning and development"));
+        GROUPS.put("Essentials", spending("Bills", "Supermarket", "Transport", "Home and learning"));
+        GROUPS.put("Lifestyle", spending("Eating out", "Shopping", "Leisure", "Personal care", "Holidays"));
         GROUPS.put("Other", List.of(
-                new StartingSegment("Cultural expenses", SegmentRole.SPENDING),
-                new StartingSegment("Cash withdrawal", SegmentRole.SPENDING),
                 new StartingSegment(REPAYMENTS_FROM_OTHERS, SegmentRole.REPAYMENT),
-                new StartingSegment("Extra student loan payments", SegmentRole.SPENDING),
                 new StartingSegment(CREDIT_CARD_PAYMENT, SegmentRole.TRANSFER_ONLY),
                 new StartingSegment("Other", SegmentRole.SPENDING)));
         GROUPS.put(SAVINGS, List.of(

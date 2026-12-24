@@ -4,6 +4,8 @@ import com.dto.Segment;
 import com.dto.SegmentGroup;
 import com.dto.SegmentRole;
 import com.dto.request.RenameSegmentRequest;
+import com.dto.response.MergePreviewResponse;
+import com.dto.response.MergeSegmentResponse;
 import com.dto.response.RenameSegmentResponse;
 import com.dto.response.SegmentUsageResponse;
 import com.service.SegmentService;
@@ -20,10 +22,12 @@ import java.util.List;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -202,5 +206,105 @@ class SegmentControllerTest {
                 .andExpect(content().string("This group does not exist"));
         mockMvc.perform(patch("/segments/segment/8/group").contentType(MediaType.APPLICATION_JSON).content("{\"groupId\": 3}"))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void mergeEndpointReturnsTheTargetAndCounts() throws Exception {
+        when(segmentService.mergeSegment(3, 5)).thenReturn(new MergeSegmentResponse(new Segment("Transport"), 4, 1));
+
+        mockMvc.perform(post("/segments/segment/3/merge").contentType(MediaType.APPLICATION_JSON).content("{\"targetSegmentId\": 5}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.segment.name").value("Transport"))
+                .andExpect(jsonPath("$.movedTransactionCount").value(4));
+    }
+
+    @Test
+    void mergeEndpointReturns400WithTheReasonAnd404ForAnUnknownSegment() throws Exception {
+        when(segmentService.mergeSegment(3, 3)).thenThrow(new IllegalArgumentException("A segment can't be merged into itself"));
+        when(segmentService.mergeSegment(3, 99)).thenThrow(new FileNotFoundException("This segment does not exist"));
+
+        mockMvc.perform(post("/segments/segment/3/merge").contentType(MediaType.APPLICATION_JSON).content("{\"targetSegmentId\": 3}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string("A segment can't be merged into itself"));
+        mockMvc.perform(post("/segments/segment/3/merge").contentType(MediaType.APPLICATION_JSON).content("{\"targetSegmentId\": 99}"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void archiveEndpointReturnsTheSegment() throws Exception {
+        Segment archived = new Segment("Car");
+        archived.setArchived(true);
+        when(segmentService.setArchived(3, true)).thenReturn(archived);
+
+        mockMvc.perform(patch("/segments/segment/3/archive").contentType(MediaType.APPLICATION_JSON).content("{\"archived\": true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.archived").value(true));
+    }
+
+    @Test
+    void deletingASegmentInUseReturns400WithTheReason() throws Exception {
+        doThrow(new IllegalArgumentException("'Car' is used by 2 transactions. Merge it into another segment or archive it instead."))
+                .when(segmentService).deleteSegment(3);
+
+        mockMvc.perform(delete("/segments/segment/3"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string("'Car' is used by 2 transactions. Merge it into another segment or archive it instead."));
+    }
+
+    @Test
+    void groupEndpointsCreateRenameMoveAndDelete() throws Exception {
+        when(segmentService.createGroup("Pets")).thenReturn(new SegmentGroup("Pets", 6));
+        when(segmentService.renameGroup(4, "Animals")).thenReturn(new SegmentGroup("Animals", 6));
+        when(segmentService.moveGroup(4, "up")).thenReturn(List.of(new SegmentGroup("Animals", 0)));
+
+        mockMvc.perform(post("/segments/groups").contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"Pets\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value("Pets"));
+        mockMvc.perform(patch("/segments/groups/4").contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"Animals\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Animals"));
+        mockMvc.perform(post("/segments/groups/4/move").contentType(MediaType.APPLICATION_JSON).content("{\"direction\": \"up\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].name").value("Animals"));
+        mockMvc.perform(delete("/segments/groups/4"))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void groupEndpointsReturn400WithTheReason() throws Exception {
+        when(segmentService.createGroup("Income")).thenThrow(new IllegalArgumentException("A group named 'Income' already exists"));
+        doThrow(new IllegalArgumentException("Move this group's segments to another group before deleting it"))
+                .when(segmentService).deleteGroup(2);
+
+        mockMvc.perform(post("/segments/groups").contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"Income\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string("A group named 'Income' already exists"));
+        mockMvc.perform(delete("/segments/groups/2"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string("Move this group's segments to another group before deleting it"));
+    }
+
+    @Test
+    void addingASegmentReturnsItOrTheReasonItWasRefused() throws Exception {
+        when(segmentService.addSegment("Pets")).thenReturn(new Segment("Pets"));
+        when(segmentService.addSegment("Car")).thenThrow(new IllegalArgumentException("A segment named 'Car' already exists"));
+
+        mockMvc.perform(post("/segments/segment").contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"Pets\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value("Pets"));
+        mockMvc.perform(post("/segments/segment").contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"Car\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string("A segment named 'Car' already exists"));
+    }
+
+    @Test
+    void mergePreviewReturnsWhatWouldMove() throws Exception {
+        when(segmentService.previewMerge(3)).thenReturn(new MergePreviewResponse(12, 2, null));
+
+        mockMvc.perform(get("/segments/segment/3/merge-preview"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.transactionCount").value(12))
+                .andExpect(jsonPath("$.ruleCount").value(2))
+                .andExpect(jsonPath("$.monthlyBudget").isEmpty());
     }
 }

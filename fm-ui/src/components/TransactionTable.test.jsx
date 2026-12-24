@@ -209,3 +209,13 @@ test("after a successful inline segment update, the visible list reflects the ch
   expect(segmentCells[1]).toHaveTextContent("Bills");
   expect(row2EditButton()).toBeInTheDocument();
 });
+
+test("archived segments aren't offered in the segment picker", async () => {
+  global.fetch = jest.fn((url) =>
+    jsonResponse(200, url.endsWith("/segments") ? [...segmentList, { id: 12, name: "Old hobby", archived: true }] : [])
+  );
+  render(<TransactionTable items={items} />);
+
+  await waitFor(() => expect(within(row1Select()).getByRole("option", { name: "Bills" })).toBeInTheDocument());
+  expect(within(row1Select()).queryByRole("option", { name: "Old hobby" })).not.toBeInTheDocument();
+});

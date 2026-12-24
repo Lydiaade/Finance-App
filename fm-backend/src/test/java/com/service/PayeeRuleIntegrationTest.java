@@ -31,7 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @DataJpaTest
-@Import({PayeeRuleService.class, CSVHelper.class, TransactionService.class, SegmentService.class})
+@Import({PayeeRuleService.class, CSVHelper.class, TransactionService.class, SegmentService.class, BudgetService.class})
 class PayeeRuleIntegrationTest {
 
     private static final String HEADER = "Date,Account,Amount,Memo\n";
