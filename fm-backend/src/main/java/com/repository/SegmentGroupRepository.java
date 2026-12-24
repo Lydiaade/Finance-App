@@ -12,5 +12,7 @@ public interface SegmentGroupRepository extends JpaRepository<SegmentGroup, Inte
 
     Optional<SegmentGroup> findByNameIgnoreCase(String name);
 
+    Optional<SegmentGroup> findByNameIgnoreCaseAndIdNot(String name, int id);
+
     List<SegmentGroup> findAllByOrderByPositionAsc();
 }

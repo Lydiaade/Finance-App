@@ -103,7 +103,7 @@ class DashboardServiceIntegrationTest {
     @Test
     void theMonthSummaryFollowsTheMoneyRules() {
         add("2026-03-01", "2500", "Salary", TransactionType.INCOME);
-        add("2026-03-02", "100", "Gifts received", TransactionType.INCOME);
+        add("2026-03-02", "100", "Other income", TransactionType.INCOME);
         add("2026-03-03", "-250", "Tithe", TransactionType.SPENDING);
         add("2026-03-04", "-300", "Supermarket", TransactionType.SPENDING);
         add("2026-03-05", "20", "Supermarket", TransactionType.SPENDING);
@@ -156,12 +156,12 @@ class DashboardServiceIntegrationTest {
 
     @Test
     void budgetsCarryOverWhatWasLeftAndWhatWasOverspent() throws FileNotFoundException {
-        budget("Car", "100", 1);
-        add("2026-01-10", "-30", "Car", TransactionType.SPENDING);
-        add("2026-02-10", "-150", "Car", TransactionType.SPENDING);
-        add("2026-03-10", "-20", "Car", TransactionType.SPENDING);
+        budget("Transport", "100", 1);
+        add("2026-01-10", "-30", "Transport", TransactionType.SPENDING);
+        add("2026-02-10", "-150", "Transport", TransactionType.SPENDING);
+        add("2026-03-10", "-20", "Transport", TransactionType.SPENDING);
 
-        SegmentBudgetLineResponse car = line(dashboardService.getMonth(MARCH), "Car");
+        SegmentBudgetLineResponse car = line(dashboardService.getMonth(MARCH), "Transport");
 
         assertMoney("20", car.actual());
         assertMoney("100", car.budget());
@@ -184,25 +184,25 @@ class DashboardServiceIntegrationTest {
 
     @Test
     void aZeroBudgetStopsBudgetingAndClearsTheCarryOver() throws FileNotFoundException {
-        budget("Hobbies", "50", 1);
-        budget("Hobbies", "0", 2);
-        budget("Hobbies", "40", 3);
-        add("2026-02-10", "-80", "Hobbies", TransactionType.SPENDING);
+        budget("Leisure", "50", 1);
+        budget("Leisure", "0", 2);
+        budget("Leisure", "40", 3);
+        add("2026-02-10", "-80", "Leisure", TransactionType.SPENDING);
 
-        SegmentBudgetLineResponse hobbies = line(dashboardService.getMonth(MARCH), "Hobbies");
+        SegmentBudgetLineResponse hobbies = line(dashboardService.getMonth(MARCH), "Leisure");
         MonthlyDashboardResponse february = dashboardService.getMonth(YearMonth.of(2026, 2));
 
         assertMoney("40", hobbies.budget());
         assertMoney("0", hobbies.carriedOver());
-        assertNull(line(february, "Hobbies").budget());
-        assertMoney("80", line(february, "Hobbies").actual());
+        assertNull(line(february, "Leisure").budget());
+        assertMoney("80", line(february, "Leisure").actual());
     }
 
     @Test
     void aBudgetThatStartsLaterIsNotShownYet() throws FileNotFoundException {
-        budget("Car", "100", 4);
+        budget("Transport", "100", 4);
 
-        assertFalse(hasLine(dashboardService.getMonth(MARCH), "Car"));
+        assertFalse(hasLine(dashboardService.getMonth(MARCH), "Transport"));
     }
 
     @Test
@@ -212,15 +212,15 @@ class DashboardServiceIntegrationTest {
         add("2026-03-03", "-250", "Tithe", TransactionType.SPENDING);
         add("2026-03-07", "-500", "Savings", TransactionType.TRANSFER);
         add(savings, LocalDate.of(2026, 3, 7), "500", "Savings", TransactionType.TRANSFER);
-        add("2026-03-08", "-40", "Phone", TransactionType.SPENDING);
+        add("2026-03-08", "-40", "Bills", TransactionType.SPENDING);
 
         MonthlyDashboardResponse dashboard = dashboardService.getMonth(MARCH);
 
-        assertEquals(List.of("Giving", "Bills", "Savings"), dashboard.groups().stream().map(BudgetGroupResponse::groupName).toList());
+        assertEquals(List.of("Giving", "Essentials", "Savings"), dashboard.groups().stream().map(BudgetGroupResponse::groupName).toList());
         assertMoney("250", line(dashboard, "Tithe").actual());
         assertMoney("500", line(dashboard, "Savings").actual());
-        assertMoney("40", line(dashboard, "Phone").actual());
-        assertNull(line(dashboard, "Phone").budget());
+        assertMoney("40", line(dashboard, "Bills").actual());
+        assertNull(line(dashboard, "Bills").budget());
         assertFalse(hasLine(dashboard, "Salary"));
     }
 
@@ -247,10 +247,10 @@ class DashboardServiceIntegrationTest {
     @Test
     void theBudgetLinesAlwaysAddUpToSpendingTitheAndSaved() {
         add("2026-03-01", "2500", "Salary", TransactionType.INCOME);
-        add("2026-03-02", "40", "Gifts received", TransactionType.SPENDING);
+        add("2026-03-02", "40", "Other income", TransactionType.SPENDING);
         add("2026-03-03", "-250", "Tithe", TransactionType.SPENDING);
-        add("2026-03-04", "-10", "Hobbies", TransactionType.SPENDING);
-        add("2026-03-05", "30", "Hobbies", TransactionType.SPENDING);
+        add("2026-03-04", "-10", "Leisure", TransactionType.SPENDING);
+        add("2026-03-05", "30", "Leisure", TransactionType.SPENDING);
         add("2026-03-06", "50", "Repayments from others", TransactionType.INCOME);
         add("2026-03-07", "-500", "Savings", TransactionType.TRANSFER);
         add("2026-03-08", "-12", "Undefined", TransactionType.SPENDING);
@@ -267,8 +267,8 @@ class DashboardServiceIntegrationTest {
         MonthSummaryResponse summary = dashboard.summary();
         assertMoney(summary.spending().add(summary.tithe()).add(summary.saved()).toPlainString(), lineTotal);
         assertMoney("-113", summary.spending());
-        assertMoney("-40", line(dashboard, "Gifts received").actual());
-        assertMoney("-20", line(dashboard, "Hobbies").actual());
+        assertMoney("-40", line(dashboard, "Other income").actual());
+        assertMoney("-20", line(dashboard, "Leisure").actual());
         assertMoney("-50", line(dashboard, "Repayments from others").actual());
         assertMoney("-15", line(dashboard, "Supermarket").actual());
     }
@@ -327,11 +327,11 @@ class DashboardServiceIntegrationTest {
 
     @Test
     void changingARoleChangesTheTotals() throws FileNotFoundException {
-        add("2026-03-02", "400", "Gifts received", TransactionType.INCOME);
-        add("2026-03-03", "-60", "Phone", TransactionType.SPENDING);
+        add("2026-03-02", "400", "Other income", TransactionType.INCOME);
+        add("2026-03-03", "-60", "Bills", TransactionType.SPENDING);
 
-        segmentService.setSegmentRole(segmentId("Gifts received"), SegmentRole.TAKE_HOME_PAY);
-        segmentService.setSegmentRole(segmentId("Phone"), SegmentRole.GIVING);
+        segmentService.setSegmentRole(segmentId("Other income"), SegmentRole.TAKE_HOME_PAY);
+        segmentService.setSegmentRole(segmentId("Bills"), SegmentRole.GIVING);
 
         MonthSummaryResponse summary = dashboardService.getMonth(MARCH).summary();
         assertMoney("400", summary.takeHomePay());
@@ -343,7 +343,7 @@ class DashboardServiceIntegrationTest {
     @Test
     void incomeSegmentsAreNeverBudgetLinesWhateverTheirGroup() throws FileNotFoundException {
         segmentService.setSegmentGroup(segmentId("Salary"),
-                segmentService.getGroups().stream().filter(g -> g.getName().equals("Food")).findFirst().orElseThrow().getId());
+                segmentService.getGroups().stream().filter(g -> g.getName().equals("Essentials")).findFirst().orElseThrow().getId());
         budget("Salary", "100", 3);
         add("2026-03-01", "2500", "Salary", TransactionType.INCOME);
 

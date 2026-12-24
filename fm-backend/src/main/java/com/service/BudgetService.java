@@ -15,7 +15,10 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeSet;
 
 @Service
 public class BudgetService {
@@ -59,6 +62,44 @@ public class BudgetService {
                 .orElseGet(() -> new SegmentBudget(segment, amount, startMonth));
         budget.setMonthlyAmount(amount);
         return BudgetResponse.from(segmentBudgetRepository.save(budget));
+    }
+
+    // After a merge the target's budget for each month is the two budgets added together. Budgets
+    // run from their start month until the next change, so the combined budget is worked out at
+    // every month where either one changes.
+    @Transactional
+    public void mergeBudgets(Segment source, Segment target) {
+        List<SegmentBudget> sourceBudgets = segmentBudgetRepository.findAllBySegment_IdOrderByStartMonthAsc(source.getId());
+        if (sourceBudgets.isEmpty()) {
+            return;
+        }
+        List<SegmentBudget> targetBudgets = segmentBudgetRepository.findAllBySegment_IdOrderByStartMonthAsc(target.getId());
+        TreeSet<LocalDate> changeMonths = new TreeSet<>();
+        sourceBudgets.forEach(budget -> changeMonths.add(budget.getStartMonth()));
+        targetBudgets.forEach(budget -> changeMonths.add(budget.getStartMonth()));
+
+        Map<LocalDate, BigDecimal> combined = new LinkedHashMap<>();
+        for (LocalDate month : changeMonths) {
+            combined.put(month, amountAt(sourceBudgets, month).add(amountAt(targetBudgets, month)));
+        }
+        segmentBudgetRepository.deleteAll(sourceBudgets);
+        segmentBudgetRepository.flush();
+        for (Map.Entry<LocalDate, BigDecimal> entry : combined.entrySet()) {
+            SegmentBudget budget = segmentBudgetRepository.findBySegment_IdAndStartMonth(target.getId(), entry.getKey())
+                    .orElseGet(() -> new SegmentBudget(target, entry.getValue(), entry.getKey()));
+            budget.setMonthlyAmount(entry.getValue());
+            segmentBudgetRepository.save(budget);
+        }
+    }
+
+    private BigDecimal amountAt(List<SegmentBudget> budgets, LocalDate month) {
+        BigDecimal amount = BigDecimal.ZERO;
+        for (SegmentBudget budget : budgets) {
+            if (!budget.getStartMonth().isAfter(month)) {
+                amount = budget.getMonthlyAmount();
+            }
+        }
+        return amount;
     }
 
     @Transactional

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Alert } from "react-bootstrap";
 import { BACKEND_URL } from "../config";
 import Transaction from "./Transaction";
-import { mergeSegmentByName } from "../helpers/segments";
+import { activeSegments, mergeSegmentByName } from "../helpers/segments";
 
 const TransactionTable = ({ items, onTransactionChanged = () => {} }) => {
   // FM-19: local mirror of `items` so a successful inline segment edit can
@@ -26,7 +26,7 @@ const TransactionTable = ({ items, onTransactionChanged = () => {} }) => {
       .then((response) => response.json())
       .then((data) => {
         if (!ignore) {
-          setSegments(data);
+          setSegments(activeSegments(data));
           setSegmentsLoadFailed(false);
         }
       })

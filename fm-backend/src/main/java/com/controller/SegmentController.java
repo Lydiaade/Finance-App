@@ -5,7 +5,11 @@ import com.dto.Transaction;
 import com.dto.request.NewSegmentRequest;
 import com.dto.request.NewTransactionRequest;
 import com.dto.SegmentGroup;
+import com.dto.request.ArchiveSegmentRequest;
+import com.dto.request.MergeSegmentRequest;
+import com.dto.request.MoveSegmentGroupRequest;
 import com.dto.request.RenameSegmentRequest;
+import com.dto.request.SegmentGroupRequest;
 import com.dto.request.SetSegmentGroupRequest;
 import com.dto.request.SetSegmentRoleRequest;
 import com.dto.response.RenameSegmentResponse;
@@ -107,6 +111,64 @@ public class SegmentController {
         try {
             segmentService.deleteSegment(id);
             return new ResponseEntity<>(HttpStatus.NO_CONTENT);
+        } catch (IllegalArgumentException e) {
+            return new ResponseEntity<>(e.getMessage(), HttpStatus.BAD_REQUEST);
+        } catch (FileNotFoundException e) {
+            return new ResponseEntity<>(e.getMessage(), HttpStatus.NOT_FOUND);
+        }
+    }
+
+    @PostMapping("/segment/{id}/merge")
+    public ResponseEntity<?> mergeSegment(@PathVariable("id") int id, @RequestBody MergeSegmentRequest request) {
+        return respond(() -> segmentService.mergeSegment(id, request.targetSegmentId()));
+    }
+
+    @PatchMapping("/segment/{id}/archive")
+    public ResponseEntity<?> setArchived(@PathVariable("id") int id, @RequestBody ArchiveSegmentRequest request) {
+        return respond(() -> segmentService.setArchived(id, request.archived()));
+    }
+
+    @PostMapping("/groups")
+    public ResponseEntity<?> createGroup(@RequestBody SegmentGroupRequest request) {
+        try {
+            return new ResponseEntity<>(segmentService.createGroup(request.name()), HttpStatus.CREATED);
+        } catch (IllegalArgumentException e) {
+            return new ResponseEntity<>(e.getMessage(), HttpStatus.BAD_REQUEST);
+        }
+    }
+
+    @PatchMapping("/groups/{id}")
+    public ResponseEntity<?> renameGroup(@PathVariable("id") int id, @RequestBody SegmentGroupRequest request) {
+        return respond(() -> segmentService.renameGroup(id, request.name()));
+    }
+
+    @PostMapping("/groups/{id}/move")
+    public ResponseEntity<?> moveGroup(@PathVariable("id") int id, @RequestBody MoveSegmentGroupRequest request) {
+        return respond(() -> segmentService.moveGroup(id, request.direction()));
+    }
+
+    @DeleteMapping("/groups/{id}")
+    public ResponseEntity<?> deleteGroup(@PathVariable("id") int id) {
+        try {
+            segmentService.deleteGroup(id);
+            return new ResponseEntity<>(HttpStatus.NO_CONTENT);
+        } catch (IllegalArgumentException e) {
+            return new ResponseEntity<>(e.getMessage(), HttpStatus.BAD_REQUEST);
+        } catch (FileNotFoundException e) {
+            return new ResponseEntity<>(e.getMessage(), HttpStatus.NOT_FOUND);
+        }
+    }
+
+    private interface SegmentAction {
+        Object run() throws FileNotFoundException;
+    }
+
+    // 200 with the result, 400 with the reason for invalid input, 404 for an unknown id.
+    private ResponseEntity<?> respond(SegmentAction action) {
+        try {
+            return new ResponseEntity<>(action.run(), HttpStatus.OK);
+        } catch (IllegalArgumentException e) {
+            return new ResponseEntity<>(e.getMessage(), HttpStatus.BAD_REQUEST);
         } catch (FileNotFoundException e) {
             return new ResponseEntity<>(e.getMessage(), HttpStatus.NOT_FOUND);
         }

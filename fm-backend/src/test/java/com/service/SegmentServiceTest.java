@@ -27,6 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -56,6 +57,9 @@ class SegmentServiceTest {
 
     @Mock
     private SegmentBudgetRepository segmentBudgetRepository;
+
+    @Mock
+    private BudgetService budgetService;
 
     @BeforeEach
     void setUp() {
@@ -259,67 +263,35 @@ class SegmentServiceTest {
         assertThrows(FileNotFoundException.class, () -> segmentService.renameSegment(999, "Food"));
     }
 
-    // ---- FM-19 follow-up: DELETE /segments/segment/{id} ----
+    // ---- DELETE /segments/segment/{id}: only unused segments ----
 
     @Test
-    void deleteResetsLinkedTransactionsToUndefinedInsteadOfDeletingThem() throws FileNotFoundException {
+    void deletingASegmentInUseIsRefusedAndChangesNothing() {
         Segment groceries = new Segment("Groceries");
         groceries.setId(7);
         when(segmentRepository.findById(7)).thenReturn(Optional.of(groceries));
+        when(transactionRepository.countBySegment("Groceries")).thenReturn(2L);
 
-        Transaction t1 = new Transaction();
-        t1.setSegment("Groceries");
-        Transaction t2 = new Transaction();
-        t2.setSegment("Groceries");
-        when(transactionRepository.findAllBySegment("Groceries")).thenReturn(List.of(t1, t2));
-        when(transactionRepository.saveAll(anyList())).thenAnswer(invocation -> invocation.getArgument(0));
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> segmentService.deleteSegment(7));
 
-        segmentService.deleteSegment(7);
-
-        assertEquals("Undefined", t1.getSegment());
-        assertEquals("Undefined", t2.getSegment());
-        verify(transactionRepository).saveAll(List.of(t1, t2));
-        verify(segmentRepository, never()).deleteById(any());
-        verify(segmentRepository).delete(groceries);
+        assertEquals("'Groceries' is used by 2 transactions. Merge it into another segment or archive it instead.", exception.getMessage());
+        verify(transactionRepository, never()).saveAll(anyList());
+        verify(payeeSegmentRuleRepository, never()).deleteAllBySegment(any());
+        verify(segmentBudgetRepository, never()).deleteAllBySegment_Id(anyInt());
+        verify(segmentRepository, never()).delete(any());
     }
 
     @Test
-    void deleteRemovesMatchingPayeeSegmentRules() throws FileNotFoundException {
-        Segment groceries = new Segment("Groceries");
-        groceries.setId(7);
-        when(segmentRepository.findById(7)).thenReturn(Optional.of(groceries));
-        when(transactionRepository.findAllBySegment("Groceries")).thenReturn(List.of());
-
-        segmentService.deleteSegment(7);
-
-        verify(payeeSegmentRuleRepository).deleteAllBySegment("Groceries");
-    }
-
-    @Test
-    void deleteRemovesTheSegmentsBudgets() throws FileNotFoundException {
-        Segment car = new Segment("Car");
-        car.setId(9);
-        when(segmentRepository.findById(9)).thenReturn(Optional.of(car));
-        when(transactionRepository.findAllBySegment("Car")).thenReturn(List.of());
-
-        segmentService.deleteSegment(9);
-
-        verify(segmentBudgetRepository).deleteAllBySegment_Id(9);
-    }
-
-    // Simple case: a segment with zero usages still works, and the only behavior change from
-    // before this ticket is the now-unconditional rule-cleanup step.
-    @Test
-    void deleteWorksCorrectlyForASegmentWithZeroUsages() throws FileNotFoundException {
+    void deletingAnUnusedSegmentRemovesItWithItsRulesAndBudgets() throws FileNotFoundException {
         Segment unused = new Segment("Unused");
         unused.setId(11);
         when(segmentRepository.findById(11)).thenReturn(Optional.of(unused));
-        when(transactionRepository.findAllBySegment("Unused")).thenReturn(List.of());
+        when(transactionRepository.countBySegment("Unused")).thenReturn(0L);
 
         segmentService.deleteSegment(11);
 
-        verify(transactionRepository).saveAll(List.of());
         verify(payeeSegmentRuleRepository).deleteAllBySegment("Unused");
+        verify(segmentBudgetRepository).deleteAllBySegment_Id(11);
         verify(segmentRepository).delete(unused);
     }
 
@@ -328,7 +300,6 @@ class SegmentServiceTest {
         when(segmentRepository.findById(999)).thenReturn(Optional.empty());
 
         assertThrows(FileNotFoundException.class, () -> segmentService.deleteSegment(999));
-        verify(transactionRepository, never()).saveAll(anyList());
         verify(payeeSegmentRuleRepository, never()).deleteAllBySegment(any());
         verify(segmentRepository, never()).delete(any());
     }

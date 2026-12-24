@@ -26,6 +26,9 @@ public class Segment {
     @JoinColumn(name = "group_id")
     private SegmentGroup group;
 
+    // Archived segments leave the pickers and lists but keep their history. Null means not archived.
+    private Boolean archived;
+
     // Null only for segments saved before roles existed, until SegmentService.assignMissingRoles runs.
     @Enumerated(EnumType.STRING)
     private SegmentRole role;
@@ -72,6 +75,14 @@ public class Segment {
 
     public void setRole(SegmentRole role) {
         this.role = role;
+    }
+
+    public boolean isArchived() {
+        return Boolean.TRUE.equals(archived);
+    }
+
+    public void setArchived(boolean archived) {
+        this.archived = archived;
     }
 
     public SegmentGroup getGroup() {

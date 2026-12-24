@@ -60,11 +60,8 @@ export async function renameSegment(segmentId, newName) {
   return response.json();
 }
 
-// FM-19 follow-up: resets any transactions using this segment back to
-// "Undefined" (does NOT delete those transactions) and cleans up any related
-// future-classification rules server-side before deleting the segment
-// itself - see SegmentService.deleteSegment. 204 on success, no body to
-// parse.
+// Only unused segments can be deleted; a 400 explains that the segment is in
+// use. Its budgets and payee rules are deleted with it. 204 on success.
 export async function deleteSegmentById(segmentId) {
   const response = await fetch(`${BACKEND_URL}/segments/segment/${segmentId}`, {
     method: "DELETE",
@@ -99,6 +96,60 @@ export async function setSegmentRole(segmentId, role) {
     );
   }
   return response.json();
+}
+
+async function sendJson(url, method, body, genericMessage) {
+  const response = await fetch(url, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) {
+    throw new Error(await readErrorMessage(response, genericMessage));
+  }
+  return response.json();
+}
+
+export function mergeSegment(segmentId, targetSegmentId) {
+  return sendJson(
+    `${BACKEND_URL}/segments/segment/${segmentId}/merge`,
+    "POST",
+    { targetSegmentId },
+    "Couldn't merge these segments. Please try again."
+  );
+}
+
+export function setSegmentArchived(segmentId, archived) {
+  return sendJson(
+    `${BACKEND_URL}/segments/segment/${segmentId}/archive`,
+    "PATCH",
+    { archived },
+    "Couldn't change this segment. Please try again."
+  );
+}
+
+export function createSegmentGroup(name) {
+  return sendJson(`${BACKEND_URL}/segments/groups`, "POST", { name }, "Couldn't add the group. Please try again.");
+}
+
+export function renameSegmentGroup(groupId, name) {
+  return sendJson(`${BACKEND_URL}/segments/groups/${groupId}`, "PATCH", { name }, "Couldn't rename the group. Please try again.");
+}
+
+export function moveSegmentGroup(groupId, direction) {
+  return sendJson(`${BACKEND_URL}/segments/groups/${groupId}/move`, "POST", { direction }, "Couldn't move the group. Please try again.");
+}
+
+export async function deleteSegmentGroup(groupId) {
+  const response = await fetch(`${BACKEND_URL}/segments/groups/${groupId}`, { method: "DELETE" });
+  if (!response.ok) {
+    throw new Error(await readErrorMessage(response, "Couldn't delete the group. Please try again."));
+  }
+}
+
+// Archived segments keep their history but aren't offered in pickers.
+export function activeSegments(segments) {
+  return Array.isArray(segments) ? segments.filter((segment) => !segment.archived) : segments;
 }
 
 export async function fetchSegmentGroups() {

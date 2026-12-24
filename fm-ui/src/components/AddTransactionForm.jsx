@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Alert, Button, Form } from "react-bootstrap";
 import { BACKEND_URL } from "../config";
 import { formatIsoDateForDisplay, getTodayIsoDate } from "../helpers/utils";
-import { ADD_NEW_SEGMENT_OPTION, mergeSegmentByName } from "../helpers/segments";
+import { ADD_NEW_SEGMENT_OPTION, activeSegments, mergeSegmentByName } from "../helpers/segments";
 import { TRANSACTION_TYPES } from "../helpers/transactionTypes";
 
 const BLANK_FORM = {
@@ -36,7 +36,7 @@ function AddTransactionForm({ accounts }) {
     fetch(`${BACKEND_URL}/segments`)
       .then((response) => response.json())
       .then((data) => {
-        setSegments(data);
+        setSegments(activeSegments(data));
         setSegmentsLoadFailed(false);
       })
       .catch(() => {
