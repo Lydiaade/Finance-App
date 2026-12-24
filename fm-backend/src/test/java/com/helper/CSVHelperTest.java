@@ -1,29 +1,36 @@
 package com.helper;
 
 import com.dto.BankAccount;
-import com.dto.FileUpload;
 import com.dto.PayeeSegmentRule;
 import com.dto.Transaction;
+import com.dto.response.SkippedRowResponse;
+import com.exceptions.InvalidCsvFileException;
 import com.repository.PayeeSegmentRuleRepository;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.MockitoAnnotations;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.io.File;
+import java.io.IOException;
 import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 public class CSVHelperTest {
+
+    private static final String HEADER = "Number,Date,Account,Amount,Subcategory,Memo\n";
 
     @InjectMocks
     private CSVHelper csvHelper;
@@ -31,63 +38,180 @@ public class CSVHelperTest {
     @Mock
     private PayeeSegmentRuleRepository payeeSegmentRuleRepository;
 
-    @BeforeEach
-    void setUp() {
-        MockitoAnnotations.openMocks(this);
-    }
-
-    @Test
-    public void testFileRetrieval() {
-        String path = "src/test/resources/textData.csv";
-
-        File file = new File(path);
-        String absolutePath = file.getAbsolutePath();
-
-        System.out.println(absolutePath);
-
-        assertTrue(absolutePath.contains("src/test/resources"));
-    }
-
     private BankAccount testAccount() {
         return new BankAccount("Current Account", "SORTNUMBER", "ACCNUMBER", new BigDecimal(2000), LocalDate.now());
+    }
+
+    private CsvParseResult parse(String content) throws IOException, InvalidCsvFileException {
+        lenient().when(payeeSegmentRuleRepository.findByPaidTo(anyString())).thenReturn(Optional.empty());
+        return csvHelper.parseTransactions(content, testAccount());
+    }
+
+    private Transaction onlyTransaction(CsvParseResult result) {
+        assertEquals(1, result.rows().size());
+        return result.rows().get(0).transaction();
     }
 
     // FM-19 AC-9 - a transaction whose paid_to matches an existing rule gets the rule's segment
     // on import, not the entity's "Undefined" default.
     @Test
-    public void importedTransactionUsesMatchingPayeeRuleSegment() {
-        BankAccount account = testAccount();
+    public void importedTransactionUsesMatchingPayeeRuleSegment() throws Exception {
+        when(payeeSegmentRuleRepository.findByPaidTo(anyString())).thenReturn(Optional.empty());
         when(payeeSegmentRuleRepository.findByPaidTo("BAR BRUNO"))
                 .thenReturn(Optional.of(new PayeeSegmentRule("BAR BRUNO", "Eating Out")));
 
-        File file = new File("src/test/resources/testData.csv");
-        FileUpload fileUpload = new FileUpload("testData.csv", account);
+        CsvParseResult result = csvHelper.parseTransactions(Files.readString(Path.of("src/test/resources/testData.csv")), testAccount());
 
-        FileUpload result = csvHelper.transformFileToTransactions(file, fileUpload, account);
-
-        Transaction matched = result.getTransactions().stream()
+        Transaction matched = result.rows().stream()
+                .map(CsvParseResult.ParsedRow::transaction)
                 .filter(t -> "BAR BRUNO".equals(t.getPaid_to()))
                 .findFirst()
                 .orElseThrow();
         assertEquals("Eating Out", matched.getSegment());
     }
 
-    // FM-19 AC-9 regression - a transaction with no matching rule still defaults to "Undefined",
-    // exactly as before this ticket's changes.
+    // FM-19 AC-9 regression - a transaction with no matching rule still defaults to "Undefined".
     @Test
-    public void importedTransactionWithNoMatchingRuleStillDefaultsToUndefined() {
-        BankAccount account = testAccount();
-        when(payeeSegmentRuleRepository.findByPaidTo("BAR BRUNO")).thenReturn(Optional.empty());
+    public void importedTransactionWithNoMatchingRuleStillDefaultsToUndefined() throws Exception {
+        CsvParseResult result = parse(Files.readString(Path.of("src/test/resources/testData.csv")));
 
-        File file = new File("src/test/resources/testData.csv");
-        FileUpload fileUpload = new FileUpload("testData.csv", account);
-
-        FileUpload result = csvHelper.transformFileToTransactions(file, fileUpload, account);
-
-        Transaction unmatched = result.getTransactions().stream()
+        Transaction unmatched = result.rows().stream()
+                .map(CsvParseResult.ParsedRow::transaction)
                 .filter(t -> "BAR BRUNO".equals(t.getPaid_to()))
                 .findFirst()
                 .orElseThrow();
         assertEquals("Undefined", unmatched.getSegment());
+    }
+
+    @Test
+    public void parsesTheSampleFileAndIgnoresItsBlankTrailingRow() throws Exception {
+        CsvParseResult result = parse(Files.readString(Path.of("src/test/resources/testData.csv")));
+
+        assertEquals(2, result.rows().size());
+        assertTrue(result.skippedRows().isEmpty());
+        Transaction first = result.rows().get(0).transaction();
+        assertEquals(LocalDate.of(2022, 3, 31), first.getDate());
+        assertEquals(new BigDecimal("-9"), first.getAmount());
+        assertEquals("Debit", first.getCategory());
+        assertEquals("BAR BRUNO", first.getPaid_to());
+        assertEquals("ON 29 MAR CPM", first.getMemo());
+    }
+
+    @Test
+    public void keepsCommasInsideAQuotedPayeeAndMemo() throws Exception {
+        CsvParseResult result = parse(HEADER
+                + "0,01/04/2022,SORTNUMBER ACCNUMBER,-12.50,Debit,\"SMITH, JONES & CO\tREF 1, 2\"\n");
+
+        Transaction transaction = onlyTransaction(result);
+        assertEquals("SMITH, JONES & CO", transaction.getPaid_to());
+        assertEquals("REF 1, 2", transaction.getMemo());
+        assertEquals(new BigDecimal("-12.50"), transaction.getAmount());
+    }
+
+    @Test
+    public void acceptsARowWithNoMemo() throws Exception {
+        CsvParseResult result = parse(HEADER + "0,01/04/2022,SORTNUMBER ACCNUMBER,-3,Debit,TESCO STORES\n");
+
+        Transaction transaction = onlyTransaction(result);
+        assertEquals("TESCO STORES", transaction.getPaid_to());
+        assertEquals("", transaction.getMemo());
+    }
+
+    @Test
+    public void findsColumnsByHeaderNameWhateverTheOrder() throws Exception {
+        CsvParseResult result = parse("memo,AMOUNT,Account,Date\n"
+                + "\"TESCO\tWEEKLY\",-20.00,SORTNUMBER ACCNUMBER,02/04/2022\n");
+
+        Transaction transaction = onlyTransaction(result);
+        assertEquals(LocalDate.of(2022, 4, 2), transaction.getDate());
+        assertEquals(new BigDecimal("-20.00"), transaction.getAmount());
+        assertEquals("TESCO", transaction.getPaid_to());
+        assertEquals("", transaction.getCategory());
+    }
+
+    @Test
+    public void skipsBadRowsWithTheirRowNumberAndReasonAndKeepsTheRest() throws Exception {
+        CsvParseResult result = parse(HEADER
+                + "0,01/04/2022,SORTNUMBER ACCNUMBER,-1,Debit,GOOD ONE\n"
+                + "0,31/02/2022,SORTNUMBER ACCNUMBER,-1,Debit,BAD DATE\n"
+                + "0,01/04/2022,SORTNUMBER ACCNUMBER,abc,Debit,BAD AMOUNT\n"
+                + "0,,SORTNUMBER ACCNUMBER,-1,Debit,NO DATE\n"
+                + "0,01/04/2022,SORTNUMBER ACCNUMBER,,Debit,NO AMOUNT\n"
+                + "0,01/04/2022,SORTNUMBER ACCNUMBER,-1,Debit,\"\t\"\n"
+                + "0,01/04/2022,SORTNUMBER,-1,Debit,NO ACCOUNT NUMBER\n"
+                + "0,01/04/2022\n"
+                + "0,02/04/2022,SORTNUMBER ACCNUMBER,5,Credit,GOOD TWO\n");
+
+        assertEquals(2, result.rows().size());
+        assertEquals(2, result.rows().get(0).rowNumber());
+        assertEquals(10, result.rows().get(1).rowNumber());
+        assertEquals(List.of(
+                new SkippedRowResponse(3, "Invalid date '31/02/2022', expected dd/mm/yyyy"),
+                new SkippedRowResponse(4, "Invalid amount 'abc'"),
+                new SkippedRowResponse(5, "Missing date"),
+                new SkippedRowResponse(6, "Missing amount"),
+                new SkippedRowResponse(7, "Missing payee"),
+                new SkippedRowResponse(8, "Account should be a sort code and account number"),
+                new SkippedRowResponse(9, "Account should be a sort code and account number")
+        ), result.skippedRows());
+    }
+
+    @Test
+    public void rejectsTheFileWhenOnlyTheSortCodeMatches() {
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> parse(HEADER
+                + "0,01/04/2022,SORTNUMBER ACCNUMBER,-1,Debit,FINE\n"
+                + "0,01/04/2022,SORTNUMBER 99999999,-1,Debit,OTHER ACCOUNT\n"));
+
+        assertEquals("Row 3 is for a different account than the one selected.", exception.getMessage());
+    }
+
+    @Test
+    public void rejectsTheFileWhenOnlyTheAccountNumberMatches() {
+        assertThrows(IllegalArgumentException.class, () -> parse(HEADER
+                + "0,01/04/2022,OTHERSORT ACCNUMBER,-1,Debit,OTHER ACCOUNT\n"));
+    }
+
+    @Test
+    public void matchesSortCodesWrittenWithOrWithoutDashes() throws Exception {
+        lenient().when(payeeSegmentRuleRepository.findByPaidTo(anyString())).thenReturn(Optional.empty());
+        BankAccount account = new BankAccount("Current Account", "112233", "12345678", BigDecimal.ZERO, LocalDate.now());
+
+        CsvParseResult result = csvHelper.parseTransactions(HEADER
+                + "0,01/04/2022,11-22-33 12345678,-1,Debit,SHOP\n", account);
+
+        assertEquals(1, result.rows().size());
+    }
+
+    @Test
+    public void rejectsAFileMissingRequiredColumns() {
+        InvalidCsvFileException exception = assertThrows(InvalidCsvFileException.class,
+                () -> parse("Number,Date,Memo\n0,01/04/2022,SHOP\n"));
+
+        assertEquals("The file is missing these columns: Account, Amount.", exception.getMessage());
+    }
+
+    @Test
+    public void rejectsAFileWithNoTransactions() {
+        InvalidCsvFileException exception = assertThrows(InvalidCsvFileException.class, () -> parse(HEADER + ",,,,,\n"));
+
+        assertEquals("The file has no transactions.", exception.getMessage());
+    }
+
+    @Test
+    public void rejectsAnEmptyFile() {
+        assertThrows(InvalidCsvFileException.class, () -> parse(""));
+    }
+
+    @Test
+    public void rejectsAFileWithAnUnclosedQuote() {
+        assertThrows(InvalidCsvFileException.class, () -> parse(HEADER
+                + "0,01/04/2022,SORTNUMBER ACCNUMBER,-1,Debit,\"NEVER CLOSED\n"));
+    }
+
+    @Test
+    public void ignoresAByteOrderMarkAtTheStartOfTheFile() throws Exception {
+        CsvParseResult result = parse("﻿Date,Account,Amount,Memo\n01/04/2022,SORTNUMBER ACCNUMBER,-1,SHOP\n");
+
+        assertEquals(1, result.rows().size());
     }
 }

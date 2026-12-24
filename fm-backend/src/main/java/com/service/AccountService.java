@@ -78,7 +78,6 @@ public class AccountService {
 
     public List<MonthlyTransactionTotal> getAccountAnnualMonthlyTransactions(int id) {
         LocalDate yearPriorToToday = LocalDate.now().minusYears(1);
-        System.out.println(yearPriorToToday);
         List<MonthlyTransactionTotal> annualMonthlyTransactions = new ArrayList<>();
         while (yearPriorToToday.equals(LocalDate.now()) || yearPriorToToday.isBefore(LocalDate.now())) {
             String currentMonthYear = yearPriorToToday.getMonth().getDisplayName(TextStyle.SHORT, Locale.US) + " " + yearPriorToToday.getYear();

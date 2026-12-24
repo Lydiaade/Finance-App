@@ -1,6 +1,9 @@
 package com.controller;
 
+import com.dto.request.ImportDuplicateRequest;
 import com.dto.response.FileInfoResponse;
+import com.dto.response.UploadResultResponse;
+import com.exceptions.InvalidCsvFileException;
 import com.service.UploadService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -31,14 +34,30 @@ public class UploadController {
     @PostMapping("/upload")
     public ResponseEntity<?> uploadTransactions(@RequestParam("file") MultipartFile file, @RequestParam("bankAccount") int bankAccountId) {
         try {
-            FileInfoResponse response = uploadService.saveFile(file, bankAccountId);
+            UploadResultResponse response = uploadService.saveFile(file, bankAccountId);
             return new ResponseEntity<>(response, HttpStatus.ACCEPTED);
+        } catch (InvalidCsvFileException e) {
+            log.warn("Upload rejected - invalid file for accountId={}: {}", bankAccountId, e.getMessage());
+            return new ResponseEntity<>(e.getMessage(), HttpStatus.BAD_REQUEST);
+        } catch (FileNotFoundException e) {
+            return new ResponseEntity<>(e.getMessage(), HttpStatus.NOT_FOUND);
         } catch (IllegalArgumentException e) {
-            log.warn("Upload rejected - account mismatch for accountId={}: {}", bankAccountId, e.getMessage());
-            return new ResponseEntity<>(HttpStatus.UNPROCESSABLE_ENTITY);
+            log.warn("Upload rejected - account mismatch for accountId={}", bankAccountId);
+            return new ResponseEntity<>(e.getMessage(), HttpStatus.UNPROCESSABLE_ENTITY);
         } catch (Exception e) {
             log.error("Upload failed for accountId={}", bankAccountId, e);
-            return new ResponseEntity<>(HttpStatus.BAD_REQUEST);
+            return new ResponseEntity<>("Upload failed. Please try again.", HttpStatus.BAD_REQUEST);
+        }
+    }
+
+    @PostMapping("/upload/{id}/transactions")
+    public ResponseEntity<?> importDuplicate(@PathVariable("id") long id, @RequestBody ImportDuplicateRequest request) {
+        try {
+            return new ResponseEntity<>(uploadService.importDuplicate(id, request), HttpStatus.CREATED);
+        } catch (FileNotFoundException e) {
+            return new ResponseEntity<>(e.getMessage(), HttpStatus.NOT_FOUND);
+        } catch (IllegalArgumentException e) {
+            return new ResponseEntity<>(e.getMessage(), HttpStatus.BAD_REQUEST);
         }
     }
 

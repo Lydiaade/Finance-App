@@ -50,6 +50,15 @@ public class FileUpload {
         this.successfulTransactions = transactions.size();
     }
 
+    public void addTransaction(Transaction transaction) {
+        transaction.setFileUpload(this);
+        transactions.add(transaction);
+        successfulTransactions++;
+        if (failedTransactions > 0) {
+            failedTransactions--;
+        }
+    }
+
     public void setFailedTransactions(int failedTransactions) {
         this.failedTransactions = failedTransactions;
     }
