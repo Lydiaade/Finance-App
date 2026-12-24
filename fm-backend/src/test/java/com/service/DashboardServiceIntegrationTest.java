@@ -2,6 +2,8 @@ package com.service;
 
 import com.dto.BankAccount;
 import com.dto.BankAccountType;
+import com.dto.Segment;
+import com.dto.SegmentRole;
 import com.dto.Transaction;
 import com.dto.TransactionType;
 import com.dto.request.SetBudgetRequest;
@@ -291,6 +293,74 @@ class DashboardServiceIntegrationTest {
                 dashboard.typeChecks().stream().map(Transaction::getId).toList());
         assertMoney("840", dashboard.summary().spending());
         assertMoney("200", dashboard.summary().saved());
+    }
+
+    private int segmentId(String name) {
+        return segmentRepository.findByNameIgnoreCase(name).orElseThrow().getId();
+    }
+
+    @Test
+    void renamingSalaryKeepsItAsTakeHomePay() throws FileNotFoundException {
+        add("2026-03-01", "2500", "Salary", TransactionType.INCOME);
+        add("2026-03-07", "-500", "Savings", TransactionType.TRANSFER);
+
+        segmentService.renameSegment(segmentId("Salary"), "Pay");
+        segmentService.renameSegment(segmentId("Savings"), "Rainy day pot");
+
+        MonthSummaryResponse summary = dashboardService.getMonth(MARCH).summary();
+        assertMoney("2500", summary.takeHomePay());
+        assertMoney("500", summary.saved());
+        assertMoney("0.2", summary.savingsRate());
+    }
+
+    @Test
+    void aSegmentWithTheSavingsRoleCountsAsSavedWhateverItsGroup() throws FileNotFoundException {
+        Segment deposit = segmentService.getOrCreateSegment("House deposit");
+        segmentService.setSegmentRole(deposit.getId(), SegmentRole.SAVINGS);
+        add("2026-03-07", "-300", "House deposit", TransactionType.TRANSFER);
+
+        MonthlyDashboardResponse dashboard = dashboardService.getMonth(MARCH);
+
+        assertMoney("300", dashboard.summary().saved());
+        assertEquals(SegmentRole.SAVINGS, line(dashboard, "House deposit").role());
+    }
+
+    @Test
+    void changingARoleChangesTheTotals() throws FileNotFoundException {
+        add("2026-03-02", "400", "Gifts received", TransactionType.INCOME);
+        add("2026-03-03", "-60", "Phone", TransactionType.SPENDING);
+
+        segmentService.setSegmentRole(segmentId("Gifts received"), SegmentRole.TAKE_HOME_PAY);
+        segmentService.setSegmentRole(segmentId("Phone"), SegmentRole.GIVING);
+
+        MonthSummaryResponse summary = dashboardService.getMonth(MARCH).summary();
+        assertMoney("400", summary.takeHomePay());
+        assertMoney("0", summary.otherIncome());
+        assertMoney("60", summary.tithe());
+        assertMoney("0", summary.spending());
+    }
+
+    @Test
+    void incomeSegmentsAreNeverBudgetLinesWhateverTheirGroup() throws FileNotFoundException {
+        segmentService.setSegmentGroup(segmentId("Salary"),
+                segmentService.getGroups().stream().filter(g -> g.getName().equals("Food")).findFirst().orElseThrow().getId());
+        budget("Salary", "100", 3);
+        add("2026-03-01", "2500", "Salary", TransactionType.INCOME);
+
+        assertFalse(hasLine(dashboardService.getMonth(MARCH), "Salary"));
+    }
+
+    @Test
+    void aTransferOnlySegmentNotTypedAsATransferIsListedForChecking() throws FileNotFoundException {
+        Segment loan = segmentService.getOrCreateSegment("Loan to sister");
+        segmentService.setSegmentRole(loan.getId(), SegmentRole.TRANSFER_ONLY);
+        Transaction mistyped = add("2026-03-05", "-200", "Loan to sister", TransactionType.SPENDING);
+        add("2026-03-06", "-100", "Loan to sister", TransactionType.TRANSFER);
+
+        MonthlyDashboardResponse dashboard = dashboardService.getMonth(MARCH);
+
+        assertEquals(List.of(mistyped.getId()), dashboard.typeChecks().stream().map(Transaction::getId).toList());
+        assertMoney("200", dashboard.summary().spending());
     }
 
     @Test

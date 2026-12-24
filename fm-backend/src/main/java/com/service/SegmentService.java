@@ -3,6 +3,7 @@ package com.service;
 import com.dto.PayeeSegmentRule;
 import com.dto.Segment;
 import com.dto.SegmentGroup;
+import com.dto.SegmentRole;
 import com.dto.Transaction;
 import com.dto.response.RenameSegmentResponse;
 import com.dto.response.SegmentUsageResponse;
@@ -47,18 +48,40 @@ public class SegmentService {
             return;
         }
         int position = 0;
-        for (Map.Entry<String, List<String>> entry : StartingSegments.GROUPS.entrySet()) {
+        for (Map.Entry<String, List<StartingSegments.StartingSegment>> entry : StartingSegments.GROUPS.entrySet()) {
             SegmentGroup group = segmentGroupRepository.save(new SegmentGroup(entry.getKey(), position++));
-            for (String segmentName : entry.getValue()) {
-                Segment segment = segmentRepository.findAllByNameIgnoreCaseOrderByIdAsc(segmentName).stream()
+            for (StartingSegments.StartingSegment starting : entry.getValue()) {
+                Segment segment = segmentRepository.findAllByNameIgnoreCaseOrderByIdAsc(starting.name()).stream()
                         .findFirst()
-                        .orElseGet(() -> new Segment(segmentName));
+                        .orElseGet(() -> new Segment(starting.name(), starting.role()));
                 if (segment.getGroup() == null) {
                     segment.setGroup(group);
+                    segment.setRole(starting.role());
                     segmentRepository.save(segment);
                 }
             }
         }
+    }
+
+    // Gives segments saved before roles existed a role, once, from their name or group. A role the
+    // user has chosen is never changed.
+    @Transactional
+    public void assignMissingRoles() {
+        for (Segment segment : segmentRepository.findAllByRoleIsNull()) {
+            String groupName = segment.getGroup() == null ? null : segment.getGroup().getName();
+            segment.setRole(StartingSegments.inferRole(segment.getName(), groupName));
+            segmentRepository.save(segment);
+        }
+    }
+
+    @Transactional
+    public Segment setSegmentRole(int segmentId, SegmentRole role) throws FileNotFoundException {
+        if (role == null) {
+            throw new IllegalArgumentException("Role is required");
+        }
+        Segment segment = getSegmentOrThrow(segmentId);
+        segment.setRole(role);
+        return segmentRepository.save(segment);
     }
 
     public List<SegmentGroup> getGroups() {

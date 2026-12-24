@@ -22,8 +22,21 @@ This repo is public: keep balances, salary and account numbers out of this file.
 
 The app creates these groups and segments on startup if they're missing (`StartingSegments.java`, kept in sync with this table). Segments you add yourself stay ungrouped until you choose a group.
 
-- **Savings** segments mark transfers that count as saved (rule 3). Moves to savings or investments should be typed Transfer and given a Savings segment.
-- **Credit card payment** is for transfers that pay off the card. They are neither spending nor saved.
+### Segment roles
+
+Each segment has a role, and the monthly totals use the role, never the segment or group name, so renaming or regrouping a segment can't change the totals. New segments are Spending until you change them.
+
+| Role | How it counts | Starting segments |
+| --- | --- | --- |
+| Take-home pay | Income; the base for the savings rate | Salary |
+| Other income | Income | Other income, Gifts received |
+| Spending | Spending (refunds reduce it) | Most segments |
+| Repayment | Money in reduces spending (rule 2) | Repayments from others |
+| Giving | Tithe, kept apart from spending (rule 1) | Tithe |
+| Savings | Transfers count as saved (rule 3) | Savings, Investments |
+| Transfer only | Counted nowhere, for example paying off the card | Credit card payment |
+
+Moves to savings and card payments should be typed Transfer; the monthly review lists Savings and Transfer only segments that aren't.
 
 ## Accounts and pots
 

@@ -2,6 +2,7 @@ package com.controller;
 
 import com.dto.Segment;
 import com.dto.SegmentGroup;
+import com.dto.SegmentRole;
 import com.dto.request.RenameSegmentRequest;
 import com.dto.response.RenameSegmentResponse;
 import com.dto.response.SegmentUsageResponse;
@@ -130,6 +131,31 @@ class SegmentControllerTest {
         mockMvc.perform(delete("/segments/segment/999"))
                 .andExpect(status().isNotFound())
                 .andExpect(content().string("This segment does not exist"));
+    }
+
+    @Test
+    void setRoleEndpointReturnsTheUpdatedSegment() throws Exception {
+        when(segmentService.setSegmentRole(7, SegmentRole.SAVINGS)).thenReturn(new Segment("House deposit", SegmentRole.SAVINGS));
+
+        mockMvc.perform(patch("/segments/segment/7/role")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"role\": \"SAVINGS\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("SAVINGS"));
+    }
+
+    @Test
+    void setRoleEndpointRejectsAMissingOrUnknownRoleAndAnUnknownSegment() throws Exception {
+        when(segmentService.setSegmentRole(7, null)).thenThrow(new IllegalArgumentException("Role is required"));
+        when(segmentService.setSegmentRole(8, SegmentRole.GIVING)).thenThrow(new FileNotFoundException("This segment does not exist"));
+
+        mockMvc.perform(patch("/segments/segment/7/role").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string("Role is required"));
+        mockMvc.perform(patch("/segments/segment/7/role").contentType(MediaType.APPLICATION_JSON).content("{\"role\": \"BONUS\"}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(patch("/segments/segment/8/role").contentType(MediaType.APPLICATION_JSON).content("{\"role\": \"GIVING\"}"))
+                .andExpect(status().isNotFound());
     }
 
     @Test

@@ -18,6 +18,8 @@ public interface SegmentRepository extends JpaRepository<Segment, Integer> {
     // Tolerates two segments whose names differ only by case, which the plain add-segment flow allows.
     List<Segment> findAllByNameIgnoreCaseOrderByIdAsc(String name);
 
+    List<Segment> findAllByRoleIsNull();
+
     // FM-19 follow-up: rename-collision check - is there a DIFFERENT segment (id != the one being
     // renamed) that already has this name, case-insensitively? Used to reject a rename that would
     // otherwise silently merge two segments into one (see SegmentService.renameSegment).

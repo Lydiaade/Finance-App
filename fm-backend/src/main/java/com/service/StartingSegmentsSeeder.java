@@ -25,5 +25,10 @@ public class StartingSegmentsSeeder implements ApplicationRunner {
         } catch (RuntimeException e) {
             log.error("Couldn't create the starting segments", e);
         }
+        try {
+            segmentService.assignMissingRoles();
+        } catch (RuntimeException e) {
+            log.error("Couldn't give existing segments a role", e);
+        }
     }
 }

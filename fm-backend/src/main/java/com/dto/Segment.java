@@ -25,8 +25,18 @@ public class Segment {
     @JoinColumn(name = "group_id")
     private SegmentGroup group;
 
+    // Null only for segments saved before roles existed, until SegmentService.assignMissingRoles runs.
+    @Enumerated(EnumType.STRING)
+    private SegmentRole role;
+
     public Segment(String name) {
         this.name = name;
+        this.role = SegmentRole.SPENDING;
+    }
+
+    public Segment(String name, SegmentRole role) {
+        this.name = name;
+        this.role = role;
     }
 
     public Segment() {
@@ -47,6 +57,14 @@ public class Segment {
 
     public void setName(String name) {
         this.name = name;
+    }
+
+    public SegmentRole getRole() {
+        return role == null ? SegmentRole.SPENDING : role;
+    }
+
+    public void setRole(SegmentRole role) {
+        this.role = role;
     }
 
     public SegmentGroup getGroup() {

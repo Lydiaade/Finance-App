@@ -5,6 +5,7 @@ import { fetchSegmentUsage, renameSegment, deleteSegmentById } from "../helpers/
 import "./SegmentContainer.css";
 import SegmentGroupSelect from "./SegmentGroupSelect";
 import SegmentBudgetCell from "./SegmentBudgetCell";
+import SegmentRoleSelect from "./SegmentRoleSelect";
 
 // Grouped segments first, in group order, then ungrouped ones; alphabetical within each.
 function sortByGroup(segments) {
@@ -177,6 +178,9 @@ const SegmentContainer = ({
             <th scope="col" className="SegmentGroup">
               Group
             </th>
+            <th scope="col" className="SegmentRole">
+              Role
+            </th>
             <th scope="col" className="SegmentBudget">
               Monthly budget
             </th>
@@ -195,6 +199,9 @@ const SegmentContainer = ({
                       groups={groups}
                       onSegmentChanged={onSegmentChanged}
                     />
+                  </td>
+                  <td className="segmentRole">
+                    <SegmentRoleSelect segment={segment} onSegmentChanged={onSegmentChanged} />
                   </td>
                   <td className="segmentBudget">
                     <SegmentBudgetCell

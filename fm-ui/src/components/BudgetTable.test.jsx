@@ -69,7 +69,7 @@ test("a refund bigger than the spending shows a negative actual and an empty bar
 test("saving more than planned is not shown as overspending", () => {
   render(
     <BudgetTable
-      groups={[{ groupId: 11, groupName: "Savings", segments: [{ segmentId: 8, segmentName: "Savings", actual: 600, budget: 500, carriedOver: 0 }] }]}
+      groups={[{ groupId: 11, groupName: "Pots", segments: [{ segmentId: 8, segmentName: "Savings", role: "SAVINGS", actual: 600, budget: 500, carriedOver: 0 }] }]}
       includeCarryOver={false}
     />
   );

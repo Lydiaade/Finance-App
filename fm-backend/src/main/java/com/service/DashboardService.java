@@ -4,6 +4,7 @@ import com.dto.BankAccountType;
 import com.dto.Segment;
 import com.dto.SegmentBudget;
 import com.dto.SegmentGroup;
+import com.dto.SegmentRole;
 import com.dto.Transaction;
 import com.dto.TransactionType;
 import com.dto.response.BudgetGroupResponse;
@@ -112,40 +113,43 @@ public class DashboardService {
         if (transaction.getType() == TransactionType.TRANSFER) {
             return false;
         }
-        Segment segment = segmentsByName.get(key(transaction.getSegment()));
-        boolean savings = segment != null && segment.getGroup() != null
-                && StartingSegments.SAVINGS.equalsIgnoreCase(segment.getGroup().getName());
-        return savings || StartingSegments.CREDIT_CARD_PAYMENT.equalsIgnoreCase(transaction.getSegment());
+        SegmentRole role = roleOf(transaction, segmentsByName);
+        return role == SegmentRole.SAVINGS || role == SegmentRole.TRANSFER_ONLY;
     }
 
     // Tithe is kept apart from spending (rule 1). Money others pay back reduces spending (rule 2).
     // Only transfers into savings or investments count as saved (rule 3); they're counted on the
     // account the money left, so a move between two tracked accounts isn't counted twice.
     private Optional<Contribution> classify(Transaction transaction, Map<String, Segment> segmentsByName) {
-        Segment segment = segmentsByName.get(key(transaction.getSegment()));
-        String groupName = segment == null || segment.getGroup() == null ? null : segment.getGroup().getName();
+        SegmentRole role = roleOf(transaction, segmentsByName);
         TransactionType type = transaction.getType();
         BigDecimal amount = transaction.getAmount();
 
-        if (StartingSegments.GIVING.equalsIgnoreCase(groupName) && type != TransactionType.TRANSFER) {
+        if (role == SegmentRole.GIVING && type != TransactionType.TRANSFER) {
             return Optional.of(new Contribution(Bucket.TITHE, amount.negate()));
         }
         switch (type) {
             case INCOME:
-                if (StartingSegments.REPAYMENTS_FROM_OTHERS.equalsIgnoreCase(transaction.getSegment())) {
+                if (role == SegmentRole.REPAYMENT) {
                     return Optional.of(new Contribution(Bucket.SPENDING, amount.negate()));
                 }
-                if (StartingSegments.SALARY.equalsIgnoreCase(transaction.getSegment())) {
+                if (role == SegmentRole.TAKE_HOME_PAY) {
                     return Optional.of(new Contribution(Bucket.TAKE_HOME, amount));
                 }
                 return Optional.of(new Contribution(Bucket.OTHER_INCOME, amount));
             case SPENDING:
                 return Optional.of(new Contribution(Bucket.SPENDING, amount.negate()));
             default:
-                boolean intoSavings = StartingSegments.SAVINGS.equalsIgnoreCase(groupName)
+                boolean intoSavings = role == SegmentRole.SAVINGS
                         && transaction.getAccount().getAccountType() != BankAccountType.SAVINGS;
                 return intoSavings ? Optional.of(new Contribution(Bucket.SAVED, amount.negate())) : Optional.empty();
         }
+    }
+
+    // Null for "Undefined" or a segment name with no matching segment.
+    private SegmentRole roleOf(Transaction transaction, Map<String, Segment> segmentsByName) {
+        Segment segment = segmentsByName.get(key(transaction.getSegment()));
+        return segment == null ? null : segment.getRole();
     }
 
     private MonthSummaryResponse summarise(Map<Bucket, BigDecimal> totals) {
@@ -160,7 +164,7 @@ public class DashboardService {
         return new MonthSummaryResponse(takeHomePay, otherIncome, tithe, availableIncome, spending, saved, leftOver, savingsRate);
     }
 
-    // Every group except Income, in order, listing segments that have a budget or any activity.
+    // Every group in order, listing non-income segments that have a budget or any activity.
     // Ungrouped segments come last, then any other activity (such as a refund on an income
     // segment), so the lines always add up to spending, tithe and saved.
     private List<BudgetGroupResponse> buildGroups(YearMonth month, List<Segment> segments,
@@ -169,9 +173,6 @@ public class DashboardService {
                                                   Map<String, String> displayNames) {
         List<BudgetGroupResponse> groups = new ArrayList<>();
         for (SegmentGroup group : segmentGroupRepository.findAllByOrderByPositionAsc()) {
-            if (StartingSegments.INCOME.equalsIgnoreCase(group.getName())) {
-                continue;
-            }
             List<SegmentBudgetLineResponse> lines = linesFor(month, segments, budgetsBySegment, budgetedActuals,
                     segment -> segment.getGroup() != null && segment.getGroup().getId() == group.getId());
             if (!lines.isEmpty()) {
@@ -190,7 +191,7 @@ public class DashboardService {
         for (Map.Entry<String, Map<YearMonth, BigDecimal>> entry : budgetedActuals.entrySet()) {
             BigDecimal actual = entry.getValue().getOrDefault(month, BigDecimal.ZERO);
             if (!listed.contains(entry.getKey()) && !key(UNDEFINED_SEGMENT_NAME).equals(entry.getKey()) && actual.signum() != 0) {
-                otherActivity.add(new SegmentBudgetLineResponse(null, displayNames.get(entry.getKey()), actual, null, BigDecimal.ZERO));
+                otherActivity.add(new SegmentBudgetLineResponse(null, displayNames.get(entry.getKey()), null, actual, null, BigDecimal.ZERO));
             }
         }
         otherActivity.sort(Comparator.comparing(SegmentBudgetLineResponse::segmentName, String.CASE_INSENSITIVE_ORDER));
@@ -198,7 +199,7 @@ public class DashboardService {
 
         BigDecimal uncategorisedActual = actualFor(budgetedActuals, UNDEFINED_SEGMENT_NAME, month);
         if (uncategorisedActual.signum() != 0) {
-            ungrouped.add(new SegmentBudgetLineResponse(null, UNCATEGORISED_LINE_NAME, uncategorisedActual, null, BigDecimal.ZERO));
+            ungrouped.add(new SegmentBudgetLineResponse(null, UNCATEGORISED_LINE_NAME, null, uncategorisedActual, null, BigDecimal.ZERO));
         }
         if (!ungrouped.isEmpty()) {
             groups.add(new BudgetGroupResponse(null, UNGROUPED_NAME, ungrouped));
@@ -212,7 +213,8 @@ public class DashboardService {
                                                      java.util.function.Predicate<Segment> inGroup) {
         List<SegmentBudgetLineResponse> lines = new ArrayList<>();
         for (Segment segment : segments) {
-            if (!inGroup.test(segment)) {
+            boolean income = segment.getRole() == SegmentRole.TAKE_HOME_PAY || segment.getRole() == SegmentRole.OTHER_INCOME;
+            if (income || !inGroup.test(segment)) {
                 continue;
             }
             List<SegmentBudget> budgets = budgetsBySegment.getOrDefault(segment.getId(), List.of());
@@ -222,7 +224,7 @@ public class DashboardService {
                 continue;
             }
             BigDecimal carriedOver = budget == null ? BigDecimal.ZERO : carriedOver(budgets, budgetedActuals, segment.getName(), month);
-            lines.add(new SegmentBudgetLineResponse(segment.getId(), segment.getName(), actual, budget, carriedOver));
+            lines.add(new SegmentBudgetLineResponse(segment.getId(), segment.getName(), segment.getRole(), actual, budget, carriedOver));
         }
         lines.sort(Comparator.comparing(SegmentBudgetLineResponse::segmentName, String.CASE_INSENSITIVE_ORDER));
         return lines;
