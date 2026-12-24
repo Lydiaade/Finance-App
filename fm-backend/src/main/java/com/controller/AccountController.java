@@ -39,6 +39,15 @@ public class AccountController {
         }
     }
 
+    @GetMapping("/account/{id}/balance")
+    public ResponseEntity<?> getAccountBalance(@PathVariable("id") int id) {
+        try {
+            return new ResponseEntity<>(accountService.getAccountBalance(id), HttpStatus.OK);
+        } catch (FileNotFoundException e) {
+            return new ResponseEntity<>(e.getMessage(), HttpStatus.NOT_FOUND);
+        }
+    }
+
     @GetMapping("/types")
     public ResponseEntity<EnumSet<BankAccountType>> getAccountTypes() {
         return new ResponseEntity<>(EnumSet.allOf(BankAccountType.class), HttpStatus.OK);

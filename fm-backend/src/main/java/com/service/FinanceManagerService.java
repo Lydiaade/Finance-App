@@ -1,6 +1,8 @@
 package com.service;
 
+import com.dto.BankAccount;
 import com.dto.Transaction;
+import com.repository.AccountRepository;
 import com.repository.TransactionRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -16,13 +18,37 @@ public class FinanceManagerService {
     @Autowired
     private TransactionRepository transactionRepository;
 
+    @Autowired
+    private AccountRepository accountRepository;
+
+    // An account's stored balance and date are its opening balance: only transactions dated
+    // after that date move the calculated balance.
     public Dictionary<String, BigDecimal> getAccountOverview() {
+        BigDecimal startingBalance = BigDecimal.ZERO;
+        BigDecimal totalInflow = BigDecimal.ZERO;
+        BigDecimal totalOutflow = BigDecimal.ZERO;
+
+        for (BankAccount account : accountRepository.findAll()) {
+            startingBalance = startingBalance.add(getOpeningBalance(account));
+            for (Transaction transaction : getTransactionsSinceOpeningBalance(account)) {
+                if (transaction.getAmount().signum() > 0) {
+                    totalInflow = totalInflow.add(transaction.getAmount());
+                } else {
+                    totalOutflow = totalOutflow.add(transaction.getAmount().negate());
+                }
+            }
+        }
+
         Dictionary<String, BigDecimal> accountOverview = new Hashtable<>();
-        accountOverview.put("startingBalance", getStartingBalance());
-        accountOverview.put("currentBalance", getCurrentBalance());
-        accountOverview.put("totalInflow", getTotalInflow());
-        accountOverview.put("totalOutflow", getTotalOutflow());
+        accountOverview.put("startingBalance", startingBalance);
+        accountOverview.put("totalInflow", totalInflow);
+        accountOverview.put("totalOutflow", totalOutflow);
+        accountOverview.put("currentBalance", startingBalance.add(totalInflow).subtract(totalOutflow));
         return accountOverview;
+    }
+
+    public BigDecimal calculateAccountBalance(BankAccount account) {
+        return getOpeningBalance(account).add(getTotalAmount(getTransactionsSinceOpeningBalance(account)));
     }
 
     public BigDecimal getTotalAmount(List<Transaction> transactions) {
@@ -33,23 +59,14 @@ public class FinanceManagerService {
         return inflow;
     }
 
-    private BigDecimal getStartingBalance() {
-        return new BigDecimal(3000);
+    private BigDecimal getOpeningBalance(BankAccount account) {
+        return account.getCurrentBalance() == null ? BigDecimal.ZERO : account.getCurrentBalance();
     }
 
-    private BigDecimal getTotalInflow() {
-        List<Transaction> transactions = transactionRepository.findByAmountGreaterThan(0.0);
-        return getTotalAmount(transactions);
-    }
-
-    private BigDecimal getTotalOutflow() {
-        List<Transaction> transactions = transactionRepository.findByAmountLessThan(0.0);
-        return getTotalAmount(transactions).negate();
-    }
-
-    private BigDecimal getCurrentBalance() {
-        List<Transaction> transactions = transactionRepository.findAll();
-        BigDecimal totalSpend = getTotalAmount(transactions);
-        return getStartingBalance().subtract(totalSpend);
+    private List<Transaction> getTransactionsSinceOpeningBalance(BankAccount account) {
+        if (account.getCurrentBalanceDate() == null) {
+            return transactionRepository.findAllByAccount_Id(account.getId());
+        }
+        return transactionRepository.findAllByAccount_IdAndDateAfter(account.getId(), account.getCurrentBalanceDate());
     }
 }

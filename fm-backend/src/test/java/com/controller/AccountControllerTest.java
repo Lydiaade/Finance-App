@@ -1,6 +1,7 @@
 package com.controller;
 
 import com.dto.Transaction;
+import com.dto.response.AccountBalanceResponse;
 import com.service.AccountService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -11,6 +12,8 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.io.FileNotFoundException;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -203,5 +206,26 @@ class AccountControllerTest {
 
         mockMvc.perform(delete("/accounts/account/999"))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void getAccountBalanceReturnsOpeningAndCalculatedBalance() throws Exception {
+        when(accountService.getAccountBalance(1)).thenReturn(
+                new AccountBalanceResponse(new BigDecimal("3000"), LocalDate.of(2026, 1, 1), new BigDecimal("6000")));
+
+        mockMvc.perform(get("/accounts/account/1/balance"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.openingBalance").value(3000))
+                .andExpect(jsonPath("$.openingBalanceDate").value("2026-01-01"))
+                .andExpect(jsonPath("$.currentBalance").value(6000));
+    }
+
+    @Test
+    void getAccountBalanceReturns404WhenAccountDoesNotExist() throws Exception {
+        when(accountService.getAccountBalance(99)).thenThrow(new FileNotFoundException("This account does not exist"));
+
+        mockMvc.perform(get("/accounts/account/99/balance"))
+                .andExpect(status().isNotFound())
+                .andExpect(content().string("This account does not exist"));
     }
 }

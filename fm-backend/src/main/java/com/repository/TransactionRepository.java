@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDate;
 import java.util.List;
 
 // FM-53: extends JpaSpecificationExecutor so the account-scoped, paginated transactions query
@@ -18,11 +19,9 @@ import java.util.List;
 @Repository
 public interface TransactionRepository extends JpaRepository<Transaction, Integer>, JpaSpecificationExecutor<Transaction> {
 
-    List<Transaction> findByAmountGreaterThan(Double amount);
-
-    List<Transaction> findByAmountLessThan(Double amount);
-
     List<Transaction> findAllByAccount_Id(int id);
+
+    List<Transaction> findAllByAccount_IdAndDateAfter(int id, LocalDate date);
 
     @Query(value = "SELECT * FROM transaction WHERE account_id=?1 AND EXTRACT('month' from date) = ?2 AND EXTRACT('year' from date) = ?3", nativeQuery = true)
     List<Transaction> findAllByAccount_IdAndDateInMonthYear(int id, int month, int year);

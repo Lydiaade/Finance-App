@@ -3,13 +3,8 @@ import {BACKEND_URL} from "../config";
 
 class CurrentAccountOverview extends Component {
     state = {
-        accountInfo: {
-            totalOutflow: 6000,
-            totalInflow: 5000,
-            startingBalance: 3000,
-            currentBalance: 1000
-        }
-
+        accountInfo: null,
+        hasError: false
     }
 
     componentDidMount() {
@@ -19,16 +14,24 @@ class CurrentAccountOverview extends Component {
     getAccountInfo = () => {
         fetch(`${BACKEND_URL}/home/account/overview`,)
             .then((data) => data.json())
-            .then((data) => this.setState({accountInfo: data}));
+            .then((data) => this.setState({accountInfo: data}))
+            .catch(() => this.setState({hasError: true}));
     }
 
     render() {
+        const {accountInfo, hasError} = this.state;
+        if (hasError) {
+            return <div className="container"><h5>Balances are unavailable right now</h5></div>;
+        }
+        if (accountInfo === null) {
+            return <div className="container"><h5>Loading balances…</h5></div>;
+        }
         return (
             <div className="container">
-                <h5>Starting Account Balance: £{this.state.accountInfo.startingBalance}</h5>
-                <h5>Total Inflow: £{this.state.accountInfo.totalInflow}</h5>
-                <h5>Total Outflow: £{this.state.accountInfo.totalOutflow}</h5>
-                <h5>Current Account Balance: £{this.state.accountInfo.currentBalance}</h5>
+                <h5>Opening Balances: £{accountInfo.startingBalance}</h5>
+                <h5>Total Inflow: £{accountInfo.totalInflow}</h5>
+                <h5>Total Outflow: £{accountInfo.totalOutflow}</h5>
+                <h5>Current Balance: £{accountInfo.currentBalance}</h5>
             </div>
         )
     }

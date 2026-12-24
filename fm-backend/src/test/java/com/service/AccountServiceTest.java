@@ -2,6 +2,7 @@ package com.service;
 
 import com.dto.BankAccount;
 import com.dto.Transaction;
+import com.dto.response.AccountBalanceResponse;
 import com.repository.AccountRepository;
 import com.repository.TransactionRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -82,6 +83,27 @@ public class AccountServiceTest {
         String actualMessage = exception.getMessage();
 
         assertTrue(actualMessage.contains(expectedMessage));
+    }
+
+    @Test
+    public void getAccountBalanceReturnsOpeningAndCalculatedBalance() throws FileNotFoundException {
+        LocalDate openingDate = LocalDate.of(2026, 1, 1);
+        BankAccount account = new BankAccount("Account Name", "SORT NUMBER", "ACCOUNT NUMBER", new BigDecimal(3000), openingDate);
+        when(accountRepository.findById(1)).thenReturn(Optional.of(account));
+        when(financeManagerService.calculateAccountBalance(account)).thenReturn(new BigDecimal(6000));
+
+        AccountBalanceResponse response = service.getAccountBalance(1);
+
+        assertEquals(new BigDecimal(3000), response.openingBalance());
+        assertEquals(openingDate, response.openingBalanceDate());
+        assertEquals(new BigDecimal(6000), response.currentBalance());
+    }
+
+    @Test
+    public void getAccountBalanceFailsWhenAccountDoesNotExist() {
+        when(accountRepository.findById(1)).thenReturn(Optional.empty());
+
+        assertThrows(FileNotFoundException.class, () -> service.getAccountBalance(1));
     }
 
     // ---- FM-53: getPaginatedAccountTransactions ----
