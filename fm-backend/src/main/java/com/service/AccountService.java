@@ -4,6 +4,7 @@ import com.dto.BankAccount;
 import com.dto.FileUpload;
 import com.dto.MonthlyTransactionTotal;
 import com.dto.Transaction;
+import com.dto.response.AccountBalanceResponse;
 import com.repository.AccountRepository;
 import com.repository.FileUploadRepository;
 import com.repository.TransactionRepository;
@@ -61,6 +62,14 @@ public class AccountService {
         account.setCurrentBalance(currentBalance);
         account.setCurrentBalanceDate(currentBalanceDate);
         return accountRepository.save(account);
+    }
+
+    public AccountBalanceResponse getAccountBalance(int id) throws FileNotFoundException {
+        BankAccount account = getAccount(id);
+        return new AccountBalanceResponse(
+                account.getCurrentBalance(),
+                account.getCurrentBalanceDate(),
+                financeManagerService.calculateAccountBalance(account));
     }
 
     public List<Transaction> getAccountTransactions(int id) {

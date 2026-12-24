@@ -48,6 +48,7 @@ Use the `./mvnw` wrapper rather than a global `mvn` install, so the Maven versio
 - Run all tests: `./mvnw test`
 - Run a single test class: `./mvnw test -Dtest=TransactionServiceTest`
 - Run a single test method: `./mvnw test -Dtest=TransactionServiceTest#getTransactions`
+- Quiet runs (less output in the session): `./mvnw -q test -Dtest=ClassName`; frontend: `CI=true npm test -- --watchAll=false src/path/File.test.jsx`
 - Build: `./mvnw clean package`
 
 **Frontend (`fm-ui/`):**
@@ -68,7 +69,7 @@ Use the `./mvnw` wrapper rather than a global `mvn` install, so the Maven versio
 - Backend: JUnit 5 (`junit-jupiter`); H2 is available as the test-scope database.
 - Frontend: `@testing-library/react` + Jest via `react-scripts test`.
 - A feature isn't done until it has reasonable test coverage — don't treat tests as optional cleanup for later.
-- **Ownership:** the implementing agent (Senior Developer 1/2, Senior UI Developer 1/2) writes and runs tests for their own code as part of implementation. The QA Analyst then independently re-runs the full suite and checks coverage against acceptance criteria — QA does not just trust that tests exist, and adds tests itself for any real gap it finds. Testing is a gate, not a courtesy step — see the Delivery Process below for exactly where this happens.
+- **Ownership:** whoever implements a change writes and runs its tests. "I wrote tests" isn't done until "I ran them and they pass."
 
 ## Auth & Security (upcoming priority)
 
@@ -93,78 +94,28 @@ Whatever approach is chosen:
 
 ## Current Focus
 
-Not specified yet. When priority is unclear, infer from the most recent commits/branch or the active Notion ticket, and ask rather than guess if it's genuinely ambiguous.
+Make the numbers trustworthy, then build one monthly dashboard (from the focus and gap plan, kept outside the repo). Money rules, starting segments and accounts are in `docs/finance-rules.md`: read it for any task involving money totals. When priority is unclear, infer from the most recent commits/branch or the active Notion ticket, and ask rather than guess if it's genuinely ambiguous.
 
-## Delivery Process: Multi-Agent Workflow
+## How to Deliver Work
 
-Tickets are worked by a team of six specialized agents rather than one generalist pass. The goal is higher-quality output through genuine peer critique, and fewer interruptions to the project lead — check-ins happen at defined checkpoints, not continuously. **The project lead does not want to be asked questions mid-ticket; the team is expected to work autonomously between the Amigos round and PR-ready.**
+Match the process to the task. Keep tests and the project lead's own review on every task; the saving comes from fewer repeated readings of the same code, not from skipping checks.
 
-To run this process, use `/work-ticket [FM-## and ticket details]` (see `.claude/commands/work-ticket.md`). It walks the whole sequence below in order so the process doesn't depend on remembering to invoke each step manually.
+| Task size | How to run it |
+|---|---|
+| Small fix (one endpoint, one form, config or docs) | One session, no extra agents; the project lead reviews the changes |
+| Medium feature | Agree a short plan, then one session for the backend and another for the frontend |
+| Money rules or data model changes (balances, transfers, schema) | As above, plus one independent review before merging |
 
-### The Team
-
-| Agent | Role | Default Lens |
-|---|---|---|
-| Senior Developer 1 | Backend implementation & review | Correctness / business-logic soundness |
-| Senior Developer 2 | Backend implementation & review | Architecture / maintainability / edge cases |
-| Senior UI Developer 1 | Frontend implementation & review | UX correctness — matches acceptance criteria / user flow |
-| Senior UI Developer 2 | Frontend implementation & review | Component architecture / accessibility / UI edge cases |
-| QA Analyst | Quality gate | Acceptance criteria verification, edge/negative-case coverage |
-| Business Analyst | Requirements | Ticket → acceptance criteria, intent vs. delivery check |
-
-Agent definitions live in `.claude/agents/`: `senior-developer-1.md`, `senior-developer-2.md`, `senior-ui-developer-1.md`, `senior-ui-developer-2.md`, `qa-analyst.md`, `business-analyst.md`.
-
-Both Senior Developers are equally capable, full backend seniors, and both Senior UI Developers are equally capable, full frontend seniors — the lens splits above exist so each pair's cross-review is genuinely useful rather than two identical opinions agreeing with each other. Any agent can and should raise issues outside their default lens too. Adjust or drop the splits if they don't hold up in practice.
-
-**Folder boundaries are a convention, not an enforced restriction.** Senior Developers 1/2 work in `fm-backend/`, Senior UI Developers 1/2 work in `fm-ui/`, by default — but none of them are tool-restricted to their folder. If a ticket genuinely needs someone to touch the other side (e.g. a Senior Developer adjusting `config.js` for a new endpoint), that's fine — just flag it as a deliberate exception rather than a habit.
-
-### Scaling the process to ticket size
-
-The full process below (Amigos → 2 implementers → cross-review → contract cross-check → QA → sign-off) is the default, not a fixed cost every ticket must pay in full. A single CRUD endpoint + one form does not need the same weight as a schema migration or an auth rewrite. After the Amigos round, size the ticket and scale accordingly:
-
-- **Small/contained** (one endpoint, one form, no schema change beyond something already flagged): critique-loop reviewers can fold the API-contract cross-check into their own review instead of a separate dedicated pass; QA's job can lean on the implementers' and reviewers' own test runs rather than fully re-deriving coverage from scratch, provided it still independently executes the full suite.
-- **Large/high-risk** (schema/migration changes, auth, cross-cutting refactors, anything touching the guardrails in Known Gotchas): keep the full heavy process — every step below, no shortcuts.
-
-Independent of size, **default every agent's verification to reading code and running the existing test suite.** Reserve expensive hands-on verification — standing up a throwaway database, checking out a separate git worktree, reproducing a full local environment — for a claim that is genuinely high-risk (e.g. an actual DDL/schema-behavior question) or actively disputed between two agents. Don't reproduce infrastructure conditions "just to be thorough" by default — it's expensive and rarely changes the verdict; a second agent independently redoing the same hands-on reproduction another agent already did is a signal the process ran heavier than it needed to.
-
-### The Process
-
-1. **Ticket intake** — Project lead provides a ticket (ideally with an `[FM-##]` number).
-2. **Three Amigos session (once, upfront)** — Business Analyst leads. All agents contribute clarifying questions from their own lens — feasibility/data-model questions from the Senior Developers, UX/edge-case questions from the Senior UI Developers, testability/acceptance-criteria questions from QA. **These are batched into a single round of questions to the project lead.** After this, no further questions are expected until the PR is ready — see Escalation below for the one exception.
-3. **Acceptance criteria & branch creation** — Business Analyst turns the clarified ticket into explicit, testable acceptance criteria the rest of the team builds and tests against. A feature branch is created off `main`: `feature/FM-##-short-description`.
-4. **Implementation** — Senior Developers split or pair on backend work (whichever fits the ticket); Senior UI Developers split or pair on frontend work the same way, building against the same acceptance criteria and the backend API contract. Tests are written **alongside** implementation, not after — see Testing Expectations above. Each implementing agent runs their own tests locally before handing anything off for review, and commits their own work onto the feature branch using the `[FM-##] Description` format; "I wrote tests" isn't done until "I ran them and they pass."
-5. **Critique loop** — nobody's work is accepted at face value, but see "Scaling the process to ticket size" above for how heavy this needs to be:
-   - Senior Developer 1 and 2 review each other's backend work with real scrutiny — does this match the acceptance criteria, is this the right approach, what breaks it — not a rubber stamp.
-   - Senior UI Developer 1 and 2 review each other's frontend work the same way — one checking UX/acceptance-criteria fit, the other checking architecture, accessibility, and edge cases (loading/error/empty states).
-   - The API contract needs to actually match what the frontend needs — for a small/contained ticket this can be folded into one of the existing reviews rather than a separate dedicated agent call; for a larger/riskier ticket, a standalone cross-check pass is worth the extra cost.
-   - Reviewers check the tests themselves, not just the implementation — do the tests actually assert the right thing, or do they just exercise the code without checking behavior?
-   - Disagreements are resolved with evidence (re-reading the ticket, running the code, checking acceptance criteria) — not by seniority or deference. A disagreement the team can't resolve is an Escalation, not a coin flip.
-6. **Testing gate (QA Analyst)** — this is a distinct, non-skippable step, not a footnote inside sign-off:
-   - QA independently runs the full test suite (backend: `mvn test`; frontend: `npm test`) — never takes "it passed for me" from an implementing agent at face value.
-   - QA maps existing tests against the acceptance criteria and flags anything untested — happy path, error/negative paths, edge cases (empty states, invalid input, boundary values).
-   - QA writes or requests additional tests for any real gap found — a feature is not passed through with "acceptable" coverage if a meaningful case is untested.
-   - QA sends work back to the relevant agent (with the specific gap named) rather than pass something through because "the devs said it's done."
-   - The gate only opens when: acceptance criteria are met, the full suite is green, edge/negative cases are covered, and there are no known regressions.
-7. **Business Analyst sign-off & PR opened** — Before anything goes to the project lead, the Business Analyst confirms the result solves the ticket's actual intent, not just that code exists and tests pass — then opens the pull request (`gh pr create`, title `[FM-##] Description`) against `main`.
-8. **PR ready → contact project lead.** This is the first point of contact after step 2 (barring an Escalation). The PR description covers: what was built, the key decisions and reasoning behind them (the project lead will want to confirm these), **what was tested and how** (not just "tests added"), and anything explicitly deferred or flagged.
-9. **Review loop** — Project lead tests and gives feedback. Feedback routes to the specific agent(s) it concerns, who push additional commits to the same branch/PR — this doesn't restart the full Amigos session unless the feedback reveals a genuine misunderstanding of the requirement, and the PR isn't closed and reopened per round. Repeat until satisfied.
-10. **Project lead merges → next ticket.** The team never merges its own PR — that's the project lead's call, and it's what makes the review loop a real gate. Fresh Amigos session begins for the next ticket.
+- Work one task per session, and run only the relevant test class while building; run the full suite once at the end.
+- The full six-agent process (Three Amigos, implementers, critique loop, QA gate, BA sign-off) is opt-in: use `/work-ticket` only when asked. Its definition lives in `.claude/commands/work-ticket.md`, with agent definitions in `.claude/agents/`.
 
 ### Git & PR Conventions
 
-- **Branch:** one per ticket, created at step 3, off `main`: `feature/FM-##-short-description` (e.g. `feature/FM-23-segment-budgets`). **This is the go-forward convention** — existing branches predate it and don't follow this pattern (e.g. `FM-23_new_transaction`, no `feature/` prefix, underscore instead of hyphens); don't rename them retroactively, just use the new pattern from here on.
-- **Commits:** each implementing agent commits their own work onto that branch as they go — `[FM-##] Description of change`, matching the existing convention.
-- **PR:** opened once (step 7), only after the Testing gate and Business Analyst sign-off are both complete — never before the ticket is genuinely ready. Title: `[FM-##] Description`, matching commit format.
-- **Merging is exclusively the project lead's action.** The agent team creates the branch, commits, and opens the PR — it never merges it, and never pushes directly to `main`.
+- **Branch:** one per ticket, off `main`: `feature/FM-##-short-description` (e.g. `feature/FM-23-segment-budgets`), or a descriptive name such as `feature/correct-account-balances` when there's no ticket number. **This is the go-forward convention** — existing branches predate it and don't follow this pattern (e.g. `FM-23_new_transaction`, no `feature/` prefix, underscore instead of hyphens); don't rename them retroactively, just use the new pattern from here on.
+- **Commits:** `[FM-##] Description of change` when a ticket number is known; otherwise a plain description.
+- **PR:** opened once, only when the work is complete and the full suite is green. Title matches the commit format.
+- **Merging is exclusively the project lead's action.** Claude creates the branch, commits, and opens the PR — it never merges it, and never pushes directly to `main`.
 - If review feedback requires changes, push additional commits to the same branch/PR rather than closing and reopening.
-
-### Escalation (the exception to "don't keep asking")
-
-The project lead should only hear from the team at the Amigos round and at PR-ready. The one exception is a genuine blocker — the ticket contradicts existing behavior, a dependency is missing, or the team hits a disagreement it can't resolve with evidence. When that happens, say so plainly and explain what's blocking, rather than silently guessing or silently stalling.
-
-### Technical note: how this actually runs
-
-Each subagent starts with its own fresh, isolated context — it doesn't automatically see the main conversation or other agents' output. So the main session acts as facilitator: it runs the Amigos session directly with the project lead, then explicitly carries the relevant context (the ticket, the acceptance criteria, another agent's actual diff or decisions) into each subagent's prompt when invoking it. The critique loop depends on this — when Senior Developer 2 reviews Senior Developer 1's work, the actual implementation needs to be in that prompt, not assumed as shared memory. Git state (branch, commits) is shared through the actual repo on disk, so agents don't need to be told about it conversationally — they can check it directly. Keep intermediate agent-to-agent exchanges out of the conversation with the project lead — only the Amigos questions and the final PR summary should surface there.
 
 ## How Claude Should Work Here
 
@@ -174,7 +125,7 @@ Each subagent starts with its own fresh, isolated context — it doesn't automat
 4. Flag (don't silently fix or silently ignore) anything that touches: DDL/migrations, the hardcoded backend URL, or security-sensitive areas — these are known transition points for this project.
 5. Be conservative about introducing third-party services/libraries that would involve sharing financial data externally — this is personal financial data, so default to self-hosted/self-managed solutions unless asked otherwise.
 6. When something in this document is out of date (stack, priorities, gotchas), say so rather than quietly working around the mismatch — this file should evolve with the project.
-7. For any ticket-sized piece of work, follow the Delivery Process above rather than working solo end-to-end — delegate to the relevant agents in `.claude/agents/` at each step.
+7. Size the process to the task as described in How to Deliver Work above; don't spawn the agent team unless asked.
 
 ---
-*Update this document as the project evolves — especially "Known Gotchas," "Current Focus," and the agent lens split, which are most likely to go stale.*
+*Update this document as the project evolves — especially "Known Gotchas" and "Current Focus", which are most likely to go stale.*
