@@ -11,6 +11,20 @@ The backend has been created to manage the db for the transactions and hopefully
 ## Helper
 - If there are other ports open using port 8080 you must destroy them, this can easily be done by running the following command ` lsof -i :8080`
 
+## Backing up the database
+Data lives in the `fm-backend_db` Docker volume, so it survives `docker-compose down` and `up -d`. `docker-compose down -v` deletes it.
+
+Keep backups outside the repo, because it is public:
+```shell
+# Back up
+docker exec finance-manager pg_dump -U lydia -d transaction -Fc > ~/finance-app-backups/transaction-$(date +%Y%m%d).dump
+
+# Restore into an empty database (stop the backend first)
+docker exec -i finance-manager pg_restore -U lydia -d transaction --no-owner --exit-on-error < ~/finance-app-backups/<file>.dump
+```
+
+Upgrading Postgres to a new major version needs a dump and restore, so change the pinned image version deliberately.
+
 ## To-Do List 
 #### Can now be found in this Notion Kanban Board: https://www.notion.so/80f901f8bbc14207b7769e1c03c299c9?v=724be6485f7f468b8cd5a6e05404945d&pvs=4
 - [x] Create method to generate transactions when file is sent through in front end and saves to db
