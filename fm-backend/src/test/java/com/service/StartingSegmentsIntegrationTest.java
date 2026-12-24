@@ -2,6 +2,7 @@ package com.service;
 
 import com.dto.Segment;
 import com.dto.SegmentGroup;
+import com.dto.SegmentRole;
 import com.dto.request.SetBudgetRequest;
 import com.repository.SegmentGroupRepository;
 import com.repository.SegmentRepository;
@@ -54,6 +55,112 @@ class StartingSegmentsIntegrationTest {
         assertEquals("Food", segmentNamed("Supermarket").getGroup().getName());
         assertEquals("Savings", segmentNamed("Investments").getGroup().getName());
         assertEquals("Other", segmentNamed("Credit card payment").getGroup().getName());
+    }
+
+    @Test
+    void startingSegmentsGetTheirRoles() {
+        segmentService.ensureStartingSegments();
+
+        assertEquals(SegmentRole.TAKE_HOME_PAY, segmentNamed("Salary").getRole());
+        assertEquals(SegmentRole.OTHER_INCOME, segmentNamed("Gifts received").getRole());
+        assertEquals(SegmentRole.GIVING, segmentNamed("Tithe").getRole());
+        assertEquals(SegmentRole.SPENDING, segmentNamed("Supermarket").getRole());
+        assertEquals(SegmentRole.REPAYMENT, segmentNamed("Repayments from others").getRole());
+        assertEquals(SegmentRole.TRANSFER_ONLY, segmentNamed("Credit card payment").getRole());
+        assertEquals(SegmentRole.SAVINGS, segmentNamed("Investments").getRole());
+    }
+
+    @Test
+    void anExistingSegmentReusedAsAStartingOneTakesItsRole() {
+        segmentRepository.save(new Segment("Repayments from others"));
+
+        segmentService.ensureStartingSegments();
+
+        assertEquals(SegmentRole.REPAYMENT, segmentNamed("Repayments from others").getRole());
+    }
+
+    @Test
+    void segmentsSavedBeforeRolesExistedAreGivenOneFromTheirNameOrGroup() {
+        segmentService.ensureStartingSegments();
+        SegmentGroup savings = segmentGroupRepository.findByNameIgnoreCase("Savings").orElseThrow();
+        Segment pot = legacySegment("Holiday pot", savings);
+        Segment salary = legacySegment("salary", null);
+        Segment dog = legacySegment("Dog", null);
+
+        segmentService.assignMissingRoles();
+
+        assertEquals(SegmentRole.SAVINGS, segmentRepository.findById(pot.getId()).orElseThrow().getRole());
+        assertEquals(SegmentRole.TAKE_HOME_PAY, segmentRepository.findById(salary.getId()).orElseThrow().getRole());
+        assertEquals(SegmentRole.SPENDING, segmentRepository.findById(dog.getId()).orElseThrow().getRole());
+        assertTrue(segmentRepository.findAllByRoleIsNull().isEmpty());
+    }
+
+    @Test
+    void assigningMissingRolesNeverChangesAChosenRole() throws FileNotFoundException {
+        segmentService.ensureStartingSegments();
+        segmentService.setSegmentRole(segmentNamed("Salary").getId(), SegmentRole.OTHER_INCOME);
+
+        segmentService.assignMissingRoles();
+
+        assertEquals(SegmentRole.OTHER_INCOME, segmentNamed("Salary").getRole());
+    }
+
+    @Test
+    void aNewSegmentIsSpendingUntilChanged() {
+        assertEquals(SegmentRole.SPENDING, segmentService.getOrCreateSegment("Dog").getRole());
+    }
+
+    @Test
+    void settingARoleRequiresARoleAndAKnownSegment() {
+        Segment dog = segmentService.getOrCreateSegment("Dog");
+
+        assertThrows(IllegalArgumentException.class, () -> segmentService.setSegmentRole(dog.getId(), null));
+        assertThrows(FileNotFoundException.class, () -> segmentService.setSegmentRole(999999, SegmentRole.SAVINGS));
+    }
+
+    @Test
+    void movingASpendingSegmentIntoAGroupGivesItThatGroupsRole() throws FileNotFoundException {
+        segmentService.ensureStartingSegments();
+        Segment fund = segmentService.getOrCreateSegment("Church building fund");
+        Segment pot = segmentService.getOrCreateSegment("House deposit");
+        Segment dividends = segmentService.getOrCreateSegment("Dividends");
+
+        assertEquals(SegmentRole.GIVING, segmentService.setSegmentGroup(fund.getId(), groupId("Giving")).getRole());
+        assertEquals(SegmentRole.SAVINGS, segmentService.setSegmentGroup(pot.getId(), groupId("Savings")).getRole());
+        assertEquals(SegmentRole.OTHER_INCOME, segmentService.setSegmentGroup(dividends.getId(), groupId("Income")).getRole());
+    }
+
+    @Test
+    void movingASegmentKeepsARoleTheUserChose() throws FileNotFoundException {
+        segmentService.ensureStartingSegments();
+        Segment pot = segmentService.getOrCreateSegment("House deposit");
+        segmentService.setSegmentRole(pot.getId(), SegmentRole.TRANSFER_ONLY);
+
+        assertEquals(SegmentRole.TRANSFER_ONLY, segmentService.setSegmentGroup(pot.getId(), groupId("Savings")).getRole());
+        assertEquals(SegmentRole.GIVING, segmentService.setSegmentGroup(segmentNamed("Tithe").getId(), groupId("Bills")).getRole());
+    }
+
+    @Test
+    void twoStartupsInARowChangeNothing() {
+        segmentService.ensureStartingSegments();
+        segmentService.assignMissingRoles();
+        List<String> first = segmentRepository.findAll().stream().map(s -> s.getName() + ":" + s.getRole() + ":" + s.getGroup().getName()).sorted().toList();
+
+        segmentService.ensureStartingSegments();
+        segmentService.assignMissingRoles();
+
+        assertEquals(first, segmentRepository.findAll().stream().map(s -> s.getName() + ":" + s.getRole() + ":" + s.getGroup().getName()).sorted().toList());
+    }
+
+    private int groupId(String name) {
+        return segmentGroupRepository.findByNameIgnoreCase(name).orElseThrow().getId();
+    }
+
+    private Segment legacySegment(String name, SegmentGroup group) {
+        Segment segment = new Segment(name);
+        segment.setRole(null);
+        segment.setGroup(group);
+        return segmentRepository.save(segment);
     }
 
     @Test

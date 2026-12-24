@@ -7,6 +7,7 @@ import com.dto.request.NewTransactionRequest;
 import com.dto.SegmentGroup;
 import com.dto.request.RenameSegmentRequest;
 import com.dto.request.SetSegmentGroupRequest;
+import com.dto.request.SetSegmentRoleRequest;
 import com.dto.response.RenameSegmentResponse;
 import com.dto.response.SegmentUsageResponse;
 import com.service.SegmentService;
@@ -46,6 +47,17 @@ public class SegmentController {
     public ResponseEntity<?> setSegmentGroup(@PathVariable("id") int id, @RequestBody SetSegmentGroupRequest request) {
         try {
             return new ResponseEntity<>(segmentService.setSegmentGroup(id, request.groupId()), HttpStatus.OK);
+        } catch (IllegalArgumentException e) {
+            return new ResponseEntity<>(e.getMessage(), HttpStatus.BAD_REQUEST);
+        } catch (FileNotFoundException e) {
+            return new ResponseEntity<>(e.getMessage(), HttpStatus.NOT_FOUND);
+        }
+    }
+
+    @PatchMapping("/segment/{id}/role")
+    public ResponseEntity<?> setSegmentRole(@PathVariable("id") int id, @RequestBody SetSegmentRoleRequest request) {
+        try {
+            return new ResponseEntity<>(segmentService.setSegmentRole(id, request.role()), HttpStatus.OK);
         } catch (IllegalArgumentException e) {
             return new ResponseEntity<>(e.getMessage(), HttpStatus.BAD_REQUEST);
         } catch (FileNotFoundException e) {

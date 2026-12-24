@@ -76,6 +76,31 @@ export async function deleteSegmentById(segmentId) {
   }
 }
 
+// Each role decides how a segment counts in the monthly review (see docs/finance-rules.md).
+export const SEGMENT_ROLES = [
+  { value: "SPENDING", label: "Spending" },
+  { value: "TAKE_HOME_PAY", label: "Take-home pay" },
+  { value: "OTHER_INCOME", label: "Other income" },
+  { value: "REPAYMENT", label: "Repayment (reduces spending)" },
+  { value: "GIVING", label: "Giving (tithe)" },
+  { value: "SAVINGS", label: "Savings (transfers count as saved)" },
+  { value: "TRANSFER_ONLY", label: "Transfer only (counted nowhere)" },
+];
+
+export async function setSegmentRole(segmentId, role) {
+  const response = await fetch(`${BACKEND_URL}/segments/segment/${segmentId}/role`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ role }),
+  });
+  if (!response.ok) {
+    throw new Error(
+      await readErrorMessage(response, "Couldn't change the role. Please try again.")
+    );
+  }
+  return response.json();
+}
+
 export async function fetchSegmentGroups() {
   const response = await fetch(`${BACKEND_URL}/segments/groups`);
   if (!response.ok) {

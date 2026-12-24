@@ -7,7 +7,8 @@ function available(line, includeCarryOver) {
 }
 
 // Going past a savings budget means saving more than planned, which isn't a problem.
-function BudgetLine({ line, includeCarryOver, isSavings }) {
+function BudgetLine({ line, includeCarryOver }) {
+  const isSavings = line.role === "SAVINGS";
   const availableAmount = available(line, includeCarryOver);
   const left = availableAmount === null ? null : availableAmount - Number(line.actual);
   const percentUsed =
@@ -79,7 +80,6 @@ function BudgetTable({ groups, includeCarryOver }) {
               key={line.segmentId ?? line.segmentName}
               line={line}
               includeCarryOver={includeCarryOver}
-              isSavings={group.groupName === "Savings"}
             />
           ))}
         </tbody>
