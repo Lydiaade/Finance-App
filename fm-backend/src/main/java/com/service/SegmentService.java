@@ -54,6 +54,7 @@ public class SegmentService {
                 Segment segment = segmentRepository.findAllByNameIgnoreCaseOrderByIdAsc(starting.name()).stream()
                         .findFirst()
                         .orElseGet(() -> new Segment(starting.name(), starting.role()));
+                // Only runs on first startup, before anyone can have chosen a role for this segment.
                 if (segment.getGroup() == null) {
                     segment.setGroup(group);
                     segment.setRole(starting.role());
@@ -94,8 +95,14 @@ public class SegmentService {
         if (groupId == null) {
             segment.setGroup(null);
         } else {
-            segment.setGroup(segmentGroupRepository.findById(groupId)
-                    .orElseThrow(() -> new IllegalArgumentException("This group does not exist")));
+            SegmentGroup group = segmentGroupRepository.findById(groupId)
+                    .orElseThrow(() -> new IllegalArgumentException("This group does not exist"));
+            segment.setGroup(group);
+            // A segment still on the default role takes the role its new group suggests, so a
+            // segment moved into Giving counts as tithe. Any other role was chosen and is kept.
+            if (segment.getRole() == SegmentRole.SPENDING) {
+                segment.setRole(StartingSegments.inferRole(segment.getName(), group.getName()));
+            }
         }
         return segmentRepository.save(segment);
     }

@@ -1,5 +1,6 @@
 package com.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 
 import java.util.Objects;
@@ -61,6 +62,12 @@ public class Segment {
 
     public SegmentRole getRole() {
         return role == null ? SegmentRole.SPENDING : role;
+    }
+
+    // The stored role, which is null until a segment saved before roles existed is given one.
+    @JsonIgnore
+    public SegmentRole getStoredRole() {
+        return role;
     }
 
     public void setRole(SegmentRole role) {

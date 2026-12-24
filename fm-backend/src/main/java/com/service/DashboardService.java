@@ -54,8 +54,9 @@ public class DashboardService {
     public MonthlyDashboardResponse getMonth(YearMonth month) {
         List<Segment> segments = segmentRepository.findAll();
         Map<String, Segment> segmentsByName = new HashMap<>();
+        segments.sort(Comparator.comparingInt(Segment::getId));
         for (Segment segment : segments) {
-            segmentsByName.put(key(segment.getName()), segment);
+            segmentsByName.putIfAbsent(key(segment.getName()), segment);
         }
         Map<Integer, List<SegmentBudget>> budgetsBySegment = new HashMap<>();
         LocalDate from = month.atDay(1);
@@ -146,10 +147,18 @@ public class DashboardService {
         }
     }
 
-    // Null for "Undefined" or a segment name with no matching segment.
+    // Null for "Undefined" or a segment name with no matching segment. A segment not yet given a
+    // role (if the startup step hasn't run or failed) uses the role its name or group suggests.
     private SegmentRole roleOf(Transaction transaction, Map<String, Segment> segmentsByName) {
         Segment segment = segmentsByName.get(key(transaction.getSegment()));
-        return segment == null ? null : segment.getRole();
+        return segment == null ? null : effectiveRole(segment);
+    }
+
+    private SegmentRole effectiveRole(Segment segment) {
+        if (segment.getStoredRole() == null) {
+            return StartingSegments.inferRole(segment.getName(), segment.getGroup() == null ? null : segment.getGroup().getName());
+        }
+        return segment.getStoredRole();
     }
 
     private MonthSummaryResponse summarise(Map<Bucket, BigDecimal> totals) {
@@ -213,7 +222,8 @@ public class DashboardService {
                                                      java.util.function.Predicate<Segment> inGroup) {
         List<SegmentBudgetLineResponse> lines = new ArrayList<>();
         for (Segment segment : segments) {
-            boolean income = segment.getRole() == SegmentRole.TAKE_HOME_PAY || segment.getRole() == SegmentRole.OTHER_INCOME;
+            SegmentRole role = effectiveRole(segment);
+            boolean income = role == SegmentRole.TAKE_HOME_PAY || role == SegmentRole.OTHER_INCOME;
             if (income || !inGroup.test(segment)) {
                 continue;
             }
@@ -224,7 +234,7 @@ public class DashboardService {
                 continue;
             }
             BigDecimal carriedOver = budget == null ? BigDecimal.ZERO : carriedOver(budgets, budgetedActuals, segment.getName(), month);
-            lines.add(new SegmentBudgetLineResponse(segment.getId(), segment.getName(), segment.getRole(), actual, budget, carriedOver));
+            lines.add(new SegmentBudgetLineResponse(segment.getId(), segment.getName(), role, actual, budget, carriedOver));
         }
         lines.sort(Comparator.comparing(SegmentBudgetLineResponse::segmentName, String.CASE_INSENSITIVE_ORDER));
         return lines;

@@ -118,6 +118,44 @@ class StartingSegmentsIntegrationTest {
         assertThrows(FileNotFoundException.class, () -> segmentService.setSegmentRole(999999, SegmentRole.SAVINGS));
     }
 
+    @Test
+    void movingASpendingSegmentIntoAGroupGivesItThatGroupsRole() throws FileNotFoundException {
+        segmentService.ensureStartingSegments();
+        Segment fund = segmentService.getOrCreateSegment("Church building fund");
+        Segment pot = segmentService.getOrCreateSegment("House deposit");
+        Segment dividends = segmentService.getOrCreateSegment("Dividends");
+
+        assertEquals(SegmentRole.GIVING, segmentService.setSegmentGroup(fund.getId(), groupId("Giving")).getRole());
+        assertEquals(SegmentRole.SAVINGS, segmentService.setSegmentGroup(pot.getId(), groupId("Savings")).getRole());
+        assertEquals(SegmentRole.OTHER_INCOME, segmentService.setSegmentGroup(dividends.getId(), groupId("Income")).getRole());
+    }
+
+    @Test
+    void movingASegmentKeepsARoleTheUserChose() throws FileNotFoundException {
+        segmentService.ensureStartingSegments();
+        Segment pot = segmentService.getOrCreateSegment("House deposit");
+        segmentService.setSegmentRole(pot.getId(), SegmentRole.TRANSFER_ONLY);
+
+        assertEquals(SegmentRole.TRANSFER_ONLY, segmentService.setSegmentGroup(pot.getId(), groupId("Savings")).getRole());
+        assertEquals(SegmentRole.GIVING, segmentService.setSegmentGroup(segmentNamed("Tithe").getId(), groupId("Bills")).getRole());
+    }
+
+    @Test
+    void twoStartupsInARowChangeNothing() {
+        segmentService.ensureStartingSegments();
+        segmentService.assignMissingRoles();
+        List<String> first = segmentRepository.findAll().stream().map(s -> s.getName() + ":" + s.getRole() + ":" + s.getGroup().getName()).sorted().toList();
+
+        segmentService.ensureStartingSegments();
+        segmentService.assignMissingRoles();
+
+        assertEquals(first, segmentRepository.findAll().stream().map(s -> s.getName() + ":" + s.getRole() + ":" + s.getGroup().getName()).sorted().toList());
+    }
+
+    private int groupId(String name) {
+        return segmentGroupRepository.findByNameIgnoreCase(name).orElseThrow().getId();
+    }
+
     private Segment legacySegment(String name, SegmentGroup group) {
         Segment segment = new Segment(name);
         segment.setRole(null);

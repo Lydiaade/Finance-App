@@ -69,6 +69,10 @@ class TransactionsPage extends Component {
           <h1 className="pageTitle">All Segments</h1>
           <main className="container-fluid m-2">
             {this.state.loadError && <Alert variant="warning">{this.state.loadError}</Alert>}
+            <p className="text-muted small">
+              A segment&apos;s role decides how it counts in the monthly review. Changing a role
+              recalculates past months too.
+            </p>
             <div className="itemList">
               <SegmentContainer
                 segments={this.state.segmentData}

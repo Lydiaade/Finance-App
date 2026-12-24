@@ -364,6 +364,41 @@ class DashboardServiceIntegrationTest {
     }
 
     @Test
+    void aSegmentNotYetGivenARoleUsesTheRoleItsNameSuggests() {
+        Segment salary = segmentRepository.findByNameIgnoreCase("Salary").orElseThrow();
+        salary.setRole(null);
+        segmentRepository.save(salary);
+        add("2026-03-01", "2500", "Salary", TransactionType.INCOME);
+
+        MonthSummaryResponse summary = dashboardService.getMonth(MARCH).summary();
+
+        assertMoney("2500", summary.takeHomePay());
+        assertMoney("0", summary.otherIncome());
+    }
+
+    @Test
+    void moneyOutOnARepaymentSegmentCountsAsSpending() {
+        add("2026-03-06", "-30", "Repayments from others", TransactionType.SPENDING);
+        add("2026-03-07", "50", "Repayments from others", TransactionType.INCOME);
+
+        assertMoney("-20", dashboardService.getMonth(MARCH).summary().spending());
+    }
+
+    @Test
+    void changingARoleRecalculatesEarlierMonthsAndCarryOver() throws FileNotFoundException {
+        Segment pot = segmentService.getOrCreateSegment("Holiday pot");
+        budget("Holiday pot", "100", 1);
+        add("2026-01-10", "-100", "Holiday pot", TransactionType.TRANSFER);
+        add("2026-02-10", "-100", "Holiday pot", TransactionType.TRANSFER);
+        assertMoney("200", line(dashboardService.getMonth(MARCH), "Holiday pot").carriedOver());
+
+        segmentService.setSegmentRole(pot.getId(), SegmentRole.SAVINGS);
+
+        assertMoney("0", line(dashboardService.getMonth(MARCH), "Holiday pot").carriedOver());
+        assertMoney("100", dashboardService.getMonth(YearMonth.of(2026, 1)).summary().saved());
+    }
+
+    @Test
     void theUsersOwnUngroupedSegmentsAreShownUnderUngrouped() {
         segmentService.getOrCreateSegment("Dog");
         add("2026-03-05", "-60", "Dog", TransactionType.SPENDING);

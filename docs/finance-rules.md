@@ -38,6 +38,9 @@ Each segment has a role, and the monthly totals use the role, never the segment 
 
 Moves to savings and card payments should be typed Transfer; the monthly review lists Savings and Transfer only segments that aren't.
 
+- Moving a segment that is still Spending into the Income, Giving or Savings group gives it that group's role. A role you've chosen is kept.
+- Changing a role recalculates every month, including past months and budget carry-over, because the totals are always worked out from the current roles.
+
 ## Accounts and pots
 
 | Type | What to track |
