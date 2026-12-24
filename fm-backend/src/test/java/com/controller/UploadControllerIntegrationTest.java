@@ -28,7 +28,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 // test: uploading a CSV containing a paid_to that already has a rule must result in the imported
 // transactions carrying the rule's segment, end to end (real UploadController -> UploadService ->
 // CSVHelper -> real repositories against the H2 test database), not just CSVHelperTest's direct,
-// mocked-repository call into CSVHelper.transformFileToTransactions.
+// mocked-repository call into CSVHelper.parseTransactions.
 //
 // @Transactional at the class level: each @Test method's DB writes (seeded BankAccount/
 // PayeeSegmentRule, imported Transaction rows) are rolled back after the method completes, so the
@@ -51,8 +51,7 @@ class UploadControllerIntegrationTest {
     @Autowired
     private TransactionRepository transactionRepository;
 
-    // Matches the position-based column layout CSVHelper expects (see CSVHelper javadoc): the
-    // account column must match the seeded BankAccount's sortCode/accountNumber, and the sixth
+    // The account column must match the seeded BankAccount's sortCode/accountNumber, and the Memo
     // column packs "paid_to\tmemo\t" inside quotes, same shape as src/test/resources/testData.csv.
     private static final String CSV_CONTENT =
             "Number,Date,Account,Amount,Subcategory,Memo\n"
@@ -75,8 +74,8 @@ class UploadControllerIntegrationTest {
                         .file(file)
                         .param("bankAccount", String.valueOf(account.getId())))
                 .andExpect(status().isAccepted())
-                .andExpect(jsonPath("$.successfulTransactions").value(1))
-                .andExpect(jsonPath("$.failedTransactions").value(0));
+                .andExpect(jsonPath("$.upload.successfulTransactions").value(1))
+                .andExpect(jsonPath("$.upload.failedTransactions").value(0));
 
         // Assert on the persisted state directly.
         Transaction persisted = transactionRepository.findAll().stream()
@@ -110,7 +109,7 @@ class UploadControllerIntegrationTest {
                         .file(file)
                         .param("bankAccount", String.valueOf(account.getId())))
                 .andExpect(status().isAccepted())
-                .andExpect(jsonPath("$.successfulTransactions").value(1));
+                .andExpect(jsonPath("$.upload.successfulTransactions").value(1));
 
         Transaction persisted = transactionRepository.findAll().stream()
                 .filter(t -> "BAR BRUNO".equals(t.getPaid_to()))

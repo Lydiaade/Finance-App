@@ -2,18 +2,26 @@ package com.service;
 
 import com.dto.BankAccount;
 import com.dto.FileUpload;
+import com.dto.Transaction;
+import com.dto.request.ImportDuplicateRequest;
+import com.dto.response.DuplicateRowResponse;
 import com.dto.response.FileInfoResponse;
+import com.dto.response.UploadResultResponse;
+import com.exceptions.InvalidCsvFileException;
 import com.helper.CSVHelper;
+import com.helper.CsvParseResult;
 import com.repository.AccountRepository;
 import com.repository.FileUploadRepository;
+import com.repository.TransactionRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.FileNotFoundException;
 import java.io.IOException;
-import java.util.List;
-import java.util.Optional;
+import java.time.LocalDate;
+import java.util.*;
 
 @Service
 public class UploadService {
@@ -26,23 +34,57 @@ public class UploadService {
     @Autowired
     private AccountRepository accountRepository;
 
+    @Autowired
+    private TransactionRepository transactionRepository;
 
-    public FileInfoResponse saveFile(MultipartFile file, int bankAccountId) {
-        try {
-            System.out.println("About to save");
-            Optional<BankAccount> bankAccount = accountRepository.findById(bankAccountId);
-            if (bankAccount.isEmpty()) {
-                throw new FileNotFoundException("This bank account does not exist");
-            }
-            FileUpload fileUpload = csvHelper.csvToTransactions(file, bankAccount.get());
-            if (fileUpload.getSuccessfulTransactions() != 0) {
-                fileUploadRepository.save(fileUpload);
-            }
+    // A row is a likely duplicate when the account already has a transaction with the same date,
+    // amount, payee and memo. Matching is by count, so two identical rows in one file are both
+    // saved the first time, and re-importing the file saves neither.
+    @Transactional
+    public UploadResultResponse saveFile(MultipartFile file, int bankAccountId) throws IOException, InvalidCsvFileException {
+        BankAccount bankAccount = accountRepository.findById(bankAccountId)
+                .orElseThrow(() -> new FileNotFoundException("This bank account does not exist"));
+        CsvParseResult parsed = csvHelper.parseTransactions(file, bankAccount);
 
-            return fileUpload.fileInfoResponseMapper();
-        } catch (IOException e) {
-            throw new RuntimeException("Fail to store csv data: " + e.getMessage());
+        Map<String, Integer> existingCounts = countExistingTransactions(bankAccount, parsed.rows());
+        List<Transaction> newTransactions = new ArrayList<>();
+        List<DuplicateRowResponse> duplicates = new ArrayList<>();
+        for (CsvParseResult.ParsedRow row : parsed.rows()) {
+            Transaction transaction = row.transaction();
+            String key = duplicateKey(transaction);
+            int remainingMatches = existingCounts.getOrDefault(key, 0);
+            if (remainingMatches > 0) {
+                existingCounts.put(key, remainingMatches - 1);
+                duplicates.add(new DuplicateRowResponse(row.rowNumber(), transaction.getDate(), transaction.getAmount(),
+                        transaction.getCategory(), transaction.getPaid_to(), transaction.getMemo()));
+            } else {
+                newTransactions.add(transaction);
+            }
         }
+
+        FileUpload fileUpload = new FileUpload(file.getOriginalFilename(), bankAccount);
+        for (Transaction transaction : newTransactions) {
+            transaction.setFileUpload(fileUpload);
+        }
+        fileUpload.setTransactions(newTransactions);
+        fileUpload.setFailedTransactions(parsed.skippedRows().size() + duplicates.size());
+        fileUploadRepository.save(fileUpload);
+
+        return new UploadResultResponse(fileUpload.fileInfoResponseMapper(), duplicates, parsed.skippedRows());
+    }
+
+    @Transactional
+    public FileInfoResponse importDuplicate(long uploadId, ImportDuplicateRequest request) throws FileNotFoundException {
+        if (request.date() == null || request.amount() == null || request.paid_to() == null || request.paid_to().isBlank()) {
+            throw new IllegalArgumentException("Date, amount and payee are required");
+        }
+        FileUpload fileUpload = getFile(uploadId);
+        Transaction transaction = new Transaction(request.date(), fileUpload.getBankAccount(), request.amount(),
+                request.category(), request.paid_to(), request.memo() == null ? "" : request.memo());
+        csvHelper.applyPayeeRule(transaction);
+        fileUpload.addTransaction(transaction);
+        fileUploadRepository.save(fileUpload);
+        return fileUpload.fileInfoResponseMapper();
     }
 
     public List<FileInfoResponse> getAllUploads() {
@@ -60,5 +102,34 @@ public class UploadService {
             throw new FileNotFoundException("This id does not exist");
         }
         return upload.get();
+    }
+
+    private Map<String, Integer> countExistingTransactions(BankAccount bankAccount, List<CsvParseResult.ParsedRow> rows) {
+        Map<String, Integer> counts = new HashMap<>();
+        if (rows.isEmpty()) {
+            return counts;
+        }
+        LocalDate earliest = rows.get(0).transaction().getDate();
+        LocalDate latest = earliest;
+        for (CsvParseResult.ParsedRow row : rows) {
+            LocalDate date = row.transaction().getDate();
+            if (date.isBefore(earliest)) {
+                earliest = date;
+            }
+            if (date.isAfter(latest)) {
+                latest = date;
+            }
+        }
+        for (Transaction existing : transactionRepository.findAllByAccount_IdAndDateBetween(bankAccount.getId(), earliest, latest)) {
+            counts.merge(duplicateKey(existing), 1, Integer::sum);
+        }
+        return counts;
+    }
+
+    private String duplicateKey(Transaction transaction) {
+        return transaction.getDate() + "|"
+                + transaction.getAmount().stripTrailingZeros().toPlainString() + "|"
+                + Objects.toString(transaction.getPaid_to(), "") + "|"
+                + Objects.toString(transaction.getMemo(), "");
     }
 }

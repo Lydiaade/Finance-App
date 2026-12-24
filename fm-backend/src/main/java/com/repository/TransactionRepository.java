@@ -23,6 +23,8 @@ public interface TransactionRepository extends JpaRepository<Transaction, Intege
 
     List<Transaction> findAllByAccount_IdAndDateAfter(int id, LocalDate date);
 
+    List<Transaction> findAllByAccount_IdAndDateBetween(int id, LocalDate startDate, LocalDate endDate);
+
     @Query(value = "SELECT * FROM transaction WHERE account_id=?1 AND EXTRACT('month' from date) = ?2 AND EXTRACT('year' from date) = ?3", nativeQuery = true)
     List<Transaction> findAllByAccount_IdAndDateInMonthYear(int id, int month, int year);
 

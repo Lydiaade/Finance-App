@@ -2,6 +2,7 @@ import { Component } from "react";
 import { BACKEND_URL } from "../config";
 import { Button, Form } from "react-bootstrap";
 import { convertDateTime } from "../helpers/utils";
+import UploadResult from "./UploadResult";
 
 class UploadFile extends Component {
   state = {
@@ -10,6 +11,7 @@ class UploadFile extends Component {
     bankAccounts: [],
     alert: null,
     fieldErrors: {},
+    result: null,
   };
 
   componentDidMount() {
@@ -37,13 +39,40 @@ class UploadFile extends Component {
     this.clearFieldError("bankAccount");
   };
 
-  buildUploadSummary = (info) => {
+  buildUploadSummary = (info, skippedCount) => {
     return [
       `${info.fileName} — ${info.bankAccount?.name ?? "Unknown account"}`,
       `Uploaded: ${convertDateTime(info.uploadedAt)}`,
       `Imported: ${info.successfulTransactions}`,
-      `Skipped: ${info.failedTransactions}`,
+      `Likely duplicates not imported: ${info.failedTransactions - skippedCount}`,
+      `Skipped rows: ${skippedCount}`,
     ].join("\n");
+  };
+
+  buildUploadAlert = (info, skippedCount) => {
+    const partial = info.failedTransactions > 0;
+    return {
+      type: partial ? "warning" : "success",
+      title: partial
+        ? "Upload Partially Successful"
+        : "Successfully Uploaded File!",
+      body: this.buildUploadSummary(info, skippedCount),
+    };
+  };
+
+  handleDuplicateImported = (upload) => {
+    this.setState((previous) => ({
+      alert: this.buildUploadAlert(upload, previous.result.skippedRows.length),
+    }));
+  };
+
+  readErrorMessage = async (response) => {
+    try {
+      const message = await response.text();
+      return message || this.errorMessageForStatus(response.status);
+    } catch (error) {
+      return this.errorMessageForStatus(response.status);
+    }
   };
 
   errorMessageForStatus = (status) => {
@@ -86,16 +115,13 @@ class UploadFile extends Component {
       });
 
       if (response.status === 202) {
-        const info = await response.json();
-        const partial = info.failedTransactions > 0;
+        const result = await response.json();
         this.setState({
-          alert: {
-            type: partial ? "warning" : "success",
-            title: partial
-              ? "Upload Partially Successful"
-              : "Successfully Uploaded File!",
-            body: this.buildUploadSummary(info),
-          },
+          alert: this.buildUploadAlert(
+            result.upload,
+            result.skippedRows.length,
+          ),
+          result,
           bankAccount: "",
           selectedFile: null,
           fieldErrors: {},
@@ -103,12 +129,14 @@ class UploadFile extends Component {
         return;
       }
 
+      const message = await this.readErrorMessage(response);
       this.setState({
         alert: {
           type: "danger",
           title: "Failed to Upload File",
-          body: this.errorMessageForStatus(response.status),
+          body: message,
         },
+        result: null,
       });
     } catch (error) {
       this.setState({
@@ -117,12 +145,14 @@ class UploadFile extends Component {
           title: "Failed to Upload File",
           body: "An error occurred while uploading. Please try again.",
         },
+        result: null,
       });
     }
   };
 
   render() {
-    const { alert, bankAccount, bankAccounts, fieldErrors } = this.state;
+    const { alert, bankAccount, bankAccounts, fieldErrors, result } =
+      this.state;
 
     return (
       <div>
@@ -133,6 +163,15 @@ class UploadFile extends Component {
               {alert.body}
             </p>
           </div>
+        )}
+        {result && (
+          <UploadResult
+            key={result.upload.id}
+            uploadId={result.upload.id}
+            duplicates={result.duplicates}
+            skippedRows={result.skippedRows}
+            onImported={this.handleDuplicateImported}
+          />
         )}
         <Form>
           <Form.Group className="mb-3" controlId="formBankAccount">

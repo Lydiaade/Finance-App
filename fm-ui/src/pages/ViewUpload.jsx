@@ -27,7 +27,6 @@ class ViewUpload extends Component {
   };
 
   render() {
-    console.log(this.state.data);
     if (this.state.isLoading) {
       return <p>Loading...</p>;
     } else {
@@ -40,7 +39,7 @@ class ViewUpload extends Component {
             <p>
               Successful Transactions: {this.state.data.successfulTransactions}
             </p>
-            <p>Failed Transactions: {this.state.data.failedTransactions}</p>
+            <p>Not Imported (duplicates or skipped rows): {this.state.data.failedTransactions}</p>
             <p>Bank Account: {this.state.data.bankAccount.name}</p>
           </Container>
           <TransactionTable items={this.state.data.transactions} />

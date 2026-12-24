@@ -64,7 +64,6 @@ class CurrentAccountOverview extends Component {
       currency: this.state.account.currency,
       isMainAccount: this.state.account.isMainAccount,
     };
-    console.log(payload);
     fetch(`${BACKEND_URL}/accounts/account`, {
       method: "POST",
       headers: {
