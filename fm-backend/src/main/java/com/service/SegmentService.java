@@ -49,8 +49,9 @@ public class SegmentService {
     @Autowired
     private BudgetService budgetService;
 
-    // Runs once, while no groups exist, so segments the user later renames or deletes don't come
-    // back. Reuses existing segments by name (ignoring case) and puts them into their group.
+    // Runs while no groups exist, which in practice means once, on the first startup, so segments
+    // the user later renames or deletes don't come back (unless every group is deleted). Reuses
+    // existing segments by name (ignoring case) and puts them into their group.
     @Transactional
     public void ensureStartingSegments() {
         if (segmentGroupRepository.count() > 0) {
@@ -145,8 +146,8 @@ public class SegmentService {
             }
         }
         return new MergePreviewResponse(
-                (int) transactionRepository.countBySegment(segment.getName()),
-                payeeSegmentRuleRepository.findAllBySegment(segment.getName()).size(),
+                (int) transactionRepository.countBySegmentIgnoreCase(segment.getName()),
+                payeeSegmentRuleRepository.findAllBySegmentIgnoreCase(segment.getName()).size(),
                 monthlyBudget);
     }
 
@@ -168,7 +169,7 @@ public class SegmentService {
     // name - zero side effects.
     public SegmentUsageResponse getSegmentUsage(int segmentId) throws FileNotFoundException {
         Segment segment = getSegmentOrThrow(segmentId);
-        long count = transactionRepository.countBySegment(segment.getName());
+        long count = transactionRepository.countBySegmentIgnoreCase(segment.getName());
         return new SegmentUsageResponse((int) count);
     }
 
@@ -199,13 +200,13 @@ public class SegmentService {
         segment.setName(trimmedName);
         segment = segmentRepository.save(segment);
 
-        List<Transaction> transactions = transactionRepository.findAllBySegment(oldName);
+        List<Transaction> transactions = transactionRepository.findAllBySegmentIgnoreCase(oldName);
         for (Transaction transaction : transactions) {
             transaction.setSegment(trimmedName);
         }
         transactionRepository.saveAll(transactions);
 
-        List<PayeeSegmentRule> rules = payeeSegmentRuleRepository.findAllBySegment(oldName);
+        List<PayeeSegmentRule> rules = payeeSegmentRuleRepository.findAllBySegmentIgnoreCase(oldName);
         for (PayeeSegmentRule rule : rules) {
             rule.setSegment(trimmedName);
         }
@@ -219,12 +220,12 @@ public class SegmentService {
     @Transactional
     public void deleteSegment(int segmentId) throws FileNotFoundException {
         Segment segment = getSegmentOrThrow(segmentId);
-        long usage = transactionRepository.countBySegment(segment.getName());
+        long usage = transactionRepository.countBySegmentIgnoreCase(segment.getName());
         if (usage > 0) {
             throw new IllegalArgumentException("'" + segment.getName() + "' is used by " + usage + " transaction"
                     + (usage == 1 ? "" : "s") + ". Merge it into another segment or archive it instead.");
         }
-        payeeSegmentRuleRepository.deleteAllBySegment(segment.getName());
+        payeeSegmentRuleRepository.deleteAllBySegmentIgnoreCase(segment.getName());
         segmentBudgetRepository.deleteAllBySegment_Id(segmentId);
         segmentRepository.delete(segment);
     }
@@ -241,14 +242,17 @@ public class SegmentService {
         }
         Segment source = getSegmentOrThrow(sourceId);
         Segment target = getSegmentOrThrow(targetId);
+        if (target.isArchived()) {
+            throw new IllegalArgumentException("Unarchive '" + target.getName() + "' before merging into it");
+        }
 
-        List<Transaction> transactions = transactionRepository.findAllBySegment(source.getName());
+        List<Transaction> transactions = transactionRepository.findAllBySegmentIgnoreCase(source.getName());
         for (Transaction transaction : transactions) {
             transaction.setSegment(target.getName());
         }
         transactionRepository.saveAll(transactions);
 
-        List<PayeeSegmentRule> rules = payeeSegmentRuleRepository.findAllBySegment(source.getName());
+        List<PayeeSegmentRule> rules = payeeSegmentRuleRepository.findAllBySegmentIgnoreCase(source.getName());
         for (PayeeSegmentRule rule : rules) {
             rule.setSegment(target.getName());
         }

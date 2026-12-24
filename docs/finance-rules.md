@@ -15,7 +15,7 @@ This repo is public: keep balances, salary and account numbers out of this file.
 | Other | Repayments from others, Credit card payment, Other |
 | Savings | Savings, Investments |
 
-The app creates these groups and segments on its first startup (`StartingSegments.java`, kept in sync with this table). On the Segments page, segments can be renamed, merged (moving their transactions, payee rules and budgets, with budgets for the same month added together) or archived (hidden from pickers but kept for history), and groups can be added, renamed and reordered. Only unused segments can be deleted.
+The app creates these groups and segments on its first startup (`StartingSegments.java`, kept in sync with this table). On the Segments page, segments can be renamed, merged (moving their transactions, payee rules and budgets, with budgets for the same month added together) or archived (hidden from pickers but kept for history), and groups can be added, renamed and reordered. Only unused segments can be deleted. After a merge, carry-over is worked out from the combined budget history. It can differ slightly from the two segments' separate carry-overs: if the segment you merged away had stopped budgeting (£0) while the target still had a budget, its leftover from before the stop carries on; and the target's spending from before its own budget started now counts against the combined budget.
 
 ### Segment roles
 

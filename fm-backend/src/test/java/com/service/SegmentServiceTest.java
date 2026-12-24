@@ -128,7 +128,7 @@ class SegmentServiceTest {
         Segment groceries = new Segment("Groceries");
         groceries.setId(7);
         when(segmentRepository.findById(7)).thenReturn(Optional.of(groceries));
-        when(transactionRepository.countBySegment("Groceries")).thenReturn(0L);
+        when(transactionRepository.countBySegmentIgnoreCase("Groceries")).thenReturn(0L);
 
         SegmentUsageResponse response = segmentService.getSegmentUsage(7);
 
@@ -140,7 +140,7 @@ class SegmentServiceTest {
         Segment groceries = new Segment("Groceries");
         groceries.setId(7);
         when(segmentRepository.findById(7)).thenReturn(Optional.of(groceries));
-        when(transactionRepository.countBySegment("Groceries")).thenReturn(1L);
+        when(transactionRepository.countBySegmentIgnoreCase("Groceries")).thenReturn(1L);
 
         SegmentUsageResponse response = segmentService.getSegmentUsage(7);
 
@@ -152,7 +152,7 @@ class SegmentServiceTest {
         Segment groceries = new Segment("Groceries");
         groceries.setId(7);
         when(segmentRepository.findById(7)).thenReturn(Optional.of(groceries));
-        when(transactionRepository.countBySegment("Groceries")).thenReturn(42L);
+        when(transactionRepository.countBySegmentIgnoreCase("Groceries")).thenReturn(42L);
 
         SegmentUsageResponse response = segmentService.getSegmentUsage(7);
 
@@ -180,11 +180,11 @@ class SegmentServiceTest {
         t1.setSegment("Groceries");
         Transaction t2 = new Transaction();
         t2.setSegment("Groceries");
-        when(transactionRepository.findAllBySegment("Groceries")).thenReturn(List.of(t1, t2));
+        when(transactionRepository.findAllBySegmentIgnoreCase("Groceries")).thenReturn(List.of(t1, t2));
         when(transactionRepository.saveAll(anyList())).thenAnswer(invocation -> invocation.getArgument(0));
 
         PayeeSegmentRule rule = new PayeeSegmentRule("Tesco", "Groceries");
-        when(payeeSegmentRuleRepository.findAllBySegment("Groceries")).thenReturn(List.of(rule));
+        when(payeeSegmentRuleRepository.findAllBySegmentIgnoreCase("Groceries")).thenReturn(List.of(rule));
         when(payeeSegmentRuleRepository.saveAll(anyList())).thenAnswer(invocation -> invocation.getArgument(0));
 
         RenameSegmentResponse response = segmentService.renameSegment(7, "Food");
@@ -204,8 +204,8 @@ class SegmentServiceTest {
         when(segmentRepository.findById(7)).thenReturn(Optional.of(groceries));
         when(segmentRepository.findByNameIgnoreCaseAndIdNot("Food", 7)).thenReturn(Optional.empty());
         when(segmentRepository.save(any(Segment.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(transactionRepository.findAllBySegment("Groceries")).thenReturn(List.of());
-        when(payeeSegmentRuleRepository.findAllBySegment("Groceries")).thenReturn(List.of());
+        when(transactionRepository.findAllBySegmentIgnoreCase("Groceries")).thenReturn(List.of());
+        when(payeeSegmentRuleRepository.findAllBySegmentIgnoreCase("Groceries")).thenReturn(List.of());
 
         RenameSegmentResponse response = segmentService.renameSegment(7, "Food");
 
@@ -241,8 +241,8 @@ class SegmentServiceTest {
         when(segmentRepository.findById(7)).thenReturn(Optional.of(groceries));
         when(segmentRepository.findByNameIgnoreCaseAndIdNot("groceries", 7)).thenReturn(Optional.empty());
         when(segmentRepository.save(any(Segment.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(transactionRepository.findAllBySegment("Groceries")).thenReturn(List.of());
-        when(payeeSegmentRuleRepository.findAllBySegment("Groceries")).thenReturn(List.of());
+        when(transactionRepository.findAllBySegmentIgnoreCase("Groceries")).thenReturn(List.of());
+        when(payeeSegmentRuleRepository.findAllBySegmentIgnoreCase("Groceries")).thenReturn(List.of());
 
         RenameSegmentResponse response = segmentService.renameSegment(7, "groceries");
 
@@ -269,13 +269,13 @@ class SegmentServiceTest {
         Segment groceries = new Segment("Groceries");
         groceries.setId(7);
         when(segmentRepository.findById(7)).thenReturn(Optional.of(groceries));
-        when(transactionRepository.countBySegment("Groceries")).thenReturn(2L);
+        when(transactionRepository.countBySegmentIgnoreCase("Groceries")).thenReturn(2L);
 
         IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> segmentService.deleteSegment(7));
 
         assertEquals("'Groceries' is used by 2 transactions. Merge it into another segment or archive it instead.", exception.getMessage());
         verify(transactionRepository, never()).saveAll(anyList());
-        verify(payeeSegmentRuleRepository, never()).deleteAllBySegment(any());
+        verify(payeeSegmentRuleRepository, never()).deleteAllBySegmentIgnoreCase(any());
         verify(segmentBudgetRepository, never()).deleteAllBySegment_Id(anyInt());
         verify(segmentRepository, never()).delete(any());
     }
@@ -285,11 +285,11 @@ class SegmentServiceTest {
         Segment unused = new Segment("Unused");
         unused.setId(11);
         when(segmentRepository.findById(11)).thenReturn(Optional.of(unused));
-        when(transactionRepository.countBySegment("Unused")).thenReturn(0L);
+        when(transactionRepository.countBySegmentIgnoreCase("Unused")).thenReturn(0L);
 
         segmentService.deleteSegment(11);
 
-        verify(payeeSegmentRuleRepository).deleteAllBySegment("Unused");
+        verify(payeeSegmentRuleRepository).deleteAllBySegmentIgnoreCase("Unused");
         verify(segmentBudgetRepository).deleteAllBySegment_Id(11);
         verify(segmentRepository).delete(unused);
     }
@@ -299,7 +299,7 @@ class SegmentServiceTest {
         when(segmentRepository.findById(999)).thenReturn(Optional.empty());
 
         assertThrows(FileNotFoundException.class, () -> segmentService.deleteSegment(999));
-        verify(payeeSegmentRuleRepository, never()).deleteAllBySegment(any());
+        verify(payeeSegmentRuleRepository, never()).deleteAllBySegmentIgnoreCase(any());
         verify(segmentRepository, never()).delete(any());
     }
 }

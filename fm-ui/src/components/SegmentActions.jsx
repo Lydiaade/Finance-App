@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { formatMoney } from "../helpers/utils";
 import { Alert, Button, Dropdown, Form, Modal } from "react-bootstrap";
 import {
@@ -21,6 +21,7 @@ function SegmentActions({ segment, segments, onRenamed, onChanged, onDeleted, on
   const [name, setName] = useState(segment.name);
   const [targetId, setTargetId] = useState("");
   const [preview, setPreview] = useState(null);
+  const previewRequest = useRef(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -34,10 +35,15 @@ function SegmentActions({ segment, segments, onRenamed, onChanged, onDeleted, on
     setTargetId("");
     setDialog({ kind, ...extra });
     if (kind === "merge") {
+      const request = ++previewRequest.current;
       setPreview(null);
       fetchMergePreview(segment.id)
-        .then(setPreview)
-        .catch((err) => setError(err.message));
+        .then((result) => {
+          if (request === previewRequest.current) setPreview(result);
+        })
+        .catch((err) => {
+          if (request === previewRequest.current) setError(err.message);
+        });
     }
   };
 

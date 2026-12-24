@@ -125,6 +125,50 @@ class SegmentManagementIntegrationTest {
         assertEquals(List.of("2026-01=50"), budgetsFor(transport));
     }
 
+    // A single budget history can't hold both segments' stops, so a source that stopped budgeting
+    // carries on at the target's amount. Documented in docs/finance-rules.md.
+    @Test
+    void aSourceThatStoppedBudgetingLeavesTheTargetsAmountFromThatMonth() throws FileNotFoundException {
+        budget(car, "100", 1);
+        budget(car, "0", 3);
+        budget(transport, "50", 1);
+
+        segmentService.mergeSegment(car.getId(), transport.getId());
+
+        assertEquals(List.of("2026-01=150", "2026-03=50"), budgetsFor(transport));
+    }
+
+    @Test
+    void budgetsStartingInTheSameMonthAreAddedIntoOneRow() throws FileNotFoundException {
+        budget(car, "40", 2);
+        budget(transport, "60", 2);
+
+        segmentService.mergeSegment(car.getId(), transport.getId());
+
+        assertEquals(List.of("2026-02=100"), budgetsFor(transport));
+    }
+
+    @Test
+    void mergingMovesTransactionsWhoseSegmentNameDiffersOnlyByCase() throws FileNotFoundException {
+        Transaction lowerCase = transactionIn("car");
+
+        assertEquals(1, segmentService.previewMerge(car.getId()).transactionCount());
+        segmentService.mergeSegment(car.getId(), transport.getId());
+
+        assertEquals("Transport", transactionRepository.findById(lowerCase.getId()).orElseThrow().getSegment());
+    }
+
+    @Test
+    void anArchivedSegmentCantBeMergedInto() throws FileNotFoundException {
+        segmentService.setArchived(transport.getId(), true);
+
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> segmentService.mergeSegment(car.getId(), transport.getId()));
+
+        assertEquals("Unarchive 'Transport' before merging into it", exception.getMessage());
+        assertTrue(segmentRepository.findById(car.getId()).isPresent());
+    }
+
     @Test
     void theTargetKeepsItsOwnRoleAndGroup() throws FileNotFoundException {
         SegmentGroup essentials = segmentGroupRepository.save(new SegmentGroup("Essentials", 0));
