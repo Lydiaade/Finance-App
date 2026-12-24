@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta name="viewport" content="width=device-width">
+<meta charset="utf-8">
+<title>Monthly review, Mix, desktop</title>
+</head>
+<body>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#17594A}a:hover{color:#0E3B31}
+.bt{border-collapse:separate;border-spacing:0;overflow:clip}
+.bt td,.bt th{border-bottom:1px solid #E6EAE8}
+.bt tbody tr:last-child td,.bt tbody tr:last-child th{border-bottom:0}
+</style>
+<div style="min-height: 1005px; box-sizing: border-box; display: flex; flex-wrap: wrap; background: #F4F6F5; color: #18211E; font-family: Figtree, system-ui, sans-serif; font-size: 15px; line-height: 1.4; font-variant-numeric: tabular-nums">
+<nav aria-label="Main" style="flex: 1 0 208px; box-sizing: border-box; padding: 32px 16px; display: flex; flex-direction: column; gap: 4px">
+<p style="margin: 0 0 24px; padding: 0 12px; font-size: 17px; font-weight: 700">Finance Manager</p>
+<a href="month.html" aria-current="page" style="padding: 12px; border-radius: 8px; background: #DDE8E4; color: #17594A; font-weight: 600; text-decoration: none">Month</a>
+<a href="transactions.html" style="padding: 12px; border-radius: 8px; color: #4A5752; text-decoration: none">Transactions</a>
+<a href="accounts.html" style="padding: 12px; border-radius: 8px; color: #4A5752; text-decoration: none">Accounts</a>
+<a href="segments.html" style="padding: 12px; border-radius: 8px; color: #4A5752; text-decoration: none">Settings</a>
+</nav>
+<main id="month" style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 32px 40px 40px 24px; display: flex; flex-direction: column; gap: 28px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px">
+<div style="display: flex; align-items: center; gap: 4px">
+<button aria-label="Previous month" style="width: 44px; height: 44px; border: 0; border-radius: 8px; background: transparent; color: #4A5752; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l-6 6 6 6"/></svg></button>
+<h1 style="margin: 0; font-size: 22px; font-weight: 600">December 2026</h1>
+<button aria-label="Next month" style="width: 44px; height: 44px; border: 0; border-radius: 8px; background: transparent; color: #4A5752; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4l6 6-6 6"/></svg></button>
+</div>
+<a href="import.html" style="box-sizing: border-box; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px; border-radius: 8px; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; background: #17594A; color: #FFFFFF">Import transactions</a>
+</div>
+<section aria-label="Month summary" style="display: flex; flex-direction: column; gap: 20px">
+<div><p style="margin: 0; font-size: 17px; color: #4A5752">Left over this month</p>
+<p style="margin: 0; font-size: 76px; line-height: 1.05; font-weight: 700; letter-spacing: -0.03em">£1,213.40</p></div>
+<div role="img" aria-label="Of £2,540.00 coming in: tithe £250.00, spent £576.60, saved £500.00, left over £1,213.40" style="display: flex; gap: 4px; height: 28px"><div style="flex: 250 1 0; border-radius: 5px; background: #8996C2"></div><div style="flex: 577 1 0; border-radius: 5px; background: #E09A66"></div><div style="flex: 500 1 0; border-radius: 5px; background: #62B39C"></div><div style="flex: 1213 1 0; border-radius: 5px; background: #17594A"></div></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px">
+<div><p style="margin: 0; display: flex; align-items: center; gap: 8px; color: #4A5752"><span aria-hidden="true" style="width: 11px; height: 11px; border-radius: 3px; background: #8996C2"></span>Tithe</p><p style="margin: 2px 0 0; font-size: 22px; font-weight: 600">£250.00</p><p style="margin: 0; font-size: 14px; color: #4A5752">from £2,540.00 in</p></div>
+<div><p style="margin: 0; display: flex; align-items: center; gap: 8px; color: #4A5752"><span aria-hidden="true" style="width: 11px; height: 11px; border-radius: 3px; background: #E09A66"></span>Spent</p><p style="margin: 2px 0 0; font-size: 22px; font-weight: 600">£576.60</p><p style="margin: 0; font-size: 14px; color: #4A5752">of £740.00 budget</p></div>
+<div><p style="margin: 0; display: flex; align-items: center; gap: 8px; color: #4A5752"><span aria-hidden="true" style="width: 11px; height: 11px; border-radius: 3px; background: #62B39C"></span>Saved</p><p style="margin: 2px 0 0; font-size: 22px; font-weight: 600">£500.00</p><p style="margin: 0; font-size: 14px; color: #4A5752">20% of take-home pay</p></div>
+<div><p style="margin: 0; display: flex; align-items: center; gap: 8px; color: #4A5752"><span aria-hidden="true" style="width: 11px; height: 11px; border-radius: 3px; background: #17594A"></span>Left over</p><p style="margin: 2px 0 0; font-size: 22px; font-weight: 600">£1,213.40</p><p style="margin: 0; font-size: 14px; color: #4A5752">48% of money in</p></div>
+</div>
+</section>
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 24px">
+<section aria-label="Budgets" style="flex: 999 1 480px; min-width: 0; box-sizing: border-box; padding: 24px; border-radius: 12px; background: #FFFFFF">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px"><h2 style="margin: 0; font-size: 18px; font-weight: 600">Budgets</h2><div style="display: flex; align-items: center; gap: 16px"><p style="margin: 0; color: #4A5752">£163.40 left to spend</p><a href="set-budgets.html" style="box-sizing: border-box; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 0 16px; border-radius: 8px; font-weight: 600; text-decoration: none; border: 1px solid #7E8C86; color: #17594A">Edit budgets</a></div></div>
+<table class="bt" style="width: 100%; font-size: 15px">
+<thead><tr>
+<th scope="col" style="width: 49%; padding: 8px 0; text-align: left; font-size: 13px; font-weight: 500; color: #5A6762">Segment</th>
+<th scope="col" style="width: 17%; padding: 8px 0; text-align: right; font-size: 13px; font-weight: 500; color: #5A6762">Spent</th>
+<th scope="col" style="width: 17%; padding: 8px 0; text-align: right; font-size: 13px; font-weight: 500; color: #5A6762">Budget</th>
+<th scope="col" style="width: 17%; padding: 8px 0; text-align: right; font-size: 13px; font-weight: 500; color: #5A6762">Left</th>
+</tr></thead>
+<tbody>
+<tr><th scope="row" style="padding: 12px 24px 12px 0; text-align: left; font-weight: 500">Shopping and leisure<div aria-hidden="true" style="margin-top: 7px; height: 5px; border-radius: 3px; background: #B3402A"></div></th><td style="text-align: right">£118.50</td><td style="text-align: right; color: #4A5752">£100.00</td><td style="text-align: right; font-weight: 600; color: #A33620">£18.50 over</td></tr>
+<tr><th scope="row" style="padding: 12px 24px 12px 0; text-align: left; font-weight: 500">Transport<div aria-hidden="true" style="margin-top: 7px; height: 5px; border-radius: 3px; background: #E3E9E6"><div style="width: 89%; height: 5px; border-radius: 3px; background: #2F7D69"></div></div></th><td style="text-align: right">£142.10</td><td style="text-align: right; color: #4A5752">£160.00</td><td style="text-align: right">£17.90</td></tr>
+<tr><th scope="row" style="padding: 12px 24px 12px 0; text-align: left; font-weight: 500">Bills<div aria-hidden="true" style="margin-top: 7px; height: 5px; border-radius: 3px; background: #E3E9E6"><div style="width: 88%; height: 5px; border-radius: 3px; background: #2F7D69"></div></div></th><td style="text-align: right">£44.00</td><td style="text-align: right; color: #4A5752">£50.00</td><td style="text-align: right">£6.00</td></tr>
+<tr><th scope="row" style="padding: 12px 24px 12px 0; text-align: left; font-weight: 500">Food<div aria-hidden="true" style="margin-top: 7px; height: 5px; border-radius: 3px; background: #E3E9E6"><div style="width: 85%; height: 5px; border-radius: 3px; background: #2F7D69"></div></div></th><td style="text-align: right">£186.40</td><td style="text-align: right; color: #4A5752">£220.00</td><td style="text-align: right">£33.60</td></tr>
+<tr><th scope="row" style="padding: 12px 24px 12px 0; text-align: left; font-weight: 500">Personal care<div aria-hidden="true" style="margin-top: 7px; height: 5px; border-radius: 3px; background: #E3E9E6"><div style="width: 58%; height: 5px; border-radius: 3px; background: #2F7D69"></div></div></th><td style="text-align: right">£35.00</td><td style="text-align: right; color: #4A5752">£60.00</td><td style="text-align: right">£25.00</td></tr>
+<tr><th scope="row" style="padding: 12px 24px 12px 0; text-align: left; font-weight: 500">Home and learning<div aria-hidden="true" style="margin-top: 7px; height: 5px; border-radius: 3px; background: #E3E9E6"><div style="width: 48%; height: 5px; border-radius: 3px; background: #2F7D69"></div></div></th><td style="text-align: right">£24.00</td><td style="text-align: right; color: #4A5752">£50.00</td><td style="text-align: right">£26.00</td></tr>
+<tr><th scope="row" style="padding: 12px 24px 12px 0; text-align: left; font-weight: 500">Holidays<div aria-hidden="true" style="margin-top: 7px; height: 5px; border-radius: 3px; background: #E3E9E6"></div></th><td style="text-align: right">£0.00</td><td style="text-align: right; color: #4A5752">£100.00</td><td style="text-align: right">£100.00</td></tr>
+<tr><th scope="row" style="padding: 12px 24px 12px 0; text-align: left; font-weight: 500">Uncategorised</th><td style="text-align: right">£26.60</td><td style="text-align: right; color: #4A5752">None</td><td style="text-align: right"><br></td></tr>
+</tbody>
+</table>
+</section>
+<section aria-label="To sort out" style="flex: 1 1 280px; min-width: 0; box-sizing: border-box; padding: 24px; border-radius: 12px; background: #FBECC8; display: flex; flex-direction: column; gap: 20px">
+<div><h2 style="margin: 0; font-size: 18px; font-weight: 600">2 to categorise</h2><p style="margin: 4px 0 0; color: #5A4A1E">Totals update as you choose.</p></div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; gap: 12px; font-weight: 600"><span>Boots</span><span>£12.40</span></div>
+<label for="s1" style="font-size: 14px; color: #5A4A1E">10 Dec, Everyday account</label>
+<select id="s1" style="width: 100%; height: 44px; padding: 0 12px; border: 1px solid #7E8C86; border-radius: 8px; background: #FFFFFF; color: #18211E; font: inherit"><option>Choose a segment</option><option>Personal care</option><option>Food</option></select>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; gap: 12px; font-weight: 600"><span>Uber</span><span>£14.20</span></div>
+<label for="s2" style="font-size: 14px; color: #5A4A1E">9 Dec, Everyday account</label>
+<select id="s2" style="width: 100%; height: 44px; padding: 0 12px; border: 1px solid #7E8C86; border-radius: 8px; background: #FFFFFF; color: #18211E; font: inherit"><option>Choose a segment</option><option>Transport</option><option>Shopping and leisure</option></select>
+</div>
+</section>
+</div>
+</main>
+</div>
+</body>
+</html>
