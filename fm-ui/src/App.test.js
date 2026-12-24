@@ -23,5 +23,5 @@ test("renders the home page inside a router", async () => {
     screen.getByRole("heading", { name: /Finance Manager/i, level: 1 })
   ).toBeInTheDocument();
   expect(await screen.findByText("Finance Manager is running")).toBeInTheDocument();
-  await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(3));
+  await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2));
 });

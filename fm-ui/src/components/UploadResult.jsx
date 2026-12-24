@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Button, Table } from "react-bootstrap";
 import { BACKEND_URL } from "../config";
-import { formatIsoDateForDisplay } from "../helpers/utils";
+import { formatIsoDateForDisplay, formatMoney } from "../helpers/utils";
 
 function UploadResult({ uploadId, duplicates, skippedRows, onImported }) {
   const [rowStatus, setRowStatus] = useState({});
@@ -89,7 +89,7 @@ function UploadResult({ uploadId, duplicates, skippedRows, onImported }) {
                   <td>{formatIsoDateForDisplay(row.date)}</td>
                   <td>{row.paid_to}</td>
                   <td>{row.memo}</td>
-                  <td>£{row.amount}</td>
+                  <td>{formatMoney(row.amount)}</td>
                   <td>{renderAction(row)}</td>
                 </tr>
               ))}

@@ -25,11 +25,6 @@ function formatIsoDateForDisplay(isoDate) {
   return `${day}/${month}/${year}`;
 }
 
-function formatPounds(amount) {
-  const value = Number(amount);
-  return value < 0 ? `-£${-value}` : `£${value}`;
-}
-
 // £1,234.50, or -£1,234.50 for a negative amount.
 function formatMoney(amount) {
   const value = Number(amount);
@@ -40,4 +35,4 @@ function formatMoney(amount) {
   return value < 0 ? `-£${formatted}` : `£${formatted}`;
 }
 
-export { convertDateTime, getTodayIsoDate, formatIsoDateForDisplay, formatPounds, formatMoney };
+export { convertDateTime, getTodayIsoDate, formatIsoDateForDisplay, formatMoney };

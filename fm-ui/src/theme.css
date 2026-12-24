@@ -1,0 +1,318 @@
+/* The new look (docs/design): colours, font, spacing and shapes in one place. Bootstrap
+   components are themed through Bootstrap's own CSS variables, so existing markup picks it up. */
+
+:root {
+  --fm-green: #17594a;
+  --fm-green-dark: #0e3b31;
+  --fm-green-bar: #2f7d69;
+  --fm-green-tint: #dde8e4;
+  --fm-page: #f4f6f5;
+  --fm-surface: #ffffff;
+  --fm-text: #18211e;
+  --fm-text-muted: #4a5752;
+  --fm-text-subtle: #5a6762;
+  --fm-control-border: #7e8c86;
+  --fm-border: #e3e9e6;
+  --fm-track: #e6eae8;
+  --fm-tithe: #8996c2;
+  --fm-spent: #e09a66;
+  --fm-saved: #62b39c;
+  --fm-left-over: #17594a;
+  --fm-danger: #b3402a;
+  --fm-attention: #fbecc8;
+  --fm-attention-text: #5a4a1e;
+
+  --fm-radius: 8px;
+  --fm-radius-card: 12px;
+  --fm-space-page: 40px;
+  --fm-sidebar-width: 240px;
+  --fm-bottom-nav-height: 72px;
+
+  --bs-body-font-family: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --bs-body-color: var(--fm-text);
+  --bs-body-bg: var(--fm-page);
+  --bs-primary: var(--fm-green);
+  --bs-primary-rgb: 23, 89, 74;
+  --bs-success: var(--fm-green-bar);
+  --bs-success-rgb: 47, 125, 105;
+  --bs-danger: var(--fm-danger);
+  --bs-danger-rgb: 179, 64, 42;
+  --bs-warning-rgb: 224, 154, 102;
+  --bs-link-color: var(--fm-green);
+  --bs-link-hover-color: var(--fm-green-dark);
+  --bs-border-color: var(--fm-border);
+  --bs-border-radius: var(--fm-radius);
+  --bs-border-radius-lg: var(--fm-radius-card);
+}
+
+h1,
+h2,
+h3,
+h4,
+h5 {
+  font-weight: 600;
+}
+
+.text-muted {
+  color: var(--fm-text-muted) !important;
+}
+
+/* Buttons */
+
+.btn {
+  --bs-btn-font-weight: 600;
+  --bs-btn-border-radius: var(--fm-radius);
+  --bs-btn-padding-y: 0.6rem;
+  --bs-btn-padding-x: 1rem;
+}
+
+.btn-sm {
+  --bs-btn-padding-y: 0.3rem;
+  --bs-btn-padding-x: 0.65rem;
+}
+
+.btn-primary {
+  --bs-btn-bg: var(--fm-green);
+  --bs-btn-border-color: var(--fm-green);
+  --bs-btn-hover-bg: var(--fm-green-dark);
+  --bs-btn-hover-border-color: var(--fm-green-dark);
+  --bs-btn-active-bg: var(--fm-green-dark);
+  --bs-btn-active-border-color: var(--fm-green-dark);
+  --bs-btn-disabled-bg: var(--fm-green);
+  --bs-btn-disabled-border-color: var(--fm-green);
+  --bs-btn-focus-shadow-rgb: 23, 89, 74;
+}
+
+.btn-outline-primary,
+.btn-outline-secondary {
+  --bs-btn-color: var(--fm-green);
+  --bs-btn-border-color: var(--fm-control-border);
+  --bs-btn-hover-color: var(--fm-green);
+  --bs-btn-hover-bg: var(--fm-green-tint);
+  --bs-btn-hover-border-color: var(--fm-green);
+  --bs-btn-active-color: var(--fm-green);
+  --bs-btn-active-bg: var(--fm-green-tint);
+  --bs-btn-active-border-color: var(--fm-green);
+  --bs-btn-disabled-color: var(--fm-text-subtle);
+  --bs-btn-disabled-border-color: var(--fm-border);
+  --bs-btn-focus-shadow-rgb: 23, 89, 74;
+}
+
+.btn-secondary {
+  --bs-btn-color: var(--fm-text);
+  --bs-btn-bg: var(--fm-surface);
+  --bs-btn-border-color: var(--fm-control-border);
+  --bs-btn-hover-color: var(--fm-text);
+  --bs-btn-hover-bg: var(--fm-green-tint);
+  --bs-btn-hover-border-color: var(--fm-control-border);
+  --bs-btn-active-color: var(--fm-text);
+  --bs-btn-active-bg: var(--fm-green-tint);
+  --bs-btn-active-border-color: var(--fm-control-border);
+}
+
+.btn-danger {
+  --bs-btn-bg: var(--fm-danger);
+  --bs-btn-border-color: var(--fm-danger);
+  --bs-btn-hover-bg: #93331f;
+  --bs-btn-hover-border-color: #93331f;
+  --bs-btn-active-bg: #93331f;
+  --bs-btn-active-border-color: #93331f;
+}
+
+.btn-outline-danger {
+  --bs-btn-color: var(--fm-danger);
+  --bs-btn-border-color: var(--fm-danger);
+  --bs-btn-hover-bg: var(--fm-danger);
+  --bs-btn-hover-border-color: var(--fm-danger);
+  --bs-btn-active-bg: var(--fm-danger);
+  --bs-btn-active-border-color: var(--fm-danger);
+}
+
+/* Form controls */
+
+.form-control,
+.form-select {
+  border-color: var(--fm-control-border);
+  border-radius: var(--fm-radius);
+  color: var(--fm-text);
+}
+
+.form-control:focus,
+.form-select:focus,
+.form-check-input:focus {
+  border-color: var(--fm-green);
+  box-shadow: 0 0 0 0.2rem rgba(23, 89, 74, 0.2);
+}
+
+.form-check-input:checked {
+  background-color: var(--fm-green);
+  border-color: var(--fm-green);
+}
+
+.form-label {
+  font-weight: 500;
+}
+
+/* Surfaces */
+
+.card,
+.modal-content {
+  --bs-card-border-color: transparent;
+  --bs-card-border-radius: var(--fm-radius-card);
+  --bs-modal-border-radius: var(--fm-radius-card);
+}
+
+.table {
+  --bs-table-bg: transparent;
+  --bs-table-color: var(--fm-text);
+  border-color: var(--fm-border);
+}
+
+.table > thead th {
+  color: var(--fm-text-subtle);
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.progress {
+  --bs-progress-bg: var(--fm-track);
+  --bs-progress-height: 0.4rem;
+  --bs-progress-border-radius: 3px;
+}
+
+.alert-warning {
+  --bs-alert-color: var(--fm-attention-text);
+  --bs-alert-bg: var(--fm-attention);
+  --bs-alert-border-color: var(--fm-attention);
+}
+
+.alert {
+  --bs-alert-border-radius: var(--fm-radius);
+}
+
+.dropdown-menu {
+  --bs-dropdown-border-radius: var(--fm-radius);
+  --bs-dropdown-link-active-bg: var(--fm-green);
+}
+
+/* Layout: a sidebar on desktop, a bottom bar on phones */
+
+.app-shell {
+  display: flex;
+  min-height: 100vh;
+}
+
+.app-main {
+  flex: 1;
+  min-width: 0;
+  padding: 32px var(--fm-space-page);
+}
+
+.app-nav {
+  flex: 0 0 var(--fm-sidebar-width);
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  padding: 32px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.app-nav-brand {
+  margin: 0 0 24px;
+  padding: 0 12px;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--fm-text);
+  text-decoration: none;
+}
+
+.app-nav-link {
+  padding: 12px;
+  border-radius: var(--fm-radius);
+  color: var(--fm-text-muted);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.app-nav-link:hover {
+  color: var(--fm-green);
+  background: var(--fm-surface);
+}
+
+.app-nav-link.active {
+  background: var(--fm-green-tint);
+  color: var(--fm-green);
+  font-weight: 600;
+}
+
+@media (max-width: 767.98px) {
+  .app-shell {
+    display: block;
+  }
+
+  .app-main {
+    padding: 24px 16px calc(var(--fm-bottom-nav-height) + 24px);
+  }
+
+  .app-nav {
+    position: fixed;
+    top: auto;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 1030;
+    height: var(--fm-bottom-nav-height);
+    padding: 8px 12px;
+    flex-direction: row;
+    justify-content: space-between;
+    background: var(--fm-surface);
+    border-top: 1px solid var(--fm-border);
+  }
+
+  .app-nav-brand {
+    display: none;
+  }
+
+  .app-nav-link {
+    flex: 1;
+    padding: 12px 4px;
+    text-align: center;
+    font-size: 0.95rem;
+  }
+
+  .app-nav-link:hover {
+    background: transparent;
+  }
+
+  .app-nav-link.active:hover {
+    background: var(--fm-green-tint);
+  }
+}
+
+/* Pages */
+
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.page-header .pageTitle {
+  margin: 0;
+}
+
+/* Dropdowns in tables keep a usable width; on phones the table scrolls inside its own box.
+   position: relative keeps absolutely positioned content (such as visually hidden labels) inside
+   that box too, instead of widening the page. */
+.table .form-select {
+  min-width: 9rem;
+}
+
+.table-responsive {
+  position: relative;
+}

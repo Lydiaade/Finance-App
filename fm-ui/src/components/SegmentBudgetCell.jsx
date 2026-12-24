@@ -8,6 +8,7 @@ import {
   saveBudget,
   thisMonthIso,
 } from "../helpers/budgets";
+import { formatMoney } from "../helpers/utils";
 
 function SegmentBudgetCell({ segment, budgets, onBudgetsChanged }) {
   const thisMonth = thisMonthIso();
@@ -77,11 +78,11 @@ function SegmentBudgetCell({ segment, budgets, onBudgetsChanged }) {
   return (
     <div className="d-flex align-items-center gap-2 flex-wrap">
       <span>
-        {current ? `£${Number(current.monthlyAmount).toFixed(2)} a month` : "No budget"}
+        {current ? `${formatMoney(current.monthlyAmount)} a month` : "No budget"}
         {next && (
           <span className="text-muted small">
             {" "}
-            (£{Number(next.monthlyAmount).toFixed(2)} from {formatMonth(next.startMonth)})
+            ({formatMoney(next.monthlyAmount)} from {formatMonth(next.startMonth)})
           </span>
         )}
       </span>
@@ -125,7 +126,7 @@ function SegmentBudgetCell({ segment, budgets, onBudgetsChanged }) {
               </Form.Select>
               {period === "year" && monthlyAmount !== null && (
                 <Form.Text>
-                  That&apos;s £{monthlyAmount.toFixed(2)} a month. Unspent money carries over until
+                  That&apos;s {formatMoney(monthlyAmount)} a month. Unspent money carries over until
                   you need it.
                 </Form.Text>
               )}

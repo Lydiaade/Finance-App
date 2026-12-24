@@ -34,7 +34,9 @@ const SegmentContainer = ({
 
   const list = Array.isArray(segments) ? segments : [];
   const archivedCount = list.filter((segment) => segment.archived).length;
-  const visible = showArchived ? list : list.filter((segment) => !segment.archived);
+  const visible = showArchived
+    ? list
+    : list.filter((segment) => !segment.archived);
 
   const handleKeyPress = async (e) => {
     if (e.key !== "Enter") return;
@@ -59,60 +61,76 @@ const SegmentContainer = ({
           onChange={(event) => setShowArchived(event.target.checked)}
         />
       )}
-      <table className="table container-fluid">
-        <thead>
-          <tr className="segmentHeader">
-            <th scope="col" className="SegmentName">
-              Segment Name
-            </th>
-            <th scope="col" className="SegmentGroup">
-              Group
-            </th>
-            <th scope="col" className="SegmentRole">
-              Role
-            </th>
-            <th scope="col" className="SegmentBudget">
-              Monthly budget
-            </th>
-            <th scope="col" className="SegmentActions">
-              <span className="visually-hidden">Actions</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {sortByGroup(visible).map((segment) => (
-            <tr className={`segment ${segment.archived ? "text-muted" : ""}`} key={segment.id}>
-              <td className="segmentName">
-                {segment.name}
-                {segment.archived && (
-                  <Badge bg="secondary" className="ms-2">
-                    Archived
-                  </Badge>
-                )}
-              </td>
-              <td className="segmentGroup">
-                <SegmentGroupSelect segment={segment} groups={groups} onSegmentChanged={onSegmentChanged} />
-              </td>
-              <td className="segmentRole">
-                <SegmentRoleSelect segment={segment} onSegmentChanged={onSegmentChanged} />
-              </td>
-              <td className="segmentBudget">
-                <SegmentBudgetCell segment={segment} budgets={budgets} onBudgetsChanged={onBudgetsChanged} />
-              </td>
-              <td className="segmentActions">
-                <SegmentActions
-                  segment={segment}
-                  segments={list}
-                  onRenamed={onSegmentRenamed}
-                  onChanged={onSegmentChanged}
-                  onDeleted={onSegmentDeleted}
-                  onMerged={onSegmentsMerged}
-                />
-              </td>
+      <div className="table-responsive">
+        <table className="table">
+          <thead>
+            <tr className="segmentHeader">
+              <th scope="col" className="SegmentName">
+                Segment Name
+              </th>
+              <th scope="col" className="SegmentGroup">
+                Group
+              </th>
+              <th scope="col" className="SegmentRole">
+                Role
+              </th>
+              <th scope="col" className="SegmentBudget">
+                Monthly budget
+              </th>
+              <th scope="col" className="SegmentActions">
+                <span className="visually-hidden">Actions</span>
+              </th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {sortByGroup(visible).map((segment) => (
+              <tr
+                className={`segment ${segment.archived ? "text-muted" : ""}`}
+                key={segment.id}
+              >
+                <td className="segmentName">
+                  {segment.name}
+                  {segment.archived && (
+                    <Badge bg="secondary" className="ms-2">
+                      Archived
+                    </Badge>
+                  )}
+                </td>
+                <td className="segmentGroup">
+                  <SegmentGroupSelect
+                    segment={segment}
+                    groups={groups}
+                    onSegmentChanged={onSegmentChanged}
+                  />
+                </td>
+                <td className="segmentRole">
+                  <SegmentRoleSelect
+                    segment={segment}
+                    onSegmentChanged={onSegmentChanged}
+                  />
+                </td>
+                <td className="segmentBudget">
+                  <SegmentBudgetCell
+                    segment={segment}
+                    budgets={budgets}
+                    onBudgetsChanged={onBudgetsChanged}
+                  />
+                </td>
+                <td className="segmentActions">
+                  <SegmentActions
+                    segment={segment}
+                    segments={list}
+                    onRenamed={onSegmentRenamed}
+                    onChanged={onSegmentChanged}
+                    onDeleted={onSegmentDeleted}
+                    onMerged={onSegmentsMerged}
+                  />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <div className="form-group">
         <input
           type="text"
@@ -126,7 +144,11 @@ const SegmentContainer = ({
           aria-describedby={addError ? "add-segment-error" : undefined}
         />
         {addError && (
-          <div id="add-segment-error" className="text-danger small mt-1" role="alert">
+          <div
+            id="add-segment-error"
+            className="text-danger small mt-1"
+            role="alert"
+          >
             {addError}
           </div>
         )}

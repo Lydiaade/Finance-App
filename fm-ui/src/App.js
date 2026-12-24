@@ -2,6 +2,7 @@ import React, { Component } from "react";
 import "./App.css";
 import NavigationBar from "./components/general/Navbar";
 import "bootstrap/dist/css/bootstrap.min.css";
+import "./theme.css";
 import { Route, Routes } from "react-router-dom";
 import HomePage from "./pages/Home";
 import UploadTransactionPage from "./pages/UploadTransactions";
@@ -22,31 +23,26 @@ class App extends Component {
 
   render() {
     return (
-      <div>
-        <React.Fragment>
-          <NavigationBar />
-          <div className="container">
-            <Routes>
-              <Route path="/" element={<HomePage />} />
-              <Route
-                path="/:id/transactions"
-                element={<AccountInformation />}
-              />
-              <Route
-                path="/uploadTransactions"
-                element={<UploadTransactionPage />}
-              />
-              <Route path="/uploadHistory" element={<UploadHistory />} />
-              <Route path="/uploadHistory/:id" element={<ViewUpload />} />
-              <Route path="/addTransaction" element={<AddTransaction />} />
-              <Route path="/accounts" element={<AccountsPage />} />
-              <Route path="/account" element={<CreateNewAccount />} />
-              <Route path="/segments" element={<Segments />} />
-              <Route path="/month" element={<MonthlyDashboard />} />
-              <Route path="/:id/edit" element={<EditAccount />} />
-            </Routes>
-          </div>
-        </React.Fragment>
+      <div className="app-shell">
+        <NavigationBar />
+        <main className="app-main">
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/:id/transactions" element={<AccountInformation />} />
+            <Route
+              path="/uploadTransactions"
+              element={<UploadTransactionPage />}
+            />
+            <Route path="/uploadHistory" element={<UploadHistory />} />
+            <Route path="/uploadHistory/:id" element={<ViewUpload />} />
+            <Route path="/addTransaction" element={<AddTransaction />} />
+            <Route path="/accounts" element={<AccountsPage />} />
+            <Route path="/account" element={<CreateNewAccount />} />
+            <Route path="/segments" element={<Segments />} />
+            <Route path="/month" element={<MonthlyDashboard />} />
+            <Route path="/:id/edit" element={<EditAccount />} />
+          </Routes>
+        </main>
       </div>
     );
   }

@@ -58,7 +58,12 @@ const TransactionTable = ({ items, onTransactionChanged = () => {} }) => {
     onTransactionChanged();
   };
 
-  const handleTypeUpdated = (transactionId, newType, paidTo, appliedToOthers) => {
+  const handleTypeUpdated = (
+    transactionId,
+    newType,
+    paidTo,
+    appliedToOthers
+  ) => {
     setRows((previous) =>
       previous.map((row) =>
         row.id === transactionId || (appliedToOthers && row.paid_to === paidTo)
@@ -77,45 +82,47 @@ const TransactionTable = ({ items, onTransactionChanged = () => {} }) => {
           segment dropdowns below.
         </Alert>
       )}
-      <table className="table container-fluid">
-        <thead>
-          <tr className="transaction-header">
-            <th scope="col" className="Date">
-              Date
-            </th>
-            <th scope="col" className="Amount">
-              Amount
-            </th>
-            <th scope="col" className="Type">
-              Type
-            </th>
-            <th scope="col" className="Category">
-              Category
-            </th>
-            <th scope="col" className="Segment">
-              Segment
-            </th>
-            <th scope="col" className="PaidTo">
-              Paid To
-            </th>
-            <th scope="col" className="Memo">
-              Memo
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((item) => (
-            <Transaction
-              key={item.id}
-              transaction={item}
-              segments={segments}
-              onSegmentAdded={handleSegmentAdded}
-              onSegmentUpdated={handleSegmentUpdated}
-              onTypeUpdated={handleTypeUpdated}
-            />
-          ))}
-        </tbody>
-      </table>
+      <div className="table-responsive">
+        <table className="table">
+          <thead>
+            <tr className="transaction-header">
+              <th scope="col" className="Date">
+                Date
+              </th>
+              <th scope="col" className="Amount">
+                Amount
+              </th>
+              <th scope="col" className="Type">
+                Type
+              </th>
+              <th scope="col" className="Category">
+                Category
+              </th>
+              <th scope="col" className="Segment">
+                Segment
+              </th>
+              <th scope="col" className="PaidTo">
+                Paid To
+              </th>
+              <th scope="col" className="Memo">
+                Memo
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((item) => (
+              <Transaction
+                key={item.id}
+                transaction={item}
+                segments={segments}
+                onSegmentAdded={handleSegmentAdded}
+                onSegmentUpdated={handleSegmentUpdated}
+                onTypeUpdated={handleTypeUpdated}
+              />
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 };
