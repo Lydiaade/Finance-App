@@ -1,0 +1,227 @@
+package com.service;
+
+import com.dto.BankAccountType;
+import com.dto.Segment;
+import com.dto.SegmentBudget;
+import com.dto.SegmentGroup;
+import com.dto.Transaction;
+import com.dto.TransactionType;
+import com.dto.response.BudgetGroupResponse;
+import com.dto.response.MonthSummaryResponse;
+import com.dto.response.MonthlyDashboardResponse;
+import com.dto.response.SegmentBudgetLineResponse;
+import com.repository.SegmentBudgetRepository;
+import com.repository.SegmentGroupRepository;
+import com.repository.SegmentRepository;
+import com.repository.TransactionRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.util.*;
+
+// Applies the money rules in docs/finance-rules.md to one calendar month across all accounts.
+@Service
+public class DashboardService {
+
+    private static final String UNDEFINED_SEGMENT_NAME = "Undefined";
+    private static final String UNCATEGORISED_LINE_NAME = "Uncategorised";
+    private static final String UNGROUPED_NAME = "Ungrouped";
+
+    private enum Bucket { TAKE_HOME, OTHER_INCOME, TITHE, SPENDING, SAVED }
+
+    private record Contribution(Bucket bucket, BigDecimal amount) {
+    }
+
+    @Autowired
+    private TransactionRepository transactionRepository;
+
+    @Autowired
+    private SegmentRepository segmentRepository;
+
+    @Autowired
+    private SegmentGroupRepository segmentGroupRepository;
+
+    @Autowired
+    private SegmentBudgetRepository segmentBudgetRepository;
+
+    @Transactional(readOnly = true)
+    public MonthlyDashboardResponse getMonth(YearMonth month) {
+        List<Segment> segments = segmentRepository.findAll();
+        Map<String, Segment> segmentsByName = new HashMap<>();
+        for (Segment segment : segments) {
+            segmentsByName.put(key(segment.getName()), segment);
+        }
+        Map<Integer, List<SegmentBudget>> budgetsBySegment = new HashMap<>();
+        LocalDate from = month.atDay(1);
+        for (SegmentBudget budget : segmentBudgetRepository.findAllByOrderBySegment_IdAscStartMonthAsc()) {
+            budgetsBySegment.computeIfAbsent(budget.getSegment().getId(), id -> new ArrayList<>()).add(budget);
+            if (budget.getStartMonth().isBefore(from)) {
+                from = budget.getStartMonth();
+            }
+        }
+
+        Map<Bucket, BigDecimal> totals = new EnumMap<>(Bucket.class);
+        for (Bucket bucket : Bucket.values()) {
+            totals.put(bucket, BigDecimal.ZERO);
+        }
+        // Spending, tithe and saved per segment name and month, for budget lines and carry-over.
+        Map<String, Map<YearMonth, BigDecimal>> budgetedActuals = new HashMap<>();
+        List<Transaction> uncategorised = new ArrayList<>();
+
+        for (Transaction transaction : transactionRepository.findAllWithAccountByDateBetween(from, month.atEndOfMonth())) {
+            YearMonth transactionMonth = YearMonth.from(transaction.getDate());
+            Optional<Contribution> contribution = classify(transaction, segmentsByName);
+            if (contribution.isPresent() && contribution.get().bucket() != Bucket.TAKE_HOME
+                    && contribution.get().bucket() != Bucket.OTHER_INCOME) {
+                budgetedActuals.computeIfAbsent(key(transaction.getSegment()), name -> new HashMap<>())
+                        .merge(transactionMonth, contribution.get().amount(), BigDecimal::add);
+            }
+            if (transactionMonth.equals(month)) {
+                contribution.ifPresent(c -> totals.merge(c.bucket(), c.amount(), BigDecimal::add));
+                if (UNDEFINED_SEGMENT_NAME.equalsIgnoreCase(transaction.getSegment())) {
+                    uncategorised.add(transaction);
+                }
+            }
+        }
+        uncategorised.sort(Comparator.comparing(Transaction::getDate).thenComparing(Transaction::getId));
+
+        return new MonthlyDashboardResponse(
+                month,
+                summarise(totals),
+                buildGroups(month, segments, budgetsBySegment, budgetedActuals),
+                uncategorised);
+    }
+
+    // Tithe is kept apart from spending (rule 1). Money others pay back reduces spending (rule 2).
+    // Only transfers into savings or investments count as saved (rule 3); they're counted on the
+    // account the money left, so a move between two tracked accounts isn't counted twice.
+    private Optional<Contribution> classify(Transaction transaction, Map<String, Segment> segmentsByName) {
+        Segment segment = segmentsByName.get(key(transaction.getSegment()));
+        String groupName = segment == null || segment.getGroup() == null ? null : segment.getGroup().getName();
+        TransactionType type = transaction.getType();
+        BigDecimal amount = transaction.getAmount();
+
+        if (StartingSegments.GIVING.equalsIgnoreCase(groupName) && type != TransactionType.TRANSFER) {
+            return Optional.of(new Contribution(Bucket.TITHE, amount.negate()));
+        }
+        switch (type) {
+            case INCOME:
+                if (StartingSegments.REPAYMENTS_FROM_OTHERS.equalsIgnoreCase(transaction.getSegment())) {
+                    return Optional.of(new Contribution(Bucket.SPENDING, amount.negate()));
+                }
+                if (StartingSegments.SALARY.equalsIgnoreCase(transaction.getSegment())) {
+                    return Optional.of(new Contribution(Bucket.TAKE_HOME, amount));
+                }
+                return Optional.of(new Contribution(Bucket.OTHER_INCOME, amount));
+            case SPENDING:
+                return Optional.of(new Contribution(Bucket.SPENDING, amount.negate()));
+            default:
+                boolean intoSavings = StartingSegments.SAVINGS.equalsIgnoreCase(groupName)
+                        && transaction.getAccount().getAccountType() != BankAccountType.SAVINGS;
+                return intoSavings ? Optional.of(new Contribution(Bucket.SAVED, amount.negate())) : Optional.empty();
+        }
+    }
+
+    private MonthSummaryResponse summarise(Map<Bucket, BigDecimal> totals) {
+        BigDecimal takeHomePay = totals.get(Bucket.TAKE_HOME);
+        BigDecimal otherIncome = totals.get(Bucket.OTHER_INCOME);
+        BigDecimal tithe = totals.get(Bucket.TITHE);
+        BigDecimal spending = totals.get(Bucket.SPENDING);
+        BigDecimal saved = totals.get(Bucket.SAVED);
+        BigDecimal availableIncome = takeHomePay.add(otherIncome).subtract(tithe);
+        BigDecimal leftOver = availableIncome.subtract(spending).subtract(saved);
+        BigDecimal savingsRate = takeHomePay.signum() > 0 ? saved.divide(takeHomePay, 4, RoundingMode.HALF_UP) : null;
+        return new MonthSummaryResponse(takeHomePay, otherIncome, tithe, availableIncome, spending, saved, leftOver, savingsRate);
+    }
+
+    // Every group except Income, in order, listing segments that have a budget or any activity.
+    // Ungrouped segments and uncategorised spending come last.
+    private List<BudgetGroupResponse> buildGroups(YearMonth month, List<Segment> segments,
+                                                  Map<Integer, List<SegmentBudget>> budgetsBySegment,
+                                                  Map<String, Map<YearMonth, BigDecimal>> budgetedActuals) {
+        List<BudgetGroupResponse> groups = new ArrayList<>();
+        for (SegmentGroup group : segmentGroupRepository.findAllByOrderByPositionAsc()) {
+            if (StartingSegments.INCOME.equalsIgnoreCase(group.getName())) {
+                continue;
+            }
+            List<SegmentBudgetLineResponse> lines = linesFor(month, segments, budgetsBySegment, budgetedActuals,
+                    segment -> segment.getGroup() != null && segment.getGroup().getId() == group.getId());
+            if (!lines.isEmpty()) {
+                groups.add(new BudgetGroupResponse(group.getId(), group.getName(), lines));
+            }
+        }
+
+        List<SegmentBudgetLineResponse> ungrouped = linesFor(month, segments, budgetsBySegment, budgetedActuals,
+                segment -> segment.getGroup() == null);
+        BigDecimal uncategorisedActual = actualFor(budgetedActuals, UNDEFINED_SEGMENT_NAME, month);
+        if (uncategorisedActual.signum() != 0) {
+            ungrouped.add(new SegmentBudgetLineResponse(null, UNCATEGORISED_LINE_NAME, uncategorisedActual, null, BigDecimal.ZERO));
+        }
+        if (!ungrouped.isEmpty()) {
+            groups.add(new BudgetGroupResponse(null, UNGROUPED_NAME, ungrouped));
+        }
+        return groups;
+    }
+
+    private List<SegmentBudgetLineResponse> linesFor(YearMonth month, List<Segment> segments,
+                                                     Map<Integer, List<SegmentBudget>> budgetsBySegment,
+                                                     Map<String, Map<YearMonth, BigDecimal>> budgetedActuals,
+                                                     java.util.function.Predicate<Segment> inGroup) {
+        List<SegmentBudgetLineResponse> lines = new ArrayList<>();
+        for (Segment segment : segments) {
+            if (!inGroup.test(segment)) {
+                continue;
+            }
+            List<SegmentBudget> budgets = budgetsBySegment.getOrDefault(segment.getId(), List.of());
+            BigDecimal actual = actualFor(budgetedActuals, segment.getName(), month);
+            BigDecimal budget = budgetFor(budgets, month);
+            if (budget == null && actual.signum() == 0) {
+                continue;
+            }
+            BigDecimal carriedOver = budget == null ? BigDecimal.ZERO : carriedOver(budgets, budgetedActuals, segment.getName(), month);
+            lines.add(new SegmentBudgetLineResponse(segment.getId(), segment.getName(), actual, budget, carriedOver));
+        }
+        lines.sort(Comparator.comparing(SegmentBudgetLineResponse::segmentName, String.CASE_INSENSITIVE_ORDER));
+        return lines;
+    }
+
+    // What's left (or overspent) from each earlier budgeted month adds up. A month with a £0
+    // budget means budgeting stopped, so the carry-over starts again from zero after it.
+    private BigDecimal carriedOver(List<SegmentBudget> budgets, Map<String, Map<YearMonth, BigDecimal>> budgetedActuals,
+                                   String segmentName, YearMonth month) {
+        BigDecimal carried = BigDecimal.ZERO;
+        for (YearMonth earlier = YearMonth.from(budgets.get(0).getStartMonth()); earlier.isBefore(month); earlier = earlier.plusMonths(1)) {
+            BigDecimal budget = budgetFor(budgets, earlier);
+            if (budget == null) {
+                carried = BigDecimal.ZERO;
+            } else {
+                carried = carried.add(budget).subtract(actualFor(budgetedActuals, segmentName, earlier));
+            }
+        }
+        return carried;
+    }
+
+    // The latest budget that has started by this month, or null if none has or it is £0.
+    private BigDecimal budgetFor(List<SegmentBudget> budgets, YearMonth month) {
+        BigDecimal amount = null;
+        for (SegmentBudget budget : budgets) {
+            if (!YearMonth.from(budget.getStartMonth()).isAfter(month)) {
+                amount = budget.getMonthlyAmount();
+            }
+        }
+        return amount == null || amount.signum() == 0 ? null : amount;
+    }
+
+    private BigDecimal actualFor(Map<String, Map<YearMonth, BigDecimal>> budgetedActuals, String segmentName, YearMonth month) {
+        return budgetedActuals.getOrDefault(key(segmentName), Map.of()).getOrDefault(month, BigDecimal.ZERO);
+    }
+
+    private String key(String name) {
+        return name == null ? "" : name.toLowerCase(Locale.ROOT);
+    }
+}

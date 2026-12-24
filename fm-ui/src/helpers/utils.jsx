@@ -30,4 +30,14 @@ function formatPounds(amount) {
   return value < 0 ? `-£${-value}` : `£${value}`;
 }
 
-export { convertDateTime, getTodayIsoDate, formatIsoDateForDisplay, formatPounds };
+// £1,234.50, or -£1,234.50 for a negative amount.
+function formatMoney(amount) {
+  const value = Number(amount);
+  const formatted = Math.abs(value).toLocaleString("en-GB", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  return value < 0 ? `-£${formatted}` : `£${formatted}`;
+}
+
+export { convertDateTime, getTodayIsoDate, formatIsoDateForDisplay, formatPounds, formatMoney };
