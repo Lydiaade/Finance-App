@@ -1,0 +1,308 @@
+package com.service;
+
+import com.dto.BankAccount;
+import com.dto.BankAccountType;
+import com.dto.Transaction;
+import com.dto.TransactionType;
+import com.dto.request.SetBudgetRequest;
+import com.dto.response.BudgetGroupResponse;
+import com.dto.response.MonthSummaryResponse;
+import com.dto.response.MonthlyDashboardResponse;
+import com.dto.response.SegmentBudgetLineResponse;
+import com.repository.AccountRepository;
+import com.repository.SegmentRepository;
+import com.repository.TransactionRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.context.annotation.Import;
+
+import java.io.FileNotFoundException;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@DataJpaTest
+@Import({DashboardService.class, SegmentService.class, BudgetService.class})
+class DashboardServiceIntegrationTest {
+
+    private static final YearMonth MARCH = YearMonth.of(2026, 3);
+
+    @Autowired
+    private DashboardService dashboardService;
+
+    @Autowired
+    private SegmentService segmentService;
+
+    @Autowired
+    private BudgetService budgetService;
+
+    @Autowired
+    private SegmentRepository segmentRepository;
+
+    @Autowired
+    private AccountRepository accountRepository;
+
+    @Autowired
+    private TransactionRepository transactionRepository;
+
+    private BankAccount current;
+    private BankAccount savings;
+
+    @BeforeEach
+    void setUp() {
+        segmentService.ensureStartingSegments();
+        current = accountRepository.save(new BankAccount("Current", "11", "111", BigDecimal.ZERO, LocalDate.of(2026, 1, 1)));
+        BankAccount savingsAccount = new BankAccount("Savings", "22", "222", BigDecimal.ZERO, LocalDate.of(2026, 1, 1));
+        savingsAccount.setAccountType(BankAccountType.SAVINGS);
+        savings = accountRepository.save(savingsAccount);
+    }
+
+    private Transaction add(BankAccount account, LocalDate date, String amount, String segment, TransactionType type) {
+        Transaction transaction = new Transaction(date, account, new BigDecimal(amount), "Debit", "PAYEE", "");
+        transaction.setSegment(segment);
+        transaction.setType(type);
+        return transactionRepository.save(transaction);
+    }
+
+    private Transaction add(String day, String amount, String segment, TransactionType type) {
+        return add(current, LocalDate.parse(day), amount, segment, type);
+    }
+
+    private void budget(String segment, String amount, int month) throws FileNotFoundException {
+        int id = segmentRepository.findByNameIgnoreCase(segment).orElseThrow().getId();
+        budgetService.setBudget(id, new SetBudgetRequest(new BigDecimal(amount), YearMonth.of(2026, month)));
+    }
+
+    private SegmentBudgetLineResponse line(MonthlyDashboardResponse dashboard, String segment) {
+        return dashboard.groups().stream()
+                .flatMap(group -> group.segments().stream())
+                .filter(line -> line.segmentName().equals(segment))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("No line for " + segment));
+    }
+
+    private boolean hasLine(MonthlyDashboardResponse dashboard, String segment) {
+        return dashboard.groups().stream().flatMap(group -> group.segments().stream())
+                .anyMatch(line -> line.segmentName().equals(segment));
+    }
+
+    private void assertMoney(String expected, BigDecimal actual) {
+        assertEquals(0, new BigDecimal(expected).compareTo(actual), "expected " + expected + " but was " + actual);
+    }
+
+    @Test
+    void theMonthSummaryFollowsTheMoneyRules() {
+        add("2026-03-01", "2500", "Salary", TransactionType.INCOME);
+        add("2026-03-02", "100", "Gifts received", TransactionType.INCOME);
+        add("2026-03-03", "-250", "Tithe", TransactionType.SPENDING);
+        add("2026-03-04", "-300", "Supermarket", TransactionType.SPENDING);
+        add("2026-03-05", "20", "Supermarket", TransactionType.SPENDING);
+        add("2026-03-06", "50", "Repayments from others", TransactionType.INCOME);
+        add("2026-03-07", "-500", "Savings", TransactionType.TRANSFER);
+        add(savings, LocalDate.of(2026, 3, 7), "500", "Savings", TransactionType.TRANSFER);
+        add("2026-03-08", "-400", "Credit card payment", TransactionType.TRANSFER);
+        add("2026-02-28", "-999", "Supermarket", TransactionType.SPENDING);
+
+        MonthSummaryResponse summary = dashboardService.getMonth(MARCH).summary();
+
+        assertMoney("2500", summary.takeHomePay());
+        assertMoney("100", summary.otherIncome());
+        assertMoney("250", summary.tithe());
+        assertMoney("2350", summary.availableIncome());
+        assertMoney("230", summary.spending());
+        assertMoney("500", summary.saved());
+        assertMoney("1620", summary.leftOver());
+        assertMoney("0.2", summary.savingsRate());
+    }
+
+    @Test
+    void movingMoneyBackOutOfSavingsReducesSaved() {
+        add("2026-03-01", "2000", "Salary", TransactionType.INCOME);
+        add("2026-03-02", "-500", "Savings", TransactionType.TRANSFER);
+        add("2026-03-20", "200", "Savings", TransactionType.TRANSFER);
+
+        MonthSummaryResponse summary = dashboardService.getMonth(MARCH).summary();
+
+        assertMoney("300", summary.saved());
+        assertMoney("0.15", summary.savingsRate());
+    }
+
+    @Test
+    void thereIsNoSavingsRateWithoutTakeHomePay() {
+        add("2026-03-02", "100", "Other income", TransactionType.INCOME);
+
+        assertNull(dashboardService.getMonth(MARCH).summary().savingsRate());
+    }
+
+    @Test
+    void anEmptyMonthIsAllZero() {
+        MonthlyDashboardResponse dashboard = dashboardService.getMonth(MARCH);
+
+        assertMoney("0", dashboard.summary().spending());
+        assertMoney("0", dashboard.summary().leftOver());
+        assertTrue(dashboard.groups().isEmpty());
+        assertTrue(dashboard.uncategorised().isEmpty());
+    }
+
+    @Test
+    void budgetsCarryOverWhatWasLeftAndWhatWasOverspent() throws FileNotFoundException {
+        budget("Car", "100", 1);
+        add("2026-01-10", "-30", "Car", TransactionType.SPENDING);
+        add("2026-02-10", "-150", "Car", TransactionType.SPENDING);
+        add("2026-03-10", "-20", "Car", TransactionType.SPENDING);
+
+        SegmentBudgetLineResponse car = line(dashboardService.getMonth(MARCH), "Car");
+
+        assertMoney("20", car.actual());
+        assertMoney("100", car.budget());
+        assertMoney("20", car.carriedOver());
+    }
+
+    @Test
+    void aChangedBudgetUsesEachMonthsOwnAmount() throws FileNotFoundException {
+        budget("Supermarket", "300", 1);
+        budget("Supermarket", "250", 3);
+        add("2026-01-10", "-280", "Supermarket", TransactionType.SPENDING);
+        add("2026-02-10", "-310", "Supermarket", TransactionType.SPENDING);
+
+        SegmentBudgetLineResponse supermarket = line(dashboardService.getMonth(MARCH), "Supermarket");
+
+        assertMoney("250", supermarket.budget());
+        assertMoney("10", supermarket.carriedOver());
+        assertMoney("0", supermarket.actual());
+    }
+
+    @Test
+    void aZeroBudgetStopsBudgetingAndClearsTheCarryOver() throws FileNotFoundException {
+        budget("Hobbies", "50", 1);
+        budget("Hobbies", "0", 2);
+        budget("Hobbies", "40", 3);
+        add("2026-02-10", "-80", "Hobbies", TransactionType.SPENDING);
+
+        SegmentBudgetLineResponse hobbies = line(dashboardService.getMonth(MARCH), "Hobbies");
+        MonthlyDashboardResponse february = dashboardService.getMonth(YearMonth.of(2026, 2));
+
+        assertMoney("40", hobbies.budget());
+        assertMoney("0", hobbies.carriedOver());
+        assertNull(line(february, "Hobbies").budget());
+        assertMoney("80", line(february, "Hobbies").actual());
+    }
+
+    @Test
+    void aBudgetThatStartsLaterIsNotShownYet() throws FileNotFoundException {
+        budget("Car", "100", 4);
+
+        assertFalse(hasLine(dashboardService.getMonth(MARCH), "Car"));
+    }
+
+    @Test
+    void titheAndSavingsHaveTheirOwnLinesAndIncomeIsLeftOutOfTheBudgetTable() throws FileNotFoundException {
+        budget("Tithe", "250", 3);
+        add("2026-03-01", "2500", "Salary", TransactionType.INCOME);
+        add("2026-03-03", "-250", "Tithe", TransactionType.SPENDING);
+        add("2026-03-07", "-500", "Savings", TransactionType.TRANSFER);
+        add(savings, LocalDate.of(2026, 3, 7), "500", "Savings", TransactionType.TRANSFER);
+        add("2026-03-08", "-40", "Phone", TransactionType.SPENDING);
+
+        MonthlyDashboardResponse dashboard = dashboardService.getMonth(MARCH);
+
+        assertEquals(List.of("Giving", "Bills", "Savings"), dashboard.groups().stream().map(BudgetGroupResponse::groupName).toList());
+        assertMoney("250", line(dashboard, "Tithe").actual());
+        assertMoney("500", line(dashboard, "Savings").actual());
+        assertMoney("40", line(dashboard, "Phone").actual());
+        assertNull(line(dashboard, "Phone").budget());
+        assertFalse(hasLine(dashboard, "Salary"));
+    }
+
+    @Test
+    void uncategorisedTransactionsAreListedAndTheirSpendingShownLast() {
+        add("2026-03-09", "-15", "Undefined", TransactionType.SPENDING);
+        add("2026-03-02", "-5", "Undefined", TransactionType.SPENDING);
+        add("2026-03-04", "-100", "Undefined", TransactionType.TRANSFER);
+        add("2026-02-20", "-7", "Undefined", TransactionType.SPENDING);
+        add("2026-03-05", "-30", "Supermarket", TransactionType.SPENDING);
+
+        MonthlyDashboardResponse dashboard = dashboardService.getMonth(MARCH);
+
+        assertEquals(List.of(LocalDate.of(2026, 3, 2), LocalDate.of(2026, 3, 4), LocalDate.of(2026, 3, 9)),
+                dashboard.uncategorised().stream().map(Transaction::getDate).toList());
+        BudgetGroupResponse last = dashboard.groups().get(dashboard.groups().size() - 1);
+        assertEquals("Ungrouped", last.groupName());
+        SegmentBudgetLineResponse uncategorised = last.segments().get(last.segments().size() - 1);
+        assertEquals("Uncategorised", uncategorised.segmentName());
+        assertNull(uncategorised.segmentId());
+        assertMoney("20", uncategorised.actual());
+    }
+
+    @Test
+    void theBudgetLinesAlwaysAddUpToSpendingTitheAndSaved() {
+        add("2026-03-01", "2500", "Salary", TransactionType.INCOME);
+        add("2026-03-02", "40", "Gifts received", TransactionType.SPENDING);
+        add("2026-03-03", "-250", "Tithe", TransactionType.SPENDING);
+        add("2026-03-04", "-10", "Hobbies", TransactionType.SPENDING);
+        add("2026-03-05", "30", "Hobbies", TransactionType.SPENDING);
+        add("2026-03-06", "50", "Repayments from others", TransactionType.INCOME);
+        add("2026-03-07", "-500", "Savings", TransactionType.TRANSFER);
+        add("2026-03-08", "-12", "Undefined", TransactionType.SPENDING);
+        Transaction refund = new Transaction(LocalDate.of(2026, 3, 9), current, new BigDecimal("15"), "Card Purchase", "SHOP", "");
+        refund.setSegment("Supermarket");
+        transactionRepository.save(refund);
+
+        MonthlyDashboardResponse dashboard = dashboardService.getMonth(MARCH);
+
+        BigDecimal lineTotal = dashboard.groups().stream()
+                .flatMap(group -> group.segments().stream())
+                .map(SegmentBudgetLineResponse::actual)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        MonthSummaryResponse summary = dashboard.summary();
+        assertMoney(summary.spending().add(summary.tithe()).add(summary.saved()).toPlainString(), lineTotal);
+        assertMoney("-113", summary.spending());
+        assertMoney("-40", line(dashboard, "Gifts received").actual());
+        assertMoney("-20", line(dashboard, "Hobbies").actual());
+        assertMoney("-50", line(dashboard, "Repayments from others").actual());
+        assertMoney("-15", line(dashboard, "Supermarket").actual());
+    }
+
+    @Test
+    void aTransferInTheGivingGroupIsNotTithe() {
+        add("2026-03-03", "-250", "Tithe", TransactionType.TRANSFER);
+
+        assertMoney("0", dashboardService.getMonth(MARCH).summary().tithe());
+    }
+
+    @Test
+    void savingsAndCardPaymentsNotTypedAsTransfersAreListedForChecking() {
+        Transaction savingsAsSpending = add("2026-03-02", "-500", "Savings", TransactionType.SPENDING);
+        Transaction cardAsSpending = add("2026-03-01", "-300", "Credit card payment", TransactionType.SPENDING);
+        add("2026-03-03", "-200", "Investments", TransactionType.TRANSFER);
+        add("2026-03-04", "-40", "Supermarket", TransactionType.SPENDING);
+
+        MonthlyDashboardResponse dashboard = dashboardService.getMonth(MARCH);
+
+        assertEquals(List.of(cardAsSpending.getId(), savingsAsSpending.getId()),
+                dashboard.typeChecks().stream().map(Transaction::getId).toList());
+        assertMoney("840", dashboard.summary().spending());
+        assertMoney("200", dashboard.summary().saved());
+    }
+
+    @Test
+    void theUsersOwnUngroupedSegmentsAreShownUnderUngrouped() {
+        segmentService.getOrCreateSegment("Dog");
+        add("2026-03-05", "-60", "Dog", TransactionType.SPENDING);
+
+        MonthlyDashboardResponse dashboard = dashboardService.getMonth(MARCH);
+
+        BudgetGroupResponse ungrouped = dashboard.groups().get(dashboard.groups().size() - 1);
+        assertEquals("Ungrouped", ungrouped.groupName());
+        assertNull(ungrouped.groupId());
+        assertMoney("60", line(dashboard, "Dog").actual());
+    }
+}

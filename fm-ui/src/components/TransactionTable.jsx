@@ -4,7 +4,7 @@ import { BACKEND_URL } from "../config";
 import Transaction from "./Transaction";
 import { mergeSegmentByName } from "../helpers/segments";
 
-const TransactionTable = ({ items }) => {
+const TransactionTable = ({ items, onTransactionChanged = () => {} }) => {
   // FM-19: local mirror of `items` so a successful inline segment edit can
   // update the visible list immediately (AC-18) without requiring the
   // parent (which owns pagination/fetching) to know anything about segment
@@ -55,6 +55,7 @@ const TransactionTable = ({ items }) => {
         row.id === transactionId ? { ...row, segment: newSegment } : row
       )
     );
+    onTransactionChanged();
   };
 
   const handleTypeUpdated = (transactionId, newType, paidTo, appliedToOthers) => {
@@ -65,6 +66,7 @@ const TransactionTable = ({ items }) => {
           : row
       )
     );
+    onTransactionChanged();
   };
 
   return (
