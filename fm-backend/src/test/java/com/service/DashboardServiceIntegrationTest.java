@@ -399,6 +399,43 @@ class DashboardServiceIntegrationTest {
     }
 
     @Test
+    void mergingGroceriesIntoFoodLeavesEveryMonthlyTotalUnchanged() throws FileNotFoundException {
+        Segment groceries = segmentService.getOrCreateSegment("Groceries");
+        Segment food = segmentService.getOrCreateSegment("Food");
+        budget("Groceries", "200", 1);
+        budget("Food", "100", 2);
+        add("2026-01-05", "-180", "Groceries", TransactionType.SPENDING);
+        add("2026-02-05", "-90", "Food", TransactionType.SPENDING);
+        add("2026-02-06", "-150", "Groceries", TransactionType.SPENDING);
+        add("2026-03-05", "-60", "Groceries", TransactionType.SPENDING);
+        add("2026-03-06", "12", "Food", TransactionType.SPENDING);
+        List<YearMonth> months = List.of(YearMonth.of(2026, 1), YearMonth.of(2026, 2), MARCH);
+        List<MonthSummaryResponse> before = months.stream().map(month -> dashboardService.getMonth(month).summary()).toList();
+        List<BigDecimal> lineTotalsBefore = months.stream().map(this::lineTotal).toList();
+
+        segmentService.mergeSegment(groceries.getId(), food.getId());
+
+        for (int i = 0; i < months.size(); i++) {
+            MonthSummaryResponse after = dashboardService.getMonth(months.get(i)).summary();
+            assertMoney(before.get(i).spending().toPlainString(), after.spending());
+            assertMoney(before.get(i).leftOver().toPlainString(), after.leftOver());
+            assertMoney(lineTotalsBefore.get(i).toPlainString(), lineTotal(months.get(i)));
+        }
+        SegmentBudgetLineResponse march = line(dashboardService.getMonth(MARCH), "Food");
+        assertMoney("48", march.actual());
+        assertMoney("300", march.budget());
+        assertMoney("80", march.carriedOver());
+        assertFalse(hasLine(dashboardService.getMonth(MARCH), "Groceries"));
+    }
+
+    private BigDecimal lineTotal(YearMonth month) {
+        return dashboardService.getMonth(month).groups().stream()
+                .flatMap(group -> group.segments().stream())
+                .map(SegmentBudgetLineResponse::actual)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    @Test
     void theUsersOwnUngroupedSegmentsAreShownUnderUngrouped() {
         segmentService.getOrCreateSegment("Dog");
         add("2026-03-05", "-60", "Dog", TransactionType.SPENDING);

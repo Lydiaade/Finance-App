@@ -4,6 +4,7 @@ import com.dto.Segment;
 import com.dto.SegmentGroup;
 import com.dto.SegmentRole;
 import com.dto.request.RenameSegmentRequest;
+import com.dto.response.MergePreviewResponse;
 import com.dto.response.MergeSegmentResponse;
 import com.dto.response.RenameSegmentResponse;
 import com.dto.response.SegmentUsageResponse;
@@ -281,5 +282,29 @@ class SegmentControllerTest {
         mockMvc.perform(delete("/segments/groups/2"))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().string("Move this group's segments to another group before deleting it"));
+    }
+
+    @Test
+    void addingASegmentReturnsItOrTheReasonItWasRefused() throws Exception {
+        when(segmentService.addSegment("Pets")).thenReturn(new Segment("Pets"));
+        when(segmentService.addSegment("Car")).thenThrow(new IllegalArgumentException("A segment named 'Car' already exists"));
+
+        mockMvc.perform(post("/segments/segment").contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"Pets\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value("Pets"));
+        mockMvc.perform(post("/segments/segment").contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"Car\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string("A segment named 'Car' already exists"));
+    }
+
+    @Test
+    void mergePreviewReturnsWhatWouldMove() throws Exception {
+        when(segmentService.previewMerge(3)).thenReturn(new MergePreviewResponse(12, 2, null));
+
+        mockMvc.perform(get("/segments/segment/3/merge-preview"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.transactionCount").value(12))
+                .andExpect(jsonPath("$.ruleCount").value(2))
+                .andExpect(jsonPath("$.monthlyBudget").isEmpty());
     }
 }

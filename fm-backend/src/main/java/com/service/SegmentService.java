@@ -2,9 +2,11 @@ package com.service;
 
 import com.dto.PayeeSegmentRule;
 import com.dto.Segment;
+import com.dto.SegmentBudget;
 import com.dto.SegmentGroup;
 import com.dto.SegmentRole;
 import com.dto.Transaction;
+import com.dto.response.MergePreviewResponse;
 import com.dto.response.MergeSegmentResponse;
 import com.dto.response.RenameSegmentResponse;
 import com.dto.response.SegmentUsageResponse;
@@ -18,6 +20,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.FileNotFoundException;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -115,14 +120,38 @@ public class SegmentService {
         return segmentRepository.findAll();
     }
 
-    public void addSegment(Segment segment) {
-        segmentRepository.save(segment);
+    // The Segments page's add box: unlike getOrCreateSegment, an existing name is an error here.
+    @Transactional
+    public Segment addSegment(String name) {
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("Segment name is required");
+        }
+        String trimmed = name.trim();
+        if (!segmentRepository.findAllByNameIgnoreCaseOrderByIdAsc(trimmed).isEmpty()) {
+            throw new IllegalArgumentException("A segment named '" + trimmed + "' already exists");
+        }
+        return segmentRepository.save(new Segment(trimmed));
     }
 
-    // FM-19: backs the two new "create inline" affordances (inline segment edit,
-    // AddTransactionForm's "+ Add new segment") - deliberately NOT wired into addSegment()/the
-    // existing POST /segments/segment flow, which stays a bare save with zero dedup
-    // (SegmentContainer.jsx's existing add-flow is unchanged by this ticket - AC-12/Flag F4).
+    // What a merge would move, so it can be shown before confirming. monthlyBudget is the source's
+    // budget this month, or null if it has none.
+    public MergePreviewResponse previewMerge(int segmentId) throws FileNotFoundException {
+        Segment segment = getSegmentOrThrow(segmentId);
+        BigDecimal monthlyBudget = null;
+        LocalDate thisMonth = YearMonth.now().atDay(1);
+        for (SegmentBudget budget : segmentBudgetRepository.findAllBySegment_IdOrderByStartMonthAsc(segmentId)) {
+            if (!budget.getStartMonth().isAfter(thisMonth)) {
+                monthlyBudget = budget.getMonthlyAmount().signum() == 0 ? null : budget.getMonthlyAmount();
+            }
+        }
+        return new MergePreviewResponse(
+                (int) transactionRepository.countBySegment(segment.getName()),
+                payeeSegmentRuleRepository.findAllBySegment(segment.getName()).size(),
+                monthlyBudget);
+    }
+
+    // FM-19: backs the two "create inline" affordances (inline segment edit, AddTransactionForm's
+    // "+ Add new segment"), which reuse an existing segment rather than rejecting the name.
     // Case-insensitive: typing "groceries" when "Groceries" already exists reuses the existing
     // row (and its stored casing) rather than creating a duplicate.
     public Segment getOrCreateSegment(String name) {

@@ -152,6 +152,50 @@ class SegmentManagementIntegrationTest {
         assertEquals("Car", transactionRepository.findById(transaction.getId()).orElseThrow().getSegment());
     }
 
+    @Test
+    void thePreviewShowsWhatAMergeWouldMove() throws FileNotFoundException {
+        transactionIn("Car");
+        transactionIn("Car");
+        payeeSegmentRuleRepository.save(new PayeeSegmentRule("SHELL", "Car"));
+        budgetService.setBudget(car.getId(), new SetBudgetRequest(new BigDecimal("75"), YearMonth.now().minusMonths(2)));
+        budgetService.setBudget(car.getId(), new SetBudgetRequest(new BigDecimal("90"), YearMonth.now().plusMonths(1)));
+
+        var preview = segmentService.previewMerge(car.getId());
+
+        assertEquals(2, preview.transactionCount());
+        assertEquals(1, preview.ruleCount());
+        assertEquals(0, new BigDecimal("75").compareTo(preview.monthlyBudget()));
+    }
+
+    @Test
+    void thePreviewShowsNoBudgetWhenThereIsNoneThisMonth() throws FileNotFoundException {
+        budgetService.setBudget(car.getId(), new SetBudgetRequest(new BigDecimal("90"), YearMonth.now().plusMonths(1)));
+        budgetService.setBudget(transport.getId(), new SetBudgetRequest(BigDecimal.ZERO, YearMonth.now()));
+
+        assertEquals(null, segmentService.previewMerge(car.getId()).monthlyBudget());
+        assertEquals(null, segmentService.previewMerge(transport.getId()).monthlyBudget());
+        assertThrows(FileNotFoundException.class, () -> segmentService.previewMerge(999999));
+    }
+
+    // ---- adding ----
+
+    @Test
+    void addingASegmentTrimsTheNameAndMakesItSpending() {
+        Segment added = segmentService.addSegment("  Pets ");
+
+        assertEquals("Pets", added.getName());
+        assertEquals(SegmentRole.SPENDING, added.getRole());
+    }
+
+    @Test
+    void blankAndDuplicateNamesAreRejected() {
+        assertThrows(IllegalArgumentException.class, () -> segmentService.addSegment("  "));
+        IllegalArgumentException duplicate = assertThrows(IllegalArgumentException.class, () -> segmentService.addSegment("car"));
+
+        assertEquals("A segment named 'car' already exists", duplicate.getMessage());
+        assertEquals(2, segmentRepository.count());
+    }
+
     // ---- archive and delete ----
 
     @Test

@@ -33,10 +33,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-// FM-19 AC-11/AC-12 - getOrCreateSegment backs the two new "create inline" affordances
-// (inline segment edit, AddTransactionForm's "+ Add new segment"). Deliberately separate from
-// addSegment()/POST /segments/segment, which stays a bare save with no dedup (Flag F4 - the
-// pre-existing Segments page add-flow is unchanged by this ticket).
+// FM-19 AC-11/AC-12 - getOrCreateSegment backs the two "create inline" affordances (inline segment
+// edit, AddTransactionForm's "+ Add new segment"), which reuse an existing segment. addSegment()
+// (the Segments page) rejects an existing name instead.
 @ExtendWith(MockitoExtension.class)
 class SegmentServiceTest {
 

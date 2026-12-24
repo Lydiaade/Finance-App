@@ -119,6 +119,18 @@ export function mergeSegment(segmentId, targetSegmentId) {
   );
 }
 
+export async function fetchMergePreview(segmentId) {
+  const response = await fetch(`${BACKEND_URL}/segments/segment/${segmentId}/merge-preview`);
+  if (!response.ok) {
+    throw new Error(await readErrorMessage(response, "Couldn't check what would move."));
+  }
+  return response.json();
+}
+
+export function addSegment(name) {
+  return sendJson(`${BACKEND_URL}/segments/segment`, "POST", { name }, "Couldn't add the segment. Please try again.");
+}
+
 export function setSegmentArchived(segmentId, archived) {
   return sendJson(
     `${BACKEND_URL}/segments/segment/${segmentId}/archive`,

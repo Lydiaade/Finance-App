@@ -1,8 +1,10 @@
 import { useState } from "react";
+import { formatMoney } from "../helpers/utils";
 import { Alert, Button, Dropdown, Form, Modal } from "react-bootstrap";
 import {
   SEGMENT_ROLES,
   deleteSegmentById,
+  fetchMergePreview,
   fetchSegmentUsage,
   mergeSegment,
   renameSegment,
@@ -18,17 +20,25 @@ function SegmentActions({ segment, segments, onRenamed, onChanged, onDeleted, on
   const [dialog, setDialog] = useState(null);
   const [name, setName] = useState(segment.name);
   const [targetId, setTargetId] = useState("");
+  const [preview, setPreview] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   const mergeTargets = segments.filter((other) => other.id !== segment.id && !other.archived);
   const target = mergeTargets.find((other) => String(other.id) === targetId);
+  const sameRole = !target || target.role === segment.role;
 
   const open = (kind, extra = {}) => {
     setError("");
     setName(segment.name);
     setTargetId("");
     setDialog({ kind, ...extra });
+    if (kind === "merge") {
+      setPreview(null);
+      fetchMergePreview(segment.id)
+        .then(setPreview)
+        .catch((err) => setError(err.message));
+    }
   };
 
   const close = () => {
@@ -137,12 +147,23 @@ function SegmentActions({ segment, segments, onRenamed, onChanged, onDeleted, on
                     ))}
                   </Form.Select>
                 </Form.Group>
+                {preview && (
+                  <dl className="row mt-3 mb-0" aria-label={`What moves to ${target ? target.name : "the segment you choose"}`}>
+                    <dt className="col-7 fw-normal">Transactions</dt>
+                    <dd className="col-5 text-end">{preview.transactionCount}</dd>
+                    <dt className="col-7 fw-normal">Payee rules</dt>
+                    <dd className="col-5 text-end">{preview.ruleCount}</dd>
+                    <dt className="col-7 fw-normal">Monthly budget</dt>
+                    <dd className="col-5 text-end">
+                      {preview.monthlyBudget === null ? "None set" : formatMoney(preview.monthlyBudget)}
+                    </dd>
+                  </dl>
+                )}
                 <p className="mt-3 mb-0">
-                  {segment.name}&apos;s transactions, payee rules and budgets move to{" "}
-                  {target ? target.name : "the segment you choose"}, budgets for the same month are
-                  added together, and {segment.name} is deleted.
+                  {preview && preview.monthlyBudget !== null && "Budgets for the same month are added together. "}
+                  {sameRole ? `Your totals stay the same, and ${segment.name} is removed.` : `${segment.name} is removed.`}
                 </p>
-                {target && target.role !== segment.role && (
+                {!sameRole && (
                   <Alert variant="warning" className="mt-3 mb-0">
                     {target.name} counts as {roleLabel(target.role)}, so {segment.name}&apos;s
                     transactions will count that way too.

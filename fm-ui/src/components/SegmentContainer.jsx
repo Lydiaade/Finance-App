@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Badge, Form } from "react-bootstrap";
-import { BACKEND_URL } from "../config";
+import { addSegment } from "../helpers/segments";
 import "./SegmentContainer.css";
 import SegmentGroupSelect from "./SegmentGroupSelect";
 import SegmentBudgetCell from "./SegmentBudgetCell";
@@ -26,8 +26,10 @@ const SegmentContainer = ({
   onSegmentChanged = () => {},
   onBudgetsChanged = () => {},
   onSegmentsMerged = () => {},
+  onSegmentAdded = () => {},
 }) => {
   const [segmentValue, setSegmentValue] = useState("");
+  const [addError, setAddError] = useState("");
   const [showArchived, setShowArchived] = useState(false);
 
   const list = Array.isArray(segments) ? segments : [];
@@ -35,19 +37,13 @@ const SegmentContainer = ({
   const visible = showArchived ? list : list.filter((segment) => !segment.archived);
 
   const handleKeyPress = async (e) => {
-    if (e.key === "Enter") {
-      try {
-        fetch(`${BACKEND_URL}/segments/segment`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ name: segmentValue }),
-        });
-        window.location.reload();
-      } catch (error) {
-        console.error("Error saving data:", error);
-      }
+    if (e.key !== "Enter") return;
+    setAddError("");
+    try {
+      onSegmentAdded(await addSegment(segmentValue));
+      setSegmentValue("");
+    } catch (error) {
+      setAddError(error.message);
     }
   };
 
@@ -126,7 +122,14 @@ const SegmentContainer = ({
           value={segmentValue}
           onChange={(e) => setSegmentValue(e.target.value)}
           onKeyDown={handleKeyPress}
+          aria-label="Add a new segment"
+          aria-describedby={addError ? "add-segment-error" : undefined}
         />
+        {addError && (
+          <div id="add-segment-error" className="text-danger small mt-1" role="alert">
+            {addError}
+          </div>
+        )}
       </div>
     </div>
   );

@@ -70,10 +70,17 @@ public class SegmentController {
     }
 
     @PostMapping("/segment")
-    public ResponseEntity<HttpStatus> addSegment(@RequestBody NewSegmentRequest request) {
-        Segment segment = new Segment(request.name());
-        segmentService.addSegment(segment);
-        return new ResponseEntity<>(HttpStatus.CREATED);
+    public ResponseEntity<?> addSegment(@RequestBody NewSegmentRequest request) {
+        try {
+            return new ResponseEntity<>(segmentService.addSegment(request.name()), HttpStatus.CREATED);
+        } catch (IllegalArgumentException e) {
+            return new ResponseEntity<>(e.getMessage(), HttpStatus.BAD_REQUEST);
+        }
+    }
+
+    @GetMapping("/segment/{id}/merge-preview")
+    public ResponseEntity<?> previewMerge(@PathVariable("id") int id) {
+        return respond(() -> segmentService.previewMerge(id));
     }
 
     // FM-19 follow-up: read-only usage check backing the "what's linked to this segment"

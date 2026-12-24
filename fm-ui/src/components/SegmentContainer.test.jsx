@@ -22,10 +22,14 @@ function setupFetchMock(handlers = {}) {
   global.fetch = jest.fn((url, options = {}) => {
     requests.push({ url, method: options.method ?? "GET", body: options.body && JSON.parse(options.body) });
     if (url.includes("/usage")) return handlers.usage ? handlers.usage(url) : response(200, { transactionCount: 0 });
+    if (url.includes("/merge-preview")) return response(200, handlers.preview ?? { transactionCount: 12, ruleCount: 2, monthlyBudget: null });
     if (url.includes("/merge")) return handlers.merge ? handlers.merge() : response(200, { segment: { id: 2, name: "Bills" }, movedTransactionCount: 3, movedRuleCount: 1 });
     if (url.includes("/archive")) return response(200, { ...baseSegments[0], archived: JSON.parse(options.body).archived });
     if (options.method === "PATCH") return handlers.rename ? handlers.rename() : response(200, { segment: { id: 1, name: "Food shopping" } });
     if (options.method === "DELETE") return response(204, null);
+    if (url.endsWith("/segments/segment") && options.method === "POST") {
+      return handlers.add ? handlers.add() : response(201, { id: 9, name: JSON.parse(options.body).name, role: "SPENDING" });
+    }
     return response(200, []);
   });
   return requests;
@@ -108,6 +112,47 @@ test("merging moves everything into the chosen segment", async () => {
 
   expect(requests.at(-1)).toEqual({ url: "http://localhost:8080/segments/segment/1/merge", method: "POST", body: { targetSegmentId: 2 } });
   expect(onSegmentsMerged).toHaveBeenCalled();
+});
+
+test("the merge dialog previews what will move", async () => {
+  setupFetchMock({ preview: { transactionCount: 12, ruleCount: 2, monthlyBudget: 75 } });
+  renderContainer();
+
+  await chooseAction("Groceries", "Merge into…");
+  fireEvent.change(screen.getByLabelText("Merge into"), { target: { value: "2" } });
+
+  const preview = await screen.findByLabelText("What moves to Bills");
+  expect(within(preview).getByText("12")).toBeInTheDocument();
+  expect(within(preview).getByText("2")).toBeInTheDocument();
+  expect(within(preview).getByText("£75.00")).toBeInTheDocument();
+  expect(screen.getByText(/Budgets for the same month are added together. Your totals stay the same, and Groceries is removed./)).toBeInTheDocument();
+});
+
+test("adding a segment shows it, or the reason it was refused", async () => {
+  setupFetchMock({ add: () => response(400, "A segment named 'Bills' already exists") });
+  renderContainer({ onSegmentAdded: jest.fn() });
+
+  fireEvent.change(screen.getByLabelText("Add a new segment"), { target: { value: "Bills" } });
+  await act(async () => {
+    fireEvent.keyDown(screen.getByLabelText("Add a new segment"), { key: "Enter" });
+  });
+
+  expect(screen.getByRole("alert")).toHaveTextContent("A segment named 'Bills' already exists");
+  expect(screen.getByLabelText("Add a new segment")).toHaveValue("Bills");
+});
+
+test("a new segment is passed back and the box cleared", async () => {
+  setupFetchMock();
+  const onSegmentAdded = jest.fn();
+  renderContainer({ onSegmentAdded });
+
+  fireEvent.change(screen.getByLabelText("Add a new segment"), { target: { value: "Pets" } });
+  await act(async () => {
+    fireEvent.keyDown(screen.getByLabelText("Add a new segment"), { key: "Enter" });
+  });
+
+  expect(onSegmentAdded).toHaveBeenCalledWith({ id: 9, name: "Pets", role: "SPENDING" });
+  expect(screen.getByLabelText("Add a new segment")).toHaveValue("");
 });
 
 test("merging into a segment with a different role warns how the transactions will count", async () => {

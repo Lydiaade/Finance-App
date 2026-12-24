@@ -100,6 +100,9 @@ class TransactionsPage extends Component {
                 onSegmentChanged={this.handleSegmentChanged}
                 onBudgetsChanged={this.getBudgets}
                 onSegmentsMerged={this.handleSegmentsMerged}
+                onSegmentAdded={(segment) =>
+                  this.setState((prevState) => ({ segmentData: [...prevState.segmentData, segment] }))
+                }
               />
             </div>
             <GroupManager
