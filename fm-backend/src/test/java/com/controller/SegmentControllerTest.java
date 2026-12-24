@@ -1,6 +1,7 @@
 package com.controller;
 
 import com.dto.Segment;
+import com.dto.SegmentGroup;
 import com.dto.request.RenameSegmentRequest;
 import com.dto.response.RenameSegmentResponse;
 import com.dto.response.SegmentUsageResponse;
@@ -13,6 +14,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.io.FileNotFoundException;
+import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -128,5 +130,51 @@ class SegmentControllerTest {
         mockMvc.perform(delete("/segments/segment/999"))
                 .andExpect(status().isNotFound())
                 .andExpect(content().string("This segment does not exist"));
+    }
+
+    @Test
+    void groupsEndpointReturnsGroupsInOrder() throws Exception {
+        when(segmentService.getGroups()).thenReturn(List.of(new SegmentGroup("Income", 0), new SegmentGroup("Giving", 1)));
+
+        mockMvc.perform(get("/segments/groups"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].name").value("Income"))
+                .andExpect(jsonPath("$[1].position").value(1));
+    }
+
+    @Test
+    void setGroupEndpointReturnsTheUpdatedSegment() throws Exception {
+        Segment car = new Segment("Car");
+        car.setGroup(new SegmentGroup("Transport", 4));
+        when(segmentService.setSegmentGroup(7, 3)).thenReturn(car);
+
+        mockMvc.perform(patch("/segments/segment/7/group")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"groupId\": 3}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.group.name").value("Transport"));
+    }
+
+    @Test
+    void setGroupEndpointAcceptsNoGroup() throws Exception {
+        when(segmentService.setSegmentGroup(7, null)).thenReturn(new Segment("Car"));
+
+        mockMvc.perform(patch("/segments/segment/7/group")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"groupId\": null}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.group").isEmpty());
+    }
+
+    @Test
+    void setGroupEndpointReturns400ForAnUnknownGroupAnd404ForAnUnknownSegment() throws Exception {
+        when(segmentService.setSegmentGroup(7, 99)).thenThrow(new IllegalArgumentException("This group does not exist"));
+        when(segmentService.setSegmentGroup(8, 3)).thenThrow(new FileNotFoundException("This segment does not exist"));
+
+        mockMvc.perform(patch("/segments/segment/7/group").contentType(MediaType.APPLICATION_JSON).content("{\"groupId\": 99}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string("This group does not exist"));
+        mockMvc.perform(patch("/segments/segment/8/group").contentType(MediaType.APPLICATION_JSON).content("{\"groupId\": 3}"))
+                .andExpect(status().isNotFound());
     }
 }

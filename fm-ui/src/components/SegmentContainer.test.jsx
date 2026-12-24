@@ -50,7 +50,7 @@ function setupFetchMock({ usage, rename, del } = {}) {
 
 function deleteButtonFor(name) {
   const row = screen.getByText(name).closest("tr");
-  return row.querySelector("button");
+  return row.querySelector("td.segmentDelete button");
 }
 
 test("deleting a segment with 0 usages deletes immediately with no modal (regression)", async () => {
@@ -220,4 +220,31 @@ test("a failed zero-usage delete surfaces an error instead of failing silently",
 
   expect(await screen.findByText("Segment not found")).toBeInTheDocument();
   expect(onSegmentDeleted).not.toHaveBeenCalled();
+});
+
+test("lists segments in group order with ungrouped segments last", () => {
+  setupFetchMock();
+  const groups = [
+    { id: 1, name: "Food", position: 3 },
+    { id: 2, name: "Transport", position: 4 },
+  ];
+  render(
+    <SegmentContainer
+      segments={[
+        { id: 1, name: "Dog", group: null },
+        { id: 2, name: "Car", group: groups[1] },
+        { id: 3, name: "Supermarket", group: groups[0] },
+        { id: 4, name: "Eating out", group: groups[0] },
+      ]}
+      groups={groups}
+      budgets={[]}
+      onSegmentDeleted={jest.fn()}
+      onSegmentRenamed={jest.fn()}
+    />
+  );
+
+  const names = [...document.querySelectorAll("td.segmentName")].map((cell) => cell.textContent);
+  expect(names).toEqual(["Eating out", "Supermarket", "Car", "Dog"]);
+  expect(screen.getByRole("combobox", { name: "Group for Car" })).toHaveValue("2");
+  expect(screen.getByRole("combobox", { name: "Group for Dog" })).toHaveValue("");
 });

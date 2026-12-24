@@ -3,15 +3,40 @@ import "../App.css";
 import { BACKEND_URL } from "../config";
 import "bootstrap/dist/css/bootstrap.min.css";
 import SegmentContainer from "../components/SegmentContainer";
+import PayeeRules from "../components/PayeeRules";
+import { Alert } from "react-bootstrap";
+import { fetchSegmentGroups } from "../helpers/segments";
+import { fetchBudgets } from "../helpers/budgets";
 
 class TransactionsPage extends Component {
   state = {
     segmentData: [],
+    groups: [],
+    budgets: [],
+    loadError: "",
   };
 
   componentDidMount() {
     this.getSegments();
+    fetchSegmentGroups()
+      .then((groups) => this.setState({ groups }))
+      .catch((error) => this.setState({ loadError: error.message }));
+    this.getBudgets();
   }
+
+  getBudgets = () => {
+    fetchBudgets()
+      .then((budgets) => this.setState({ budgets }))
+      .catch((error) => this.setState({ loadError: error.message }));
+  };
+
+  handleSegmentChanged = (updated) => {
+    this.setState((prevState) => ({
+      segmentData: prevState.segmentData.map((segment) =>
+        segment.id === updated.id ? updated : segment
+      ),
+    }));
+  };
 
   getSegments = () => {
     fetch(`${BACKEND_URL}/segments`)
@@ -43,13 +68,19 @@ class TransactionsPage extends Component {
         <React.Fragment>
           <h1 className="pageTitle">All Segments</h1>
           <main className="container-fluid m-2">
+            {this.state.loadError && <Alert variant="warning">{this.state.loadError}</Alert>}
             <div className="itemList">
               <SegmentContainer
                 segments={this.state.segmentData}
                 onSegmentDeleted={this.handleSegmentDeleted}
                 onSegmentRenamed={this.handleSegmentRenamed}
+                groups={this.state.groups}
+                budgets={this.state.budgets}
+                onSegmentChanged={this.handleSegmentChanged}
+                onBudgetsChanged={this.getBudgets}
               />
             </div>
+            <PayeeRules segments={this.state.segmentData} />
           </main>
         </React.Fragment>
       </div>

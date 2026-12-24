@@ -12,6 +12,7 @@ import com.dto.response.SegmentPreviewResponse;
 import com.dto.response.TransactionResponse;
 import com.dto.response.UpdateTransactionSegmentResponse;
 import com.dto.response.UpdateTransactionTypeResponse;
+import com.helper.PayeeRuleMatcher;
 import com.repository.AccountRepository;
 import com.repository.PayeeSegmentRuleRepository;
 import com.repository.PayeeTypeRuleRepository;
@@ -91,9 +92,9 @@ public class TransactionService {
             Segment segment = segmentService.getOrCreateSegment(request.segment());
             transaction.setSegment(segment.getName());
         } else {
-            // FM-19 AC-10: no explicit segment supplied - fall back to an existing payee rule for
-            // this exact paid_to if one exists, instead of leaving the entity's "Undefined" default.
-            payeeSegmentRuleRepository.findByPaidTo(request.paid_to())
+            // FM-19 AC-10: no explicit segment supplied - fall back to a payee rule (exact, or a
+            // "contains" rule) if one exists, instead of leaving the entity's "Undefined" default.
+            PayeeRuleMatcher.findSegmentRule(payeeSegmentRuleRepository, request.paid_to())
                     .ifPresent(rule -> transaction.setSegment(rule.getSegment()));
         }
         // else (no explicit segment, no matching rule): leave the entity's "Undefined" default in

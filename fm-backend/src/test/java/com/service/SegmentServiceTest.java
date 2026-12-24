@@ -6,6 +6,8 @@ import com.dto.Transaction;
 import com.dto.response.RenameSegmentResponse;
 import com.dto.response.SegmentUsageResponse;
 import com.repository.PayeeSegmentRuleRepository;
+import com.repository.SegmentBudgetRepository;
+import com.repository.SegmentGroupRepository;
 import com.repository.SegmentRepository;
 import com.repository.TransactionRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -48,6 +50,12 @@ class SegmentServiceTest {
 
     @Mock
     private PayeeSegmentRuleRepository payeeSegmentRuleRepository;
+
+    @Mock
+    private SegmentGroupRepository segmentGroupRepository;
+
+    @Mock
+    private SegmentBudgetRepository segmentBudgetRepository;
 
     @BeforeEach
     void setUp() {
@@ -285,6 +293,18 @@ class SegmentServiceTest {
         segmentService.deleteSegment(7);
 
         verify(payeeSegmentRuleRepository).deleteAllBySegment("Groceries");
+    }
+
+    @Test
+    void deleteRemovesTheSegmentsBudgets() throws FileNotFoundException {
+        Segment car = new Segment("Car");
+        car.setId(9);
+        when(segmentRepository.findById(9)).thenReturn(Optional.of(car));
+        when(transactionRepository.findAllBySegment("Car")).thenReturn(List.of());
+
+        segmentService.deleteSegment(9);
+
+        verify(segmentBudgetRepository).deleteAllBySegment_Id(9);
     }
 
     // Simple case: a segment with zero usages still works, and the only behavior change from

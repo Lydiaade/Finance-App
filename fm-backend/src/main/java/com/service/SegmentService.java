@@ -2,10 +2,13 @@ package com.service;
 
 import com.dto.PayeeSegmentRule;
 import com.dto.Segment;
+import com.dto.SegmentGroup;
 import com.dto.Transaction;
 import com.dto.response.RenameSegmentResponse;
 import com.dto.response.SegmentUsageResponse;
 import com.repository.PayeeSegmentRuleRepository;
+import com.repository.SegmentBudgetRepository;
+import com.repository.SegmentGroupRepository;
 import com.repository.SegmentRepository;
 import com.repository.TransactionRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.io.FileNotFoundException;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class SegmentService {
@@ -28,6 +32,50 @@ public class SegmentService {
 
     @Autowired
     private PayeeSegmentRuleRepository payeeSegmentRuleRepository;
+
+    @Autowired
+    private SegmentGroupRepository segmentGroupRepository;
+
+    @Autowired
+    private SegmentBudgetRepository segmentBudgetRepository;
+
+    // Runs once, while no groups exist, so segments the user later renames or deletes don't come
+    // back. Reuses existing segments by name (ignoring case) and puts them into their group.
+    @Transactional
+    public void ensureStartingSegments() {
+        if (segmentGroupRepository.count() > 0) {
+            return;
+        }
+        int position = 0;
+        for (Map.Entry<String, List<String>> entry : StartingSegments.GROUPS.entrySet()) {
+            SegmentGroup group = segmentGroupRepository.save(new SegmentGroup(entry.getKey(), position++));
+            for (String segmentName : entry.getValue()) {
+                Segment segment = segmentRepository.findAllByNameIgnoreCaseOrderByIdAsc(segmentName).stream()
+                        .findFirst()
+                        .orElseGet(() -> new Segment(segmentName));
+                if (segment.getGroup() == null) {
+                    segment.setGroup(group);
+                    segmentRepository.save(segment);
+                }
+            }
+        }
+    }
+
+    public List<SegmentGroup> getGroups() {
+        return segmentGroupRepository.findAllByOrderByPositionAsc();
+    }
+
+    @Transactional
+    public Segment setSegmentGroup(int segmentId, Integer groupId) throws FileNotFoundException {
+        Segment segment = getSegmentOrThrow(segmentId);
+        if (groupId == null) {
+            segment.setGroup(null);
+        } else {
+            segment.setGroup(segmentGroupRepository.findById(groupId)
+                    .orElseThrow(() -> new IllegalArgumentException("This group does not exist")));
+        }
+        return segmentRepository.save(segment);
+    }
 
     public List<Segment> getAllSegments() {
         return segmentRepository.findAll();
@@ -123,6 +171,7 @@ public class SegmentService {
         transactionRepository.saveAll(transactions);
 
         payeeSegmentRuleRepository.deleteAllBySegment(name);
+        segmentBudgetRepository.deleteAllBySegment_Id(segmentId);
 
         segmentRepository.delete(segment);
     }

@@ -21,6 +21,10 @@ public class Segment {
 
     private String name;
 
+    @ManyToOne
+    @JoinColumn(name = "group_id")
+    private SegmentGroup group;
+
     public Segment(String name) {
         this.name = name;
     }
@@ -43,6 +47,14 @@ public class Segment {
 
     public void setName(String name) {
         this.name = name;
+    }
+
+    public SegmentGroup getGroup() {
+        return group;
+    }
+
+    public void setGroup(SegmentGroup group) {
+        this.group = group;
     }
 
     @Override

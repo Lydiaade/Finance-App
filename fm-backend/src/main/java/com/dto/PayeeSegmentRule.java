@@ -29,12 +29,26 @@ public class PayeeSegmentRule {
     private String paid_to;
     private String segment;
 
+    // Null for rules saved before "contains" rules existed, which are exact matches.
+    @Enumerated(EnumType.STRING)
+    private PayeeMatchType matchType;
+
     public PayeeSegmentRule() {
     }
 
     public PayeeSegmentRule(String paid_to, String segment) {
         this.paid_to = paid_to;
         this.segment = segment;
+    }
+
+    public PayeeSegmentRule(String paid_to, String segment, PayeeMatchType matchType) {
+        this.paid_to = paid_to;
+        this.segment = segment;
+        this.matchType = matchType;
+    }
+
+    public PayeeMatchType getMatchType() {
+        return matchType == null ? PayeeMatchType.EXACT : matchType;
     }
 
     public int getId() {

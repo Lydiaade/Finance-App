@@ -76,6 +76,28 @@ export async function deleteSegmentById(segmentId) {
   }
 }
 
+export async function fetchSegmentGroups() {
+  const response = await fetch(`${BACKEND_URL}/segments/groups`);
+  if (!response.ok) {
+    throw new Error("Couldn't load segment groups.");
+  }
+  return response.json();
+}
+
+export async function setSegmentGroup(segmentId, groupId) {
+  const response = await fetch(`${BACKEND_URL}/segments/segment/${segmentId}/group`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ groupId }),
+  });
+  if (!response.ok) {
+    throw new Error(
+      await readErrorMessage(response, "Couldn't change the group. Please try again.")
+    );
+  }
+  return response.json();
+}
+
 // Case-insensitive lookup, matching AC-12's dedup rule: "groceries" should
 // find an existing "Groceries" segment rather than being treated as new.
 export function findExistingSegment(segments, name) {
