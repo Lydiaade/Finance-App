@@ -83,7 +83,7 @@ public class AccountService {
             String currentMonthYear = yearPriorToToday.getMonth().getDisplayName(TextStyle.SHORT, Locale.US) + " " + yearPriorToToday.getYear();
             List<Transaction> transactions = transactionRepository.findAllByAccount_IdAndDateInMonthYear(
                     id, yearPriorToToday.getMonthValue(), yearPriorToToday.getYear());
-            BigDecimal totalFlow = financeManagerService.getTotalAmount(transactions);
+            BigDecimal totalFlow = financeManagerService.getIncomeMinusSpending(transactions);
             MonthlyTransactionTotal newMonth = new MonthlyTransactionTotal(currentMonthYear, totalFlow);
             annualMonthlyTransactions.add(newMonth);
             yearPriorToToday = yearPriorToToday.plusMonths(1);

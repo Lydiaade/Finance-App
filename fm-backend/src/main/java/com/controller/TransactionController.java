@@ -3,6 +3,7 @@ package com.controller;
 import com.dto.Transaction;
 import com.dto.request.NewTransactionRequest;
 import com.dto.request.UpdateTransactionSegmentRequest;
+import com.dto.request.UpdateTransactionTypeRequest;
 import com.dto.response.SegmentPreviewResponse;
 import com.dto.response.TransactionResponse;
 import com.dto.response.UpdateTransactionSegmentResponse;
@@ -75,6 +76,29 @@ public class TransactionController {
             return new ResponseEntity<>(response, HttpStatus.OK);
         } catch (IllegalArgumentException e) {
             log.warn("Rejected segment update request for transaction {}: {}", id, e.getMessage());
+            return new ResponseEntity<>(e.getMessage(), HttpStatus.BAD_REQUEST);
+        } catch (FileNotFoundException e) {
+            return new ResponseEntity<>(e.getMessage(), HttpStatus.NOT_FOUND);
+        }
+    }
+
+    // How many other transactions share this payee, so the UI can offer to change their type too.
+    @GetMapping("/transaction/{id}/type-preview")
+    public ResponseEntity<?> previewTypeChange(@PathVariable("id") int id) {
+        try {
+            return new ResponseEntity<>(transactionService.previewSegmentChange(id), HttpStatus.OK);
+        } catch (FileNotFoundException e) {
+            return new ResponseEntity<>(e.getMessage(), HttpStatus.NOT_FOUND);
+        }
+    }
+
+    @PatchMapping("/transaction/{id}/type")
+    public ResponseEntity<?> updateTransactionType(
+            @PathVariable("id") int id,
+            @RequestBody UpdateTransactionTypeRequest request) {
+        try {
+            return new ResponseEntity<>(transactionService.updateTransactionType(id, request), HttpStatus.OK);
+        } catch (IllegalArgumentException e) {
             return new ResponseEntity<>(e.getMessage(), HttpStatus.BAD_REQUEST);
         } catch (FileNotFoundException e) {
             return new ResponseEntity<>(e.getMessage(), HttpStatus.NOT_FOUND);

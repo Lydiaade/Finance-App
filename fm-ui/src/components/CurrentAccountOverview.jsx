@@ -1,5 +1,6 @@
 import {Component} from "react";
 import {BACKEND_URL} from "../config";
+import {formatPounds} from "../helpers/utils";
 
 class CurrentAccountOverview extends Component {
     state = {
@@ -28,10 +29,11 @@ class CurrentAccountOverview extends Component {
         }
         return (
             <div className="container">
-                <h5>Opening Balances: £{accountInfo.startingBalance}</h5>
-                <h5>Total Inflow: £{accountInfo.totalInflow}</h5>
-                <h5>Total Outflow: £{accountInfo.totalOutflow}</h5>
-                <h5>Current Balance: £{accountInfo.currentBalance}</h5>
+                <h5>Opening Balances: {formatPounds(accountInfo.startingBalance)}</h5>
+                <h5>Income: {formatPounds(accountInfo.totalIncome)}</h5>
+                <h5>Spending: {formatPounds(accountInfo.totalSpending)}</h5>
+                <h5>Transfers (net): {formatPounds(accountInfo.netTransfers)}</h5>
+                <h5>Current Balance: {formatPounds(accountInfo.currentBalance)}</h5>
             </div>
         )
     }

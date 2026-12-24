@@ -17,7 +17,7 @@ class Chart extends Component {
                         <XAxis dataKey="name">
                             <Label value="Months" offset={-10} position="insideBottom" />
                         </XAxis>
-                        <YAxis tickCount={10} label={{ value: 'Total Spend (£)', angle: -90, position: 'insideLeft' }}/>
+                        <YAxis tickCount={10} label={{ value: 'Income minus spending (£)', angle: -90, position: 'insideLeft' }}/>
                         <Tooltip />
                         <Line type="monotone" dataKey="total" stroke="#8884d8" fill="#8884d8" activeDot={{ r: 8 }} />
                         <ReferenceLine y={0} stroke="red" strokeDasharray="3 3" />

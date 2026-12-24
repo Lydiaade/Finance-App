@@ -34,6 +34,11 @@ public class Transaction {
     private String memo;
     private String segment = "Undefined";
 
+    // Null until set by the user or a payee rule; getType() then falls back to a default from the
+    // amount, so rows saved before this column existed need no backfill.
+    @Enumerated(EnumType.STRING)
+    private TransactionType type;
+
     // FM-23: nullable so manually-added transactions (no CSV upload behind them) can persist with
     // fileUpload = null. CSV-imported transactions are unaffected - CSVHelper always assigns a
     // FileUpload before save, that behavior is unchanged; this only relaxes the DB constraint.
@@ -142,6 +147,14 @@ public class Transaction {
 
     public void setSegment(String segment) {
         this.segment = segment;
+    }
+
+    public TransactionType getType() {
+        return type != null ? type : TransactionType.defaultFor(amount, category);
+    }
+
+    public void setType(TransactionType type) {
+        this.type = type;
     }
 
     public BigDecimal getAmount() {

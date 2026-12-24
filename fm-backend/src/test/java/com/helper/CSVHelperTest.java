@@ -2,10 +2,13 @@ package com.helper;
 
 import com.dto.BankAccount;
 import com.dto.PayeeSegmentRule;
+import com.dto.PayeeTypeRule;
 import com.dto.Transaction;
+import com.dto.TransactionType;
 import com.dto.response.SkippedRowResponse;
 import com.exceptions.InvalidCsvFileException;
 import com.repository.PayeeSegmentRuleRepository;
+import com.repository.PayeeTypeRuleRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -37,6 +40,9 @@ public class CSVHelperTest {
 
     @Mock
     private PayeeSegmentRuleRepository payeeSegmentRuleRepository;
+
+    @Mock
+    private PayeeTypeRuleRepository payeeTypeRuleRepository;
 
     private BankAccount testAccount() {
         return new BankAccount("Current Account", "SORTNUMBER", "ACCNUMBER", new BigDecimal(2000), LocalDate.now());
@@ -81,6 +87,27 @@ public class CSVHelperTest {
                 .findFirst()
                 .orElseThrow();
         assertEquals("Undefined", unmatched.getSegment());
+    }
+
+    @Test
+    public void importedTransactionUsesThePayeesRememberedType() throws Exception {
+        when(payeeTypeRuleRepository.findByPaidTo(anyString())).thenReturn(Optional.empty());
+        when(payeeTypeRuleRepository.findByPaidTo("BARCLAYCARD"))
+                .thenReturn(Optional.of(new PayeeTypeRule("BARCLAYCARD", TransactionType.TRANSFER)));
+
+        CsvParseResult result = parse(HEADER
+                + "0,01/04/2022,SORTNUMBER ACCNUMBER,-250,Bill Payment,BARCLAYCARD\n"
+                + "0,01/04/2022,SORTNUMBER ACCNUMBER,-5,Card Purchase,SHOP\n");
+
+        assertEquals(TransactionType.TRANSFER, result.rows().get(0).transaction().getType());
+        assertEquals(TransactionType.SPENDING, result.rows().get(1).transaction().getType());
+    }
+
+    @Test
+    public void importedRefundWithNoRuleDefaultsToSpending() throws Exception {
+        CsvParseResult result = parse(HEADER + "0,01/04/2022,SORTNUMBER ACCNUMBER,15.00,Card Purchase,SHOP\n");
+
+        assertEquals(TransactionType.SPENDING, onlyTransaction(result).getType());
     }
 
     @Test

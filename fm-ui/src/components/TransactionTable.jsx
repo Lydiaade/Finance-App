@@ -57,6 +57,16 @@ const TransactionTable = ({ items }) => {
     );
   };
 
+  const handleTypeUpdated = (transactionId, newType, paidTo, appliedToOthers) => {
+    setRows((previous) =>
+      previous.map((row) =>
+        row.id === transactionId || (appliedToOthers && row.paid_to === paidTo)
+          ? { ...row, type: newType }
+          : row
+      )
+    );
+  };
+
   return (
     <div>
       {segmentsLoadFailed && (
@@ -73,6 +83,9 @@ const TransactionTable = ({ items }) => {
             </th>
             <th scope="col" className="Amount">
               Amount
+            </th>
+            <th scope="col" className="Type">
+              Type
             </th>
             <th scope="col" className="Category">
               Category
@@ -96,6 +109,7 @@ const TransactionTable = ({ items }) => {
               segments={segments}
               onSegmentAdded={handleSegmentAdded}
               onSegmentUpdated={handleSegmentUpdated}
+              onTypeUpdated={handleTypeUpdated}
             />
           ))}
         </tbody>

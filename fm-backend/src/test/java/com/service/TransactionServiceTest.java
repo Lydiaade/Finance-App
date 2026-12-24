@@ -11,6 +11,7 @@ import com.dto.response.TransactionResponse;
 import com.dto.response.UpdateTransactionSegmentResponse;
 import com.repository.AccountRepository;
 import com.repository.PayeeSegmentRuleRepository;
+import com.repository.PayeeTypeRuleRepository;
 import com.repository.TransactionRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -54,6 +55,9 @@ public class TransactionServiceTest {
     private PayeeSegmentRuleRepository payeeSegmentRuleRepository;
 
     @Mock
+    private PayeeTypeRuleRepository payeeTypeRuleRepository;
+
+    @Mock
     private SegmentService segmentService;
 
     @BeforeEach
@@ -94,7 +98,7 @@ public class TransactionServiceTest {
     }
 
     private NewTransactionRequest validRequest() {
-        return new NewTransactionRequest(LocalDate.now(), 1, BigDecimal.valueOf(-25.50), "Groceries", "Tesco", "Weekly shop");
+        return new NewTransactionRequest(LocalDate.now(), 1, BigDecimal.valueOf(-25.50), "Groceries", "Tesco", "Weekly shop", null);
     }
 
     private Transaction transactionWithId(int id, BankAccount account, String paidTo, String memo, String segment) {
@@ -132,7 +136,7 @@ public class TransactionServiceTest {
     // AC §8 backend #4 - missing/blank amount -> 400 (IllegalArgumentException from the service).
     @Test
     public void missingAmountIsRejected() {
-        NewTransactionRequest request = new NewTransactionRequest(LocalDate.now(), 1, null, "Groceries", "Tesco", null);
+        NewTransactionRequest request = new NewTransactionRequest(LocalDate.now(), 1, null, "Groceries", "Tesco", null, null);
 
         assertThrows(IllegalArgumentException.class, () -> service.addManualTransaction(request));
         verify(repository, never()).save(any());
@@ -141,7 +145,7 @@ public class TransactionServiceTest {
     // AC §8 backend #4 - missing/blank paid_to -> 400.
     @Test
     public void blankPaidToIsRejected() {
-        NewTransactionRequest request = new NewTransactionRequest(LocalDate.now(), 1, BigDecimal.TEN, "Groceries", "  ", null);
+        NewTransactionRequest request = new NewTransactionRequest(LocalDate.now(), 1, BigDecimal.TEN, "Groceries", "  ", null, null);
 
         assertThrows(IllegalArgumentException.class, () -> service.addManualTransaction(request));
         verify(repository, never()).save(any());
@@ -150,7 +154,7 @@ public class TransactionServiceTest {
     // AC §8 backend #4 - missing/null date -> 400.
     @Test
     public void missingDateIsRejected() {
-        NewTransactionRequest request = new NewTransactionRequest(null, 1, BigDecimal.TEN, "Groceries", "Tesco", null);
+        NewTransactionRequest request = new NewTransactionRequest(null, 1, BigDecimal.TEN, "Groceries", "Tesco", null, null);
 
         assertThrows(IllegalArgumentException.class, () -> service.addManualTransaction(request));
         verify(repository, never()).save(any());
@@ -160,7 +164,7 @@ public class TransactionServiceTest {
     @Test
     public void nonExistentAccountIdIsRejected() {
         when(accountRepository.findById(999)).thenReturn(Optional.empty());
-        NewTransactionRequest request = new NewTransactionRequest(LocalDate.now(), 999, BigDecimal.TEN, "Groceries", "Tesco", null);
+        NewTransactionRequest request = new NewTransactionRequest(LocalDate.now(), 999, BigDecimal.TEN, "Groceries", "Tesco", null, null);
 
         assertThrows(IllegalArgumentException.class, () -> service.addManualTransaction(request));
         verify(repository, never()).save(any());
@@ -171,7 +175,7 @@ public class TransactionServiceTest {
     // accountRepository.findById(null)/"account does not exist".
     @Test
     public void missingAccountIdIsRejected() {
-        NewTransactionRequest request = new NewTransactionRequest(LocalDate.now(), null, BigDecimal.TEN, "Groceries", "Tesco", null);
+        NewTransactionRequest request = new NewTransactionRequest(LocalDate.now(), null, BigDecimal.TEN, "Groceries", "Tesco", null, null);
 
         assertThrows(IllegalArgumentException.class, () -> service.addManualTransaction(request));
         verify(repository, never()).save(any());
@@ -181,7 +185,7 @@ public class TransactionServiceTest {
     // AC §8 backend #5 - amount == 0 -> 400.
     @Test
     public void zeroAmountIsRejected() {
-        NewTransactionRequest request = new NewTransactionRequest(LocalDate.now(), 1, BigDecimal.ZERO, "Groceries", "Tesco", null);
+        NewTransactionRequest request = new NewTransactionRequest(LocalDate.now(), 1, BigDecimal.ZERO, "Groceries", "Tesco", null, null);
 
         assertThrows(IllegalArgumentException.class, () -> service.addManualTransaction(request));
         verify(repository, never()).save(any());
@@ -190,7 +194,7 @@ public class TransactionServiceTest {
     // AC §8 backend #6 - date in the future -> 400.
     @Test
     public void futureDateIsRejected() {
-        NewTransactionRequest request = new NewTransactionRequest(LocalDate.now().plusDays(1), 1, BigDecimal.TEN, "Groceries", "Tesco", null);
+        NewTransactionRequest request = new NewTransactionRequest(LocalDate.now().plusDays(1), 1, BigDecimal.TEN, "Groceries", "Tesco", null, null);
 
         assertThrows(IllegalArgumentException.class, () -> service.addManualTransaction(request));
         verify(repository, never()).save(any());
@@ -204,7 +208,7 @@ public class TransactionServiceTest {
         when(repository.save(any(Transaction.class))).thenAnswer(invocation -> invocation.getArgument(0));
         stubSegmentDedupToEchoInputName();
 
-        NewTransactionRequest request = new NewTransactionRequest(LocalDate.now(), 1, BigDecimal.TEN, "Groceries", "Tesco", null);
+        NewTransactionRequest request = new NewTransactionRequest(LocalDate.now(), 1, BigDecimal.TEN, "Groceries", "Tesco", null, null);
         TransactionResponse response = service.addManualTransaction(request);
 
         ArgumentCaptor<Transaction> captor = ArgumentCaptor.forClass(Transaction.class);
@@ -224,7 +228,7 @@ public class TransactionServiceTest {
         // unstubbed call) - makes clear this test's "no matching rule" premise is deliberate.
         when(payeeSegmentRuleRepository.findByPaidTo("Tesco")).thenReturn(Optional.empty());
 
-        NewTransactionRequest request = new NewTransactionRequest(LocalDate.now(), 1, BigDecimal.TEN, null, "Tesco", null);
+        NewTransactionRequest request = new NewTransactionRequest(LocalDate.now(), 1, BigDecimal.TEN, null, "Tesco", null, null);
         TransactionResponse response = service.addManualTransaction(request);
 
         ArgumentCaptor<Transaction> captor = ArgumentCaptor.forClass(Transaction.class);
@@ -242,7 +246,7 @@ public class TransactionServiceTest {
         when(repository.save(any(Transaction.class))).thenAnswer(invocation -> invocation.getArgument(0));
         stubSegmentDedupToEchoInputName();
 
-        NewTransactionRequest request = new NewTransactionRequest(LocalDate.now(), 1, BigDecimal.TEN, "Groceries", "Tesco", null);
+        NewTransactionRequest request = new NewTransactionRequest(LocalDate.now(), 1, BigDecimal.TEN, "Groceries", "Tesco", null, null);
         TransactionResponse response = service.addManualTransaction(request);
 
         assertNull(response.memo());
@@ -256,7 +260,7 @@ public class TransactionServiceTest {
         when(repository.save(any(Transaction.class))).thenAnswer(invocation -> invocation.getArgument(0));
         stubSegmentDedupToEchoInputName();
 
-        NewTransactionRequest request = new NewTransactionRequest(LocalDate.now(), 1, BigDecimal.valueOf(-42.10), "Groceries", "Tesco", null);
+        NewTransactionRequest request = new NewTransactionRequest(LocalDate.now(), 1, BigDecimal.valueOf(-42.10), "Groceries", "Tesco", null, null);
         TransactionResponse response = service.addManualTransaction(request);
 
         assertEquals(BigDecimal.valueOf(-42.10), response.amount());
@@ -273,7 +277,7 @@ public class TransactionServiceTest {
         when(repository.save(any(Transaction.class))).thenAnswer(invocation -> invocation.getArgument(0));
         stubSegmentDedupToEchoInputName();
 
-        NewTransactionRequest request = new NewTransactionRequest(LocalDate.now(), 1, BigDecimal.TEN, "Groceries", "Tesco", null);
+        NewTransactionRequest request = new NewTransactionRequest(LocalDate.now(), 1, BigDecimal.TEN, "Groceries", "Tesco", null, null);
         TransactionResponse response = service.addManualTransaction(request);
 
         assertEquals("Groceries", response.segment());
@@ -290,7 +294,7 @@ public class TransactionServiceTest {
         when(payeeSegmentRuleRepository.findByPaidTo("Tesco"))
                 .thenReturn(Optional.of(new PayeeSegmentRule("Tesco", "Groceries")));
 
-        NewTransactionRequest request = new NewTransactionRequest(LocalDate.now(), 1, BigDecimal.TEN, null, "Tesco", null);
+        NewTransactionRequest request = new NewTransactionRequest(LocalDate.now(), 1, BigDecimal.TEN, null, "Tesco", null, null);
         TransactionResponse response = service.addManualTransaction(request);
 
         assertEquals("Groceries", response.segment());

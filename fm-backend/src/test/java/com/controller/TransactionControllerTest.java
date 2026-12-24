@@ -1,5 +1,9 @@
 package com.controller;
 
+import com.dto.TransactionType;
+import com.dto.request.UpdateTransactionTypeRequest;
+import com.dto.response.UpdateTransactionTypeResponse;
+
 import com.dto.request.NewTransactionRequest;
 import com.dto.request.UpdateTransactionSegmentRequest;
 import com.dto.response.AccountSummary;
@@ -71,7 +75,8 @@ class TransactionControllerTest {
                 BigDecimal.valueOf(-25.50),
                 "Groceries",
                 "Tesco",
-                "Weekly shop"
+                "Weekly shop",
+                TransactionType.SPENDING
         );
         when(transactionService.addManualTransaction(any(NewTransactionRequest.class)))
                 .thenReturn(stubbedResponse);
@@ -174,7 +179,7 @@ class TransactionControllerTest {
     void updateSegmentEndpointReturns200WithUpdatedTransactionAndRenamedCount() throws Exception {
         TransactionResponse updatedTransaction = new TransactionResponse(
                 42, LocalDate.of(2024, 1, 15), new AccountSummary(1, "Current Account"),
-                BigDecimal.valueOf(-25.50), "Groceries", "Tesco", "Weekly shop");
+                BigDecimal.valueOf(-25.50), "Groceries", "Tesco", "Weekly shop", TransactionType.SPENDING);
         when(transactionService.updateTransactionSegment(eq(42), any(UpdateTransactionSegmentRequest.class)))
                 .thenReturn(new UpdateTransactionSegmentResponse(updatedTransaction, 3));
 
@@ -224,5 +229,70 @@ class TransactionControllerTest {
                                 """))
                 .andExpect(status().isNotFound())
                 .andExpect(content().string("This transaction does not exist"));
+    }
+
+    @Test
+    void updateTypeEndpointReturns200WithUpdatedTransactionAndCount() throws Exception {
+        TransactionResponse updatedTransaction = new TransactionResponse(
+                42, LocalDate.of(2024, 1, 15), new AccountSummary(1, "Current Account"),
+                BigDecimal.valueOf(-250), "Undefined", "BARCLAYCARD", "", TransactionType.TRANSFER);
+        when(transactionService.updateTransactionType(eq(42), eq(new UpdateTransactionTypeRequest(TransactionType.TRANSFER, true))))
+                .thenReturn(new UpdateTransactionTypeResponse(updatedTransaction, 3));
+
+        mockMvc.perform(patch("/transactions/transaction/42/type")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\": \"TRANSFER\", \"applyToExisting\": true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.transaction.type").value("TRANSFER"))
+                .andExpect(jsonPath("$.updatedTransactionCount").value(3));
+    }
+
+    @Test
+    void updateTypeEndpointReturns400WhenTypeIsMissing() throws Exception {
+        when(transactionService.updateTransactionType(eq(42), any(UpdateTransactionTypeRequest.class)))
+                .thenThrow(new IllegalArgumentException("Type is required"));
+
+        mockMvc.perform(patch("/transactions/transaction/42/type")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"applyToExisting\": false}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string("Type is required"));
+    }
+
+    @Test
+    void updateTypeEndpointReturns400ForAnUnknownType() throws Exception {
+        mockMvc.perform(patch("/transactions/transaction/42/type")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\": \"SAVINGS\", \"applyToExisting\": false}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void updateTypeEndpointReturns404ForAnUnknownTransaction() throws Exception {
+        when(transactionService.updateTransactionType(eq(999), any(UpdateTransactionTypeRequest.class)))
+                .thenThrow(new FileNotFoundException("This transaction does not exist"));
+
+        mockMvc.perform(patch("/transactions/transaction/999/type")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\": \"TRANSFER\", \"applyToExisting\": false}"))
+                .andExpect(status().isNotFound())
+                .andExpect(content().string("This transaction does not exist"));
+    }
+
+    @Test
+    void typePreviewReturnsTheNumberOfOtherTransactionsFromThePayee() throws Exception {
+        when(transactionService.previewSegmentChange(42)).thenReturn(new SegmentPreviewResponse(5));
+
+        mockMvc.perform(get("/transactions/transaction/42/type-preview"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.matchingTransactionCount").value(5));
+    }
+
+    @Test
+    void typePreviewReturns404ForAnUnknownTransaction() throws Exception {
+        when(transactionService.previewSegmentChange(999)).thenThrow(new FileNotFoundException("This transaction does not exist"));
+
+        mockMvc.perform(get("/transactions/transaction/999/type-preview"))
+                .andExpect(status().isNotFound());
     }
 }

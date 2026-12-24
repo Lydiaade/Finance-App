@@ -99,8 +99,9 @@ public class FinanceManagerServiceTest {
         Dictionary<String, BigDecimal> overview = service.getAccountOverview();
 
         assertMoney("3500", overview.get("startingBalance"));
-        assertMoney("4200", overview.get("totalInflow"));
-        assertMoney("1000", overview.get("totalOutflow"));
+        assertMoney("4200", overview.get("totalIncome"));
+        assertMoney("1000", overview.get("totalSpending"));
+        assertMoney("0", overview.get("netTransfers"));
         assertMoney("6700", overview.get("currentBalance"));
     }
 
@@ -109,8 +110,9 @@ public class FinanceManagerServiceTest {
         Dictionary<String, BigDecimal> overview = service.getAccountOverview();
 
         assertMoney("0", overview.get("startingBalance"));
-        assertMoney("0", overview.get("totalInflow"));
-        assertMoney("0", overview.get("totalOutflow"));
+        assertMoney("0", overview.get("totalIncome"));
+        assertMoney("0", overview.get("totalSpending"));
+        assertMoney("0", overview.get("netTransfers"));
         assertMoney("0", overview.get("currentBalance"));
     }
 }
