@@ -90,7 +90,7 @@ public class CSVHelper {
     }
 
     public void applyPayeeRule(Transaction transaction) {
-        Optional<PayeeSegmentRule> rule = payeeSegmentRuleRepository.findByPaidTo(transaction.getPaid_to());
+        Optional<PayeeSegmentRule> rule = PayeeRuleMatcher.findSegmentRule(payeeSegmentRuleRepository, transaction.getPaid_to());
         rule.ifPresent(payeeSegmentRule -> transaction.setSegment(payeeSegmentRule.getSegment()));
         payeeTypeRuleRepository.findByPaidTo(transaction.getPaid_to())
                 .ifPresent(typeRule -> transaction.setType(typeRule.getType()));

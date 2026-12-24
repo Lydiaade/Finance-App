@@ -17,9 +17,13 @@ This repo is public: keep balances, salary and account numbers out of this file.
 | Leisure | Shopping, Fitness, Hobbies |
 | Personal care | Hair, Hygiene and health, Pampering |
 | Home and learning | Home and property, Learning and development |
-| Other | Cultural expenses, Cash withdrawal, Repayments from others, Extra student loan payments, Other |
+| Other | Cultural expenses, Cash withdrawal, Repayments from others, Extra student loan payments, Credit card payment, Other |
+| Savings | Savings, Investments |
 
-The app has no groups today: a segment is only a name. They are planned as part of the monthly dashboard work.
+The app creates these groups and segments on startup if they're missing (`StartingSegments.java`, kept in sync with this table). Segments you add yourself stay ungrouped until you choose a group.
+
+- **Savings** segments mark transfers that count as saved (rule 3). Moves to savings or investments should be typed Transfer and given a Savings segment.
+- **Credit card payment** is for transfers that pay off the card. They are neither spending nor saved.
 
 ## Accounts and pots
 

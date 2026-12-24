@@ -1,22 +1,11 @@
 import { BACKEND_URL } from "../config";
+import { readErrorMessage } from "./api";
 
 export const TRANSACTION_TYPES = [
   { value: "INCOME", label: "Income" },
   { value: "SPENDING", label: "Spending" },
   { value: "TRANSFER", label: "Transfer" },
 ];
-
-async function readErrorMessage(response, genericMessage) {
-  if (response.status !== 400 && response.status !== 404) {
-    return genericMessage;
-  }
-  try {
-    const reason = (await response.text()).trim();
-    return reason || genericMessage;
-  } catch (readError) {
-    return genericMessage;
-  }
-}
 
 export async function fetchTypePreviewCount(transactionId) {
   const response = await fetch(

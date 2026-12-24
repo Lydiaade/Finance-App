@@ -3,13 +3,32 @@ import { Modal, Button, Form, Alert, Spinner } from "react-bootstrap";
 import { BACKEND_URL } from "../config";
 import { fetchSegmentUsage, renameSegment, deleteSegmentById } from "../helpers/segments";
 import "./SegmentContainer.css";
+import SegmentGroupSelect from "./SegmentGroupSelect";
+import SegmentBudgetCell from "./SegmentBudgetCell";
+
+// Grouped segments first, in group order, then ungrouped ones; alphabetical within each.
+function sortByGroup(segments) {
+  return [...segments].sort((a, b) => {
+    const positionA = a.group ? a.group.position : Number.MAX_SAFE_INTEGER;
+    const positionB = b.group ? b.group.position : Number.MAX_SAFE_INTEGER;
+    return positionA - positionB || a.name.localeCompare(b.name);
+  });
+}
 
 // FM-19 follow-up: a segment that's actually in use by transactions should
 // no longer be a single silent DELETE click. `onSegmentDeleted` and
 // `onSegmentRenamed` let the parent (Segments.jsx) own the segment list and
 // update it in place - this component never mutates `segments` itself and
 // never reloads the page for these two flows.
-const SegmentContainer = ({ segments, onSegmentDeleted, onSegmentRenamed }) => {
+const SegmentContainer = ({
+  segments,
+  onSegmentDeleted,
+  onSegmentRenamed,
+  groups = [],
+  budgets = [],
+  onSegmentChanged = () => {},
+  onBudgetsChanged = () => {},
+}) => {
   const [segmentValue, setSegmentValue] = useState("");
 
   // Per-row "checking usage" state, keyed by segment id, so only the row
@@ -155,15 +174,35 @@ const SegmentContainer = ({ segments, onSegmentDeleted, onSegmentRenamed }) => {
             <th scope="col" className="SegmentName">
               Segment Name
             </th>
+            <th scope="col" className="SegmentGroup">
+              Group
+            </th>
+            <th scope="col" className="SegmentBudget">
+              Monthly budget
+            </th>
             <th scope="col" className="SegmentDelete"></th>
           </tr>
         </thead>
         <tbody>
           {!(segments && Array.isArray(segments))
             ? null
-            : segments.map((segment) => (
+            : sortByGroup(segments).map((segment) => (
                 <tr className="segment" key={segment.id}>
                   <td className="segmentName">{segment.name}</td>
+                  <td className="segmentGroup">
+                    <SegmentGroupSelect
+                      segment={segment}
+                      groups={groups}
+                      onSegmentChanged={onSegmentChanged}
+                    />
+                  </td>
+                  <td className="segmentBudget">
+                    <SegmentBudgetCell
+                      segment={segment}
+                      budgets={budgets}
+                      onBudgetsChanged={onBudgetsChanged}
+                    />
+                  </td>
                   <td className="segmentDelete">
                     <Button
                       variant="danger"

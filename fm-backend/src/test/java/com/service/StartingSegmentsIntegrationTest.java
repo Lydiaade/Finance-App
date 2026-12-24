@@ -1,0 +1,132 @@
+package com.service;
+
+import com.dto.Segment;
+import com.dto.SegmentGroup;
+import com.dto.request.SetBudgetRequest;
+import com.repository.SegmentGroupRepository;
+import com.repository.SegmentRepository;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.context.annotation.Import;
+
+import java.io.FileNotFoundException;
+import java.math.BigDecimal;
+import java.time.YearMonth;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@DataJpaTest
+@Import({SegmentService.class, BudgetService.class})
+class StartingSegmentsIntegrationTest {
+
+    @Autowired
+    private SegmentService segmentService;
+
+    @Autowired
+    private BudgetService budgetService;
+
+    @Autowired
+    private SegmentRepository segmentRepository;
+
+    @Autowired
+    private SegmentGroupRepository segmentGroupRepository;
+
+    private int startingSegmentCount() {
+        return StartingSegments.GROUPS.values().stream().mapToInt(List::size).sum();
+    }
+
+    private Segment segmentNamed(String name) {
+        return segmentRepository.findByNameIgnoreCase(name).orElseThrow();
+    }
+
+    @Test
+    void createsEveryStartingGroupInOrderWithItsSegments() {
+        segmentService.ensureStartingSegments();
+
+        List<SegmentGroup> groups = segmentService.getGroups();
+        assertEquals(List.copyOf(StartingSegments.GROUPS.keySet()), groups.stream().map(SegmentGroup::getName).toList());
+        assertEquals(startingSegmentCount(), segmentRepository.count());
+        assertEquals("Food", segmentNamed("Supermarket").getGroup().getName());
+        assertEquals("Savings", segmentNamed("Investments").getGroup().getName());
+        assertEquals("Other", segmentNamed("Credit card payment").getGroup().getName());
+    }
+
+    @Test
+    void runningAgainCreatesNothingNew() {
+        segmentService.ensureStartingSegments();
+        segmentService.ensureStartingSegments();
+
+        assertEquals(StartingSegments.GROUPS.size(), segmentGroupRepository.count());
+        assertEquals(startingSegmentCount(), segmentRepository.count());
+    }
+
+    @Test
+    void reusesAnExistingSegmentWithTheSameNameIgnoringCase() {
+        segmentRepository.save(new Segment("supermarket"));
+
+        segmentService.ensureStartingSegments();
+
+        assertEquals(startingSegmentCount(), segmentRepository.count());
+        Segment existing = segmentNamed("supermarket");
+        assertEquals("supermarket", existing.getName());
+        assertEquals("Food", existing.getGroup().getName());
+    }
+
+    @Test
+    void leavesASegmentTheUserMovedInItsNewGroup() throws FileNotFoundException {
+        segmentService.ensureStartingSegments();
+        SegmentGroup leisure = segmentGroupRepository.findByNameIgnoreCase("Leisure").orElseThrow();
+        segmentService.setSegmentGroup(segmentNamed("Car").getId(), leisure.getId());
+
+        segmentService.ensureStartingSegments();
+
+        assertEquals("Leisure", segmentNamed("Car").getGroup().getName());
+    }
+
+    @Test
+    void leavesTheUsersOwnSegmentsUngrouped() {
+        segmentRepository.save(new Segment("Dog"));
+
+        segmentService.ensureStartingSegments();
+
+        assertNull(segmentNamed("Dog").getGroup());
+    }
+
+    @Test
+    void aSegmentCanBeTakenOutOfItsGroup() throws FileNotFoundException {
+        segmentService.ensureStartingSegments();
+
+        Segment updated = segmentService.setSegmentGroup(segmentNamed("Car").getId(), null);
+
+        assertNull(updated.getGroup());
+    }
+
+    @Test
+    void movingToAnUnknownGroupIsRejected() {
+        segmentService.ensureStartingSegments();
+        int carId = segmentNamed("Car").getId();
+
+        assertThrows(IllegalArgumentException.class, () -> segmentService.setSegmentGroup(carId, 999999));
+    }
+
+    @Test
+    void movingAnUnknownSegmentThrowsNotFound() {
+        assertThrows(FileNotFoundException.class, () -> segmentService.setSegmentGroup(999999, null));
+    }
+
+    @Test
+    void deletingASegmentWithABudgetRemovesBoth() throws FileNotFoundException {
+        Segment car = segmentRepository.save(new Segment("Car"));
+        budgetService.setBudget(car.getId(), new SetBudgetRequest(new BigDecimal("100"), YearMonth.of(2026, 1)));
+
+        segmentService.deleteSegment(car.getId());
+
+        assertTrue(segmentRepository.findById(car.getId()).isEmpty());
+        assertTrue(budgetService.getBudgets().isEmpty());
+    }
+}
