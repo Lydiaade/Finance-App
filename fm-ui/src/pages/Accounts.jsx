@@ -7,14 +7,7 @@ import { Col } from "react-bootstrap";
 
 class AccountsPage extends Component {
   state = {
-    accounts: [
-      {
-        name: "Current Account",
-        sortCode: "12-34-56",
-        accountNumber: "12345678",
-        currentBalance: "5000",
-      },
-    ],
+    accounts: null,
   };
 
   componentDidMount() {
@@ -34,13 +27,15 @@ class AccountsPage extends Component {
           <header className="App-header">
             <h1 className="pageTitle">Bank Accounts</h1>
             <div className="container accounts">
-              {this.state.accounts.length === 0 ? (
+              {this.state.accounts === null ? (
+                <h5>Loading accounts…</h5>
+              ) : this.state.accounts.length === 0 ? (
                 <h5>You currently have no existing accounts</h5>
               ) : (
                 <div className="container">
                   {this.state.accounts.map((account) => (
                     <AccountOverview
-                      key={this.state.accounts.indexOf(account)}
+                      key={account.id}
                       account={account}
                     />
                   ))}
