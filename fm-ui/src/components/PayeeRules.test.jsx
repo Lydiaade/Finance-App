@@ -120,6 +120,35 @@ test("shows the server's reason when saving fails", async () => {
   expect(screen.getByText("Choose an existing segment")).toBeInTheDocument();
 });
 
+test("reloads the rules when a segment is renamed, since the rename changes them too", async () => {
+  let rules = [{ id: 5, pattern: "ASDA", segment: "Supermarket" }];
+  global.fetch = jest.fn(() => jsonResponse(200, rules));
+  let rerender;
+  await act(async () => {
+    ({ rerender } = render(<PayeeRules segments={segments} />));
+  });
+  expect(screen.getByRole("cell", { name: "Supermarket" })).toBeInTheDocument();
+
+  rules = [{ id: 5, pattern: "ASDA", segment: "Groceries" }];
+  await act(async () => {
+    rerender(<PayeeRules segments={[{ id: 1, name: "Groceries" }, segments[1]]} />);
+  });
+
+  expect(screen.getByRole("cell", { name: "Groceries" })).toBeInTheDocument();
+});
+
+test("the apply box is ticked again for the next rule", async () => {
+  setupFetchMock({ matches: 2 });
+  await renderRules();
+
+  await fillRule("ASDA", "Supermarket");
+  fireEvent.click(await screen.findByLabelText(/Also give this segment/));
+  await addRule();
+  await fillRule("TESCO", "Supermarket");
+
+  expect(await screen.findByLabelText(/Also give this segment/)).toBeChecked();
+});
+
 test("a rule can be deleted", async () => {
   setupFetchMock({ rules: [{ id: 5, pattern: "ASDA", segment: "Supermarket" }] });
   await renderRules();

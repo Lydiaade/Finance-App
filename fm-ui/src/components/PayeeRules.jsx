@@ -20,11 +20,25 @@ function PayeeRules({ segments }) {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
+  // Renaming or deleting a segment changes or removes its rules on the server, so reload them
+  // whenever the segment list changes.
+  const segmentKey = segments.map((option) => `${option.id}:${option.name}`).join("|");
   useEffect(() => {
+    let ignore = false;
     fetchPayeeRules()
-      .then(setRules)
-      .catch((err) => setLoadError(err.message));
-  }, []);
+      .then((loaded) => {
+        if (!ignore) {
+          setRules(loaded);
+          setLoadError("");
+        }
+      })
+      .catch((err) => {
+        if (!ignore) setLoadError(err.message);
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [segmentKey]);
 
   const trimmedPattern = pattern.trim();
 
@@ -72,6 +86,7 @@ function PayeeRules({ segments }) {
       );
       setPattern("");
       setSegment("");
+      setApplyToUncategorised(true);
     } catch (err) {
       setError(err.message);
     } finally {

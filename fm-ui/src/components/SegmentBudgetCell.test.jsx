@@ -118,6 +118,8 @@ test("an existing budget can be removed", async () => {
   await clickButton("Change budget for Car");
   expect(screen.getByLabelText("Amount (£)")).toHaveValue(100);
   await clickButton("Remove budget");
+  expect(requests).toHaveLength(0);
+  await clickButton("Delete all budget history");
 
   expect(requests[0]).toEqual({ url: "http://localhost:8080/budgets/segment/3", method: "DELETE", body: undefined });
   expect(onBudgetsChanged).toHaveBeenCalled();

@@ -89,6 +89,30 @@ class StartingSegmentsIntegrationTest {
     }
 
     @Test
+    void doesNotBringBackAStartingSegmentTheUserDeletedOrRenamed() throws FileNotFoundException {
+        segmentService.ensureStartingSegments();
+        segmentService.deleteSegment(segmentNamed("Pampering").getId());
+        segmentService.renameSegment(segmentNamed("Phone").getId(), "Mobile");
+
+        segmentService.ensureStartingSegments();
+
+        assertTrue(segmentRepository.findByNameIgnoreCase("Pampering").isEmpty());
+        assertTrue(segmentRepository.findByNameIgnoreCase("Phone").isEmpty());
+        assertEquals("Bills", segmentNamed("Mobile").getGroup().getName());
+    }
+
+    @Test
+    void copesWithTwoExistingSegmentsWhoseNamesDifferOnlyByCase() {
+        Segment first = segmentRepository.save(new Segment("Supermarket"));
+        Segment second = segmentRepository.save(new Segment("SUPERMARKET"));
+
+        segmentService.ensureStartingSegments();
+
+        assertEquals("Food", segmentRepository.findById(first.getId()).orElseThrow().getGroup().getName());
+        assertNull(segmentRepository.findById(second.getId()).orElseThrow().getGroup());
+    }
+
+    @Test
     void leavesTheUsersOwnSegmentsUngrouped() {
         segmentRepository.save(new Segment("Dog"));
 

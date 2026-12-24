@@ -12,12 +12,15 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.io.FileNotFoundException;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
 @Service
 public class BudgetService {
+
+    private static final BigDecimal MAXIMUM_MONTHLY_AMOUNT = new BigDecimal("1000000000");
 
     @Autowired
     private SegmentBudgetRepository segmentBudgetRepository;
@@ -44,10 +47,13 @@ public class BudgetService {
         if (request.monthlyAmount().signum() < 0) {
             throw new IllegalArgumentException("Monthly amount cannot be negative");
         }
+        if (request.monthlyAmount().compareTo(MAXIMUM_MONTHLY_AMOUNT) > 0) {
+            throw new IllegalArgumentException("Monthly amount is too large");
+        }
         Segment segment = segmentRepository.findById(segmentId)
                 .orElseThrow(() -> new FileNotFoundException("This segment does not exist"));
         LocalDate startMonth = request.startMonth().atDay(1);
-        BigDecimal amount = request.monthlyAmount();
+        BigDecimal amount = request.monthlyAmount().setScale(2, RoundingMode.HALF_UP);
 
         SegmentBudget budget = segmentBudgetRepository.findBySegment_IdAndStartMonth(segmentId, startMonth)
                 .orElseGet(() -> new SegmentBudget(segment, amount, startMonth));

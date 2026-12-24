@@ -18,6 +18,7 @@ function SegmentBudgetCell({ segment, budgets, onBudgetsChanged }) {
   const [amount, setAmount] = useState("");
   const [period, setPeriod] = useState("month");
   const [startMonth, setStartMonth] = useState(thisMonth);
+  const [confirmingRemove, setConfirmingRemove] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -26,6 +27,7 @@ function SegmentBudgetCell({ segment, budgets, onBudgetsChanged }) {
     setPeriod("month");
     setStartMonth(thisMonth);
     setError("");
+    setConfirmingRemove(false);
     setOpen(true);
   };
 
@@ -151,11 +153,21 @@ function SegmentBudgetCell({ segment, budgets, onBudgetsChanged }) {
             )}
           </Modal.Body>
           <Modal.Footer>
-            {hasBudget && (
-              <Button variant="outline-danger" className="me-auto" onClick={handleRemove} disabled={busy}>
-                Remove budget
-              </Button>
-            )}
+            {hasBudget &&
+              (confirmingRemove ? (
+                <Button variant="danger" className="me-auto" onClick={handleRemove} disabled={busy}>
+                  Delete all budget history
+                </Button>
+              ) : (
+                <Button
+                  variant="outline-danger"
+                  className="me-auto"
+                  onClick={() => setConfirmingRemove(true)}
+                  disabled={busy}
+                >
+                  Remove budget
+                </Button>
+              ))}
             <Button variant="secondary" onClick={close} disabled={busy}>
               Cancel
             </Button>

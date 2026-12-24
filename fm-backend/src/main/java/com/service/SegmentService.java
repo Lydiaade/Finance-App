@@ -39,18 +39,19 @@ public class SegmentService {
     @Autowired
     private SegmentBudgetRepository segmentBudgetRepository;
 
-    // Creates any starting group or segment that's missing (matched by name, ignoring case) and puts
-    // existing ungrouped segments with a starting name into their group. Never moves a segment the
-    // user has already grouped, so it is safe to run on every startup.
+    // Runs once, while no groups exist, so segments the user later renames or deletes don't come
+    // back. Reuses existing segments by name (ignoring case) and puts them into their group.
     @Transactional
     public void ensureStartingSegments() {
+        if (segmentGroupRepository.count() > 0) {
+            return;
+        }
         int position = 0;
         for (Map.Entry<String, List<String>> entry : StartingSegments.GROUPS.entrySet()) {
-            int groupPosition = position++;
-            SegmentGroup group = segmentGroupRepository.findByNameIgnoreCase(entry.getKey())
-                    .orElseGet(() -> segmentGroupRepository.save(new SegmentGroup(entry.getKey(), groupPosition)));
+            SegmentGroup group = segmentGroupRepository.save(new SegmentGroup(entry.getKey(), position++));
             for (String segmentName : entry.getValue()) {
-                Segment segment = segmentRepository.findByNameIgnoreCase(segmentName)
+                Segment segment = segmentRepository.findAllByNameIgnoreCaseOrderByIdAsc(segmentName).stream()
+                        .findFirst()
                         .orElseGet(() -> new Segment(segmentName));
                 if (segment.getGroup() == null) {
                     segment.setGroup(group);

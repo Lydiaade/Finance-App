@@ -8,7 +8,7 @@ import java.time.LocalDate;
 // A segment's monthly budget from startMonth (always the 1st of a month) until a later row for the
 // same segment takes over, so changing a budget doesn't rewrite earlier months.
 @Entity
-@Table(name = "segment_budget")
+@Table(name = "segment_budget", uniqueConstraints = @UniqueConstraint(columnNames = {"segment_id", "startMonth"}))
 public class SegmentBudget {
 
     @Id
