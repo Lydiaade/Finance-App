@@ -25,4 +25,9 @@ function formatIsoDateForDisplay(isoDate) {
   return `${day}/${month}/${year}`;
 }
 
-export { convertDateTime, getTodayIsoDate, formatIsoDateForDisplay };
+function formatPounds(amount) {
+  const value = Number(amount);
+  return value < 0 ? `-£${-value}` : `£${value}`;
+}
+
+export { convertDateTime, getTodayIsoDate, formatIsoDateForDisplay, formatPounds };

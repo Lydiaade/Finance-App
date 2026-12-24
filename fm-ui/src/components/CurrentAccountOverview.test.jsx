@@ -8,9 +8,10 @@ test("shows totals from the backend instead of placeholder figures", async () =>
       json: () =>
         Promise.resolve({
           startingBalance: 3000,
-          totalInflow: 4000,
-          totalOutflow: 1000,
-          currentBalance: 6000,
+          totalIncome: 4000,
+          totalSpending: 1000,
+          netTransfers: -500,
+          currentBalance: 5500,
         }),
     })
   );
@@ -18,10 +19,11 @@ test("shows totals from the backend instead of placeholder figures", async () =>
   render(<CurrentAccountOverview />);
 
   expect(screen.getByText("Loading balances…")).toBeInTheDocument();
-  expect(await screen.findByText("Current Balance: £6000")).toBeInTheDocument();
+  expect(await screen.findByText("Current Balance: £5500")).toBeInTheDocument();
   expect(screen.getByText("Opening Balances: £3000")).toBeInTheDocument();
-  expect(screen.getByText("Total Inflow: £4000")).toBeInTheDocument();
-  expect(screen.getByText("Total Outflow: £1000")).toBeInTheDocument();
+  expect(screen.getByText("Income: £4000")).toBeInTheDocument();
+  expect(screen.getByText("Spending: £1000")).toBeInTheDocument();
+  expect(screen.getByText("Transfers (net): -£500")).toBeInTheDocument();
 });
 
 test("shows an error message when the overview cannot be loaded", async () => {

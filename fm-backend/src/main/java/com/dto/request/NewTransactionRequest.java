@@ -1,5 +1,7 @@
 package com.dto.request;
 
+import com.dto.TransactionType;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
@@ -13,7 +15,8 @@ public record NewTransactionRequest(
         BigDecimal amount,
         String segment,
         String paid_to,
-        String memo
+        String memo,
+        TransactionType type
 ) {
 
 }

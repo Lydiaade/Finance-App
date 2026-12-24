@@ -5,12 +5,19 @@ import {
   fetchSegmentPreviewCount,
   updateTransactionSegment,
 } from "../helpers/transactionSegments";
+import TransactionTypeCell from "./TransactionTypeCell";
 
 // FM-19: converted from a class component to a function component. The
 // segment cell needs local editing/loading/error state (inline edit +
 // confirmation popup), which is what the ticket specifically asked this
 // file to grow - this isn't a drive-by rewrite of an unrelated file.
-function Transaction({ transaction, segments, onSegmentAdded, onSegmentUpdated }) {
+function Transaction({
+  transaction,
+  segments,
+  onSegmentAdded,
+  onSegmentUpdated,
+  onTypeUpdated = () => {},
+}) {
   const { id, date, amount, category, paid_to, memo, segment } = transaction;
 
   const [showAddInput, setShowAddInput] = useState(false);
@@ -228,6 +235,9 @@ function Transaction({ transaction, segments, onSegmentAdded, onSegmentUpdated }
       <td className="transactionDate">{date}</td>
       <td className="transactionAmount">
         {amount < 0 ? `- £${amount * -1}` : `£${amount}`}
+      </td>
+      <td className="transactionType">
+        <TransactionTypeCell transaction={transaction} onTypeUpdated={onTypeUpdated} />
       </td>
       <td className="transactionCategory">{category}</td>
       <td className="transactionSegment">

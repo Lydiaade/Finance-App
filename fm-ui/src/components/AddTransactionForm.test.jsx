@@ -469,3 +469,60 @@ test("a segment created via '+ Add new segment' is listed as a selectable option
   // state merged in onSubmit, not a page/component reload.
   expect(screen.getByRole("option", { name: "Entertainment" })).toBeInTheDocument();
 });
+
+test("sends no type by default so the payee rule or money in/out decides", async () => {
+  let lastBody = null;
+  setupFetchMock({
+    onSubmit: (options) => {
+      lastBody = JSON.parse(options.body);
+      return jsonResponse(201, {
+        id: 1,
+        date: "2020-01-15",
+        account: { id: 1, name: "Current Account" },
+        amount: 25.5,
+        segment: null,
+        paid_to: "Tesco",
+        memo: null,
+        type: "INCOME",
+      });
+    },
+  });
+  render(<AddTransactionForm accounts={accounts} />);
+  await waitFor(() => screen.getByRole("option", { name: "Groceries" }));
+
+  await fillValidForm();
+  await userEvent.click(screen.getByRole("button", { name: "Add transaction" }));
+
+  await waitFor(() => expect(lastBody).not.toBeNull());
+  expect(lastBody.type).toBeNull();
+  expect(await screen.findByText(/Type:\s*Income/)).toBeInTheDocument();
+});
+
+test("sends the chosen type", async () => {
+  let lastBody = null;
+  setupFetchMock({
+    onSubmit: (options) => {
+      lastBody = JSON.parse(options.body);
+      return jsonResponse(201, {
+        id: 1,
+        date: "2020-01-15",
+        account: { id: 1, name: "Current Account" },
+        amount: -25.5,
+        segment: null,
+        paid_to: "Tesco",
+        memo: null,
+        type: "TRANSFER",
+      });
+    },
+  });
+  render(<AddTransactionForm accounts={accounts} />);
+  await waitFor(() => screen.getByRole("option", { name: "Groceries" }));
+
+  await fillValidForm({ direction: "out" });
+  await userEvent.selectOptions(screen.getByLabelText("Type"), "TRANSFER");
+  await userEvent.click(screen.getByRole("button", { name: "Add transaction" }));
+
+  await waitFor(() => expect(lastBody).not.toBeNull());
+  expect(lastBody.type).toBe("TRANSFER");
+  expect(await screen.findByText(/Type:\s*Transfer/)).toBeInTheDocument();
+});

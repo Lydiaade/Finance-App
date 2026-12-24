@@ -1,5 +1,7 @@
 package com.dto.response;
 
+import com.dto.TransactionType;
+
 import com.dto.Transaction;
 
 import java.math.BigDecimal;
@@ -19,7 +21,8 @@ public record TransactionResponse(
         BigDecimal amount,
         String segment,
         String paid_to,
-        String memo
+        String memo,
+        TransactionType type
 ) {
 
     public static TransactionResponse from(Transaction transaction) {
@@ -35,7 +38,8 @@ public record TransactionResponse(
                 transaction.getAmount(),
                 transaction.getSegment(),
                 transaction.getPaid_to(),
-                transaction.getMemo()
+                transaction.getMemo(),
+                transaction.getType()
         );
     }
 }

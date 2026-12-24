@@ -4,6 +4,7 @@ import { Alert, Button, Form } from "react-bootstrap";
 import { BACKEND_URL } from "../config";
 import { formatIsoDateForDisplay, getTodayIsoDate } from "../helpers/utils";
 import { ADD_NEW_SEGMENT_OPTION, mergeSegmentByName } from "../helpers/segments";
+import { TRANSACTION_TYPES } from "../helpers/transactionTypes";
 
 const BLANK_FORM = {
   date: "",
@@ -12,6 +13,7 @@ const BLANK_FORM = {
   paidTo: "",
   direction: "",
   segment: "",
+  type: "",
   memo: "",
 };
 
@@ -122,6 +124,7 @@ function AddTransactionForm({ accounts }) {
       segment: segmentOverride !== undefined ? segmentOverride : form.segment || null,
       paid_to: form.paidTo.trim(),
       memo: form.memo.trim() || null,
+      type: form.type || null,
     };
   };
 
@@ -208,6 +211,11 @@ function AddTransactionForm({ accounts }) {
           <p className="mb-1">Paid to: {savedTransaction.paid_to}</p>
           <p className="mb-1">
             Segment: {savedTransaction.segment || "None"}
+          </p>
+          <p className="mb-1">
+            Type:{" "}
+            {TRANSACTION_TYPES.find((option) => option.value === savedTransaction.type)
+              ?.label ?? savedTransaction.type}
           </p>
           <p className="mb-1">
             Date: {formatIsoDateForDisplay(savedTransaction.date)}
@@ -363,6 +371,18 @@ function AddTransactionForm({ accounts }) {
         <Form.Control.Feedback type="invalid">
           {fieldErrors.segment}
         </Form.Control.Feedback>
+      </Form.Group>
+
+      <Form.Group className="mb-3" controlId="formType">
+        <Form.Label>Type</Form.Label>
+        <Form.Select value={form.type} onChange={updateField("type")}>
+          <option value="">Automatic (from payee, or money in or out)</option>
+          {TRANSACTION_TYPES.map((option) => (
+            <option value={option.value} key={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </Form.Select>
       </Form.Group>
 
       <Form.Group className="mb-3" controlId="formDate">

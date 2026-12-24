@@ -2,15 +2,19 @@ package com.service;
 
 import com.dto.BankAccount;
 import com.dto.PayeeSegmentRule;
+import com.dto.PayeeTypeRule;
 import com.dto.Segment;
 import com.dto.Transaction;
 import com.dto.request.NewTransactionRequest;
 import com.dto.request.UpdateTransactionSegmentRequest;
+import com.dto.request.UpdateTransactionTypeRequest;
 import com.dto.response.SegmentPreviewResponse;
 import com.dto.response.TransactionResponse;
 import com.dto.response.UpdateTransactionSegmentResponse;
+import com.dto.response.UpdateTransactionTypeResponse;
 import com.repository.AccountRepository;
 import com.repository.PayeeSegmentRuleRepository;
+import com.repository.PayeeTypeRuleRepository;
 import com.repository.TransactionRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -32,6 +36,9 @@ public class TransactionService {
 
     @Autowired
     private PayeeSegmentRuleRepository payeeSegmentRuleRepository;
+
+    @Autowired
+    private PayeeTypeRuleRepository payeeTypeRuleRepository;
 
     @Autowired
     private SegmentService segmentService;
@@ -91,6 +98,12 @@ public class TransactionService {
         }
         // else (no explicit segment, no matching rule): leave the entity's "Undefined" default in
         // place rather than overwriting it with null.
+        if (request.type() != null) {
+            transaction.setType(request.type());
+        } else {
+            payeeTypeRuleRepository.findByPaidTo(request.paid_to())
+                    .ifPresent(rule -> transaction.setType(rule.getType()));
+        }
         Transaction saved = transactionRepository.save(transaction);
         return TransactionResponse.from(saved);
     }
@@ -158,6 +171,45 @@ public class TransactionService {
         }
 
         return new UpdateTransactionSegmentResponse(TransactionResponse.from(transaction), updatedCount);
+    }
+
+    public SegmentPreviewResponse previewTypeChange(int transactionId) throws FileNotFoundException {
+        return previewSegmentChange(transactionId);
+    }
+
+    @Transactional
+    public UpdateTransactionTypeResponse updateTransactionType(int transactionId, UpdateTransactionTypeRequest request) throws FileNotFoundException {
+        if (request.type() == null) {
+            throw new IllegalArgumentException("Type is required");
+        }
+        Transaction transaction = getTransactionOrThrow(transactionId);
+        String paidTo = transaction.getPaid_to();
+
+        transaction.setType(request.type());
+        transaction = transactionRepository.save(transaction);
+
+        // Without a payee there's nothing to remember, and "the same payee" would mean every
+        // other transaction with no payee.
+        if (paidTo == null || paidTo.isBlank()) {
+            return new UpdateTransactionTypeResponse(TransactionResponse.from(transaction), 0);
+        }
+
+        PayeeTypeRule rule = payeeTypeRuleRepository.findByPaidTo(paidTo)
+                .orElseGet(() -> new PayeeTypeRule(paidTo, request.type()));
+        rule.setType(request.type());
+        payeeTypeRuleRepository.save(rule);
+
+        int updatedCount = 0;
+        if (request.applyToExisting()) {
+            List<Transaction> others = transactionRepository.findAllByPaidToExcludingId(paidTo, transactionId);
+            for (Transaction other : others) {
+                other.setType(request.type());
+            }
+            transactionRepository.saveAll(others);
+            updatedCount = others.size();
+        }
+
+        return new UpdateTransactionTypeResponse(TransactionResponse.from(transaction), updatedCount);
     }
 
     private Transaction getTransactionOrThrow(int transactionId) throws FileNotFoundException {
