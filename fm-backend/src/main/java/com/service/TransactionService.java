@@ -173,6 +173,10 @@ public class TransactionService {
         return new UpdateTransactionSegmentResponse(TransactionResponse.from(transaction), updatedCount);
     }
 
+    public SegmentPreviewResponse previewTypeChange(int transactionId) throws FileNotFoundException {
+        return previewSegmentChange(transactionId);
+    }
+
     @Transactional
     public UpdateTransactionTypeResponse updateTransactionType(int transactionId, UpdateTransactionTypeRequest request) throws FileNotFoundException {
         if (request.type() == null) {
@@ -183,6 +187,12 @@ public class TransactionService {
 
         transaction.setType(request.type());
         transaction = transactionRepository.save(transaction);
+
+        // Without a payee there's nothing to remember, and "the same payee" would mean every
+        // other transaction with no payee.
+        if (paidTo == null || paidTo.isBlank()) {
+            return new UpdateTransactionTypeResponse(TransactionResponse.from(transaction), 0);
+        }
 
         PayeeTypeRule rule = payeeTypeRuleRepository.findByPaidTo(paidTo)
                 .orElseGet(() -> new PayeeTypeRule(paidTo, request.type()));

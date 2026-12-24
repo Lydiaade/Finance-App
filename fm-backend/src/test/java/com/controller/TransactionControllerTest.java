@@ -281,7 +281,7 @@ class TransactionControllerTest {
 
     @Test
     void typePreviewReturnsTheNumberOfOtherTransactionsFromThePayee() throws Exception {
-        when(transactionService.previewSegmentChange(42)).thenReturn(new SegmentPreviewResponse(5));
+        when(transactionService.previewTypeChange(42)).thenReturn(new SegmentPreviewResponse(5));
 
         mockMvc.perform(get("/transactions/transaction/42/type-preview"))
                 .andExpect(status().isOk())
@@ -290,7 +290,7 @@ class TransactionControllerTest {
 
     @Test
     void typePreviewReturns404ForAnUnknownTransaction() throws Exception {
-        when(transactionService.previewSegmentChange(999)).thenThrow(new FileNotFoundException("This transaction does not exist"));
+        when(transactionService.previewTypeChange(999)).thenThrow(new FileNotFoundException("This transaction does not exist"));
 
         mockMvc.perform(get("/transactions/transaction/999/type-preview"))
                 .andExpect(status().isNotFound());

@@ -173,6 +173,21 @@ class TransactionTypeIntegrationTest {
     }
 
     @Test
+    void aTransactionWithNoPayeeChangesAloneAndSavesNoRule() throws FileNotFoundException {
+        BankAccount current = newAccount("current", "0");
+        Transaction blank = addTransaction(current, OPENING_DATE.plusDays(1), "-10", "");
+        Transaction otherBlank = addTransaction(current, OPENING_DATE.plusDays(2), "-20", "");
+
+        UpdateTransactionTypeResponse response = transactionService.updateTransactionType(
+                blank.getId(), new UpdateTransactionTypeRequest(TransactionType.TRANSFER, true));
+
+        assertEquals(0, response.updatedTransactionCount());
+        assertEquals(TransactionType.TRANSFER, reload(blank).getType());
+        assertEquals(TransactionType.SPENDING, reload(otherBlank).getType());
+        assertTrue(payeeTypeRuleRepository.findAll().isEmpty());
+    }
+
+    @Test
     void updatingWithoutATypeIsRejected() {
         BankAccount current = newAccount("current", "0");
         Transaction transaction = addTransaction(current, OPENING_DATE.plusDays(1), "-250", "BARCLAYCARD");

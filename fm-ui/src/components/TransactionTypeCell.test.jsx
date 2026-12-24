@@ -133,6 +133,19 @@ test("Only this one saves just this transaction", async () => {
   expect(patches[0].body).toEqual({ type: "INCOME", applyToExisting: false });
 });
 
+test("closing the popup saves just this transaction, like the segment popup", async () => {
+  const patches = setupFetchMock({ matches: 2 });
+  render(<TransactionTypeCell transaction={transaction} onTypeUpdated={jest.fn()} />);
+
+  await chooseType("Type for transaction 7", "TRANSFER");
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+  });
+
+  expect(patches).toHaveLength(1);
+  expect(patches[0].body).toEqual({ type: "TRANSFER", applyToExisting: false });
+});
+
 test("shows an error and saves nothing when the preview fails", async () => {
   const patches = setupFetchMock({
     preview: () => jsonResponse(404, "This transaction does not exist"),

@@ -86,7 +86,7 @@ public class TransactionController {
     @GetMapping("/transaction/{id}/type-preview")
     public ResponseEntity<?> previewTypeChange(@PathVariable("id") int id) {
         try {
-            return new ResponseEntity<>(transactionService.previewSegmentChange(id), HttpStatus.OK);
+            return new ResponseEntity<>(transactionService.previewTypeChange(id), HttpStatus.OK);
         } catch (FileNotFoundException e) {
             return new ResponseEntity<>(e.getMessage(), HttpStatus.NOT_FOUND);
         }
