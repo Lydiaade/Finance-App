@@ -1,0 +1,365 @@
+import { useEffect, useState } from "react";
+import { Alert, Button, Form, Modal, Spinner } from "react-bootstrap";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import {
+  ACCOUNT_TYPES,
+  createAccount,
+  deleteAccount,
+  fetchAccount,
+  fetchBankSuggestions,
+  updateAccount,
+  updateAccountBalance,
+} from "../helpers/accounts";
+import "./Accounts.css";
+
+function todayIso() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(
+    2,
+    "0"
+  )}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
+const EMPTY = {
+  name: "",
+  bankName: "",
+  accountType: "",
+  balance: "0.00",
+  balanceDate: todayIso(),
+  sortCode: "",
+  accountNumber: "",
+  mainAccount: false,
+};
+
+// Adding (no id) and editing (/accounts/:id/edit) share this form. If saving fails, everything
+// typed stays and the reason is shown.
+function AccountForm() {
+  const { id } = useParams();
+  const editing = id !== undefined;
+  const navigate = useNavigate();
+  const [form, setForm] = useState(editing ? null : EMPTY);
+  const [original, setOriginal] = useState(null);
+  const [banks, setBanks] = useState([]);
+  const [showDetails, setShowDetails] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+
+  useEffect(() => {
+    fetchBankSuggestions()
+      .then(setBanks)
+      .catch(() => setBanks([]));
+  }, []);
+
+  useEffect(() => {
+    if (!editing) return;
+    fetchAccount(id)
+      .then((account) => {
+        const loaded = {
+          name: account.name ?? "",
+          bankName: account.bankName ?? "",
+          accountType: account.accountType ?? "",
+          balance:
+            account.currentBalance === null
+              ? "0.00"
+              : Number(account.currentBalance).toFixed(2),
+          balanceDate: account.currentBalanceDate ?? todayIso(),
+          sortCode: account.sortCode ?? "",
+          accountNumber: account.accountNumber ?? "",
+          mainAccount: account.mainBankAccount,
+        };
+        setForm(loaded);
+        setOriginal(loaded);
+        setShowDetails(Boolean(account.sortCode || account.accountNumber));
+      })
+      .catch((err) => setLoadError(err.message));
+  }, [editing, id]);
+
+  const update = (field) => (event) => {
+    const value =
+      event.target.type === "checkbox"
+        ? event.target.checked
+        : event.target.value;
+    setForm((previous) => ({ ...previous, [field]: value }));
+  };
+
+  const validate = () => {
+    if (!form.name.trim()) return "Give the account a name.";
+    if (!form.accountType) return "Choose the type of account.";
+    if (form.balance === "" || Number.isNaN(Number(form.balance)))
+      return "Enter the balance, or 0.";
+    if (!form.balanceDate) return "Choose the date of the balance.";
+    return "";
+  };
+
+  const save = async (event) => {
+    event.preventDefault();
+    const problem = validate();
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      let accountId = id;
+      if (editing) {
+        await updateAccount(id, {
+          name: form.name,
+          bankName: form.bankName,
+          accountType: form.accountType,
+          sortCode: form.sortCode,
+          accountNumber: form.accountNumber,
+          mainAccount: form.mainAccount,
+        });
+        if (
+          form.balance !== original.balance ||
+          form.balanceDate !== original.balanceDate
+        ) {
+          await updateAccountBalance(
+            id,
+            Number(form.balance),
+            form.balanceDate
+          );
+        }
+      } else {
+        const created = await createAccount({
+          name: form.name,
+          accountBank: form.bankName,
+          accountType: form.accountType,
+          sortCode: form.sortCode,
+          accountNumber: form.accountNumber,
+          currentBalance: Number(form.balance),
+          balanceDate: form.balanceDate,
+          currency: "GBP",
+          isMainAccount: form.mainAccount,
+        });
+        accountId = created.id;
+      }
+      navigate(`/accounts/${accountId}`);
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
+  };
+
+  const remove = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      await deleteAccount(id);
+      navigate("/accounts");
+    } catch (err) {
+      setConfirmingDelete(false);
+      setError(err.message);
+      setBusy(false);
+    }
+  };
+
+  const backTo = editing ? `/accounts/${id}` : "/accounts";
+
+  return (
+    <div className="account-form-page">
+      <Link to={backTo} className="d-inline-block mb-3 fw-semibold">
+        ‹ {editing ? "Account" : "Accounts"}
+      </Link>
+      <h1 className="pageTitle">
+        {editing ? "Edit account" : "Add an account"}
+      </h1>
+
+      {loadError && <Alert variant="danger">{loadError}</Alert>}
+      {form === null && !loadError && (
+        <Spinner
+          animation="border"
+          role="status"
+          aria-label="Loading account"
+        />
+      )}
+
+      {form && (
+        <Form onSubmit={save} noValidate>
+          <section className="fm-card mb-4">
+            <div className="account-form-grid mb-3">
+              <Form.Group controlId="account-name">
+                <Form.Label>Name</Form.Label>
+                <Form.Control
+                  value={form.name}
+                  onChange={update("name")}
+                  disabled={busy}
+                />
+              </Form.Group>
+              <Form.Group controlId="account-bank">
+                <Form.Label>Bank or provider</Form.Label>
+                <Form.Control
+                  value={form.bankName}
+                  onChange={update("bankName")}
+                  list="bank-suggestions"
+                  disabled={busy}
+                  aria-describedby="account-bank-help"
+                />
+                <datalist id="bank-suggestions">
+                  {banks.map((bank) => (
+                    <option key={bank} value={bank} />
+                  ))}
+                </datalist>
+                <Form.Text id="account-bank-help">Any name works.</Form.Text>
+              </Form.Group>
+            </div>
+
+            <fieldset className="mb-3">
+              <legend className="form-label fs-6">Type</legend>
+              <div className="type-choices">
+                {ACCOUNT_TYPES.map((type) => (
+                  <Form.Check
+                    key={type.value}
+                    type="radio"
+                    className="type-choice"
+                    id={`account-type-${type.value}`}
+                    name="accountType"
+                    label={type.label}
+                    value={type.value}
+                    checked={form.accountType === type.value}
+                    onChange={update("accountType")}
+                    disabled={busy}
+                  />
+                ))}
+              </div>
+            </fieldset>
+
+            <div className="account-form-grid">
+              <Form.Group controlId="account-balance">
+                <Form.Label>
+                  {editing ? "Balance (£)" : "Balance today (£)"}
+                </Form.Label>
+                <Form.Control
+                  type="number"
+                  step="0.01"
+                  value={form.balance}
+                  onChange={update("balance")}
+                  disabled={busy}
+                  aria-describedby="account-balance-help"
+                />
+                <Form.Text id="account-balance-help">
+                  Enter what you owe as a minus.
+                  {editing &&
+                    " The balance shown is worked out from this amount on this date."}
+                </Form.Text>
+              </Form.Group>
+              <Form.Group controlId="account-balance-date">
+                <Form.Label>Date</Form.Label>
+                <Form.Control
+                  type="date"
+                  value={form.balanceDate}
+                  onChange={update("balanceDate")}
+                  disabled={busy}
+                />
+              </Form.Group>
+            </div>
+          </section>
+
+          <section className="fm-card mb-4">
+            <Form.Check
+              id="account-main"
+              label="This is my main account"
+              checked={form.mainAccount}
+              onChange={update("mainAccount")}
+              disabled={busy}
+            />
+            {showDetails ? (
+              <div className="account-form-grid mt-3">
+                <Form.Group controlId="account-sort-code">
+                  <Form.Label>Sort code (optional)</Form.Label>
+                  <Form.Control
+                    value={form.sortCode}
+                    onChange={update("sortCode")}
+                    placeholder="12-34-56"
+                    inputMode="numeric"
+                    disabled={busy}
+                  />
+                </Form.Group>
+                <Form.Group controlId="account-number">
+                  <Form.Label>Account number (optional)</Form.Label>
+                  <Form.Control
+                    value={form.accountNumber}
+                    onChange={update("accountNumber")}
+                    inputMode="numeric"
+                    disabled={busy}
+                  />
+                </Form.Group>
+                <Form.Text className="mt-0">
+                  Imports into this account check that the file is for it.
+                </Form.Text>
+              </div>
+            ) : (
+              <Button
+                variant="link"
+                className="px-0 mt-2"
+                onClick={() => setShowDetails(true)}
+              >
+                Add a sort code and account number (optional)
+              </Button>
+            )}
+          </section>
+
+          {error && (
+            <Alert variant="danger" role="alert">
+              {error}
+            </Alert>
+          )}
+
+          <div className="d-flex flex-wrap gap-2 align-items-center">
+            <Button type="submit" disabled={busy}>
+              {editing ? "Save changes" : "Add account"}
+            </Button>
+            <Link to={backTo} className="btn btn-outline-primary">
+              Cancel
+            </Link>
+            {editing && (
+              <Button
+                variant="outline-danger"
+                className="ms-auto"
+                onClick={() => setConfirmingDelete(true)}
+                disabled={busy}
+              >
+                Delete account
+              </Button>
+            )}
+          </div>
+        </Form>
+      )}
+
+      {confirmingDelete && (
+        <Modal
+          show
+          onHide={() => !busy && setConfirmingDelete(false)}
+          aria-labelledby="delete-account-title"
+        >
+          <Modal.Header closeButton>
+            <Modal.Title id="delete-account-title">
+              Delete {form.name}?
+            </Modal.Title>
+          </Modal.Header>
+          <Modal.Body>
+            Its transactions and past imports are deleted too. This can&apos;t
+            be undone.
+          </Modal.Body>
+          <Modal.Footer>
+            <Button
+              variant="outline-secondary"
+              onClick={() => setConfirmingDelete(false)}
+              disabled={busy}
+            >
+              Cancel
+            </Button>
+            <Button variant="danger" onClick={remove} disabled={busy}>
+              Delete account
+            </Button>
+          </Modal.Footer>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+export default AccountForm;

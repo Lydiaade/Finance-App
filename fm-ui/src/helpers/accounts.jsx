@@ -1,0 +1,115 @@
+import { BACKEND_URL } from "../config";
+import { readErrorMessage } from "./api";
+
+export const ACCOUNT_TYPES = [
+  { value: "CURRENT", label: "Current account", group: "Everyday" },
+  { value: "CREDIT_CARD", label: "Credit card", group: "Everyday" },
+  { value: "SAVINGS", label: "Savings", group: "Savings" },
+  { value: "ISA", label: "ISA", group: "Savings" },
+  {
+    value: "INVESTMENTS",
+    label: "Investments",
+    group: "Investments and pensions",
+  },
+  { value: "PENSION", label: "Pension", group: "Investments and pensions" },
+  { value: "LOAN", label: "Loan", group: "Borrowing" },
+];
+
+export const ACCOUNT_GROUPS = [
+  "Everyday",
+  "Savings",
+  "Investments and pensions",
+  "Borrowing",
+];
+
+export function accountGroup(type) {
+  return (
+    ACCOUNT_TYPES.find((option) => option.value === type)?.group ?? "Everyday"
+  );
+}
+
+async function getJson(url, message) {
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(await readErrorMessage(response, message));
+  }
+  return response.json();
+}
+
+async function sendJson(url, method, body, message) {
+  const response = await fetch(url, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) {
+    throw new Error(await readErrorMessage(response, message));
+  }
+  return response.json();
+}
+
+export function fetchAccountSummaries() {
+  return getJson(
+    `${BACKEND_URL}/accounts/summary`,
+    "Couldn't load your accounts."
+  );
+}
+
+export function fetchAccount(id) {
+  return getJson(
+    `${BACKEND_URL}/accounts/account/${id}`,
+    "Couldn't load this account."
+  );
+}
+
+export function fetchAccountMonth(id, month) {
+  return getJson(
+    `${BACKEND_URL}/accounts/account/${id}/month?month=${month}`,
+    "Couldn't load this month."
+  );
+}
+
+export function fetchBankSuggestions() {
+  return getJson(`${BACKEND_URL}/accounts/banks`, "Couldn't load bank names.");
+}
+
+export function createAccount(details) {
+  return sendJson(
+    `${BACKEND_URL}/accounts/account`,
+    "POST",
+    details,
+    "Couldn't add the account. Please try again."
+  );
+}
+
+export function updateAccount(id, details) {
+  return sendJson(
+    `${BACKEND_URL}/accounts/account/${id}`,
+    "PATCH",
+    details,
+    "Couldn't save the account. Please try again."
+  );
+}
+
+export function updateAccountBalance(id, currentBalance, currentBalanceDate) {
+  return sendJson(
+    `${BACKEND_URL}/accounts/account/${id}/balance`,
+    "PATCH",
+    { currentBalance, currentBalanceDate },
+    "Couldn't save the balance. Please try again."
+  );
+}
+
+export async function deleteAccount(id) {
+  const response = await fetch(`${BACKEND_URL}/accounts/account/${id}`, {
+    method: "DELETE",
+  });
+  if (!response.ok) {
+    throw new Error(
+      await readErrorMessage(
+        response,
+        "Couldn't delete this account. Please try again."
+      )
+    );
+  }
+}

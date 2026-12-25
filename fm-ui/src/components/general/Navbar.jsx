@@ -21,7 +21,7 @@ const SECTIONS = [
     label: "Accounts",
     to: "/accounts",
     matches: (path) =>
-      path === "/accounts" ||
+      path.startsWith("/accounts") ||
       path === "/account" ||
       /^\/\d+\/(transactions|edit)$/.test(path),
   },

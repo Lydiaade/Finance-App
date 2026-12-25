@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Button, Form, Spinner } from "react-bootstrap";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { BACKEND_URL } from "../config";
 import TransactionTypeCell from "../components/TransactionTypeCell";
 import { thisMonthIso } from "../helpers/budgets";
@@ -104,7 +104,10 @@ function Transactions() {
   const [searchText, setSearchText] = useState("");
   const [search, setSearch] = useState("");
   const [month, setMonth] = useState("");
-  const [accountId, setAccountId] = useState("");
+  const [searchParams] = useSearchParams();
+  const [accountId, setAccountId] = useState(
+    searchParams.get("accountId") ?? ""
+  );
   const [segment, setSegment] = useState("");
   const [accounts, setAccounts] = useState([]);
   const [segments, setSegments] = useState([]);

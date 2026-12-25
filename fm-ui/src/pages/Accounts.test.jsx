@@ -1,45 +1,104 @@
-import { render, screen } from "@testing-library/react";
-import AccountsPage from "./Accounts";
+import { render, screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import Accounts from "./Accounts";
 
-function response(body) {
+function response(status, body) {
   return Promise.resolve({
-    ok: true,
-    status: 200,
+    status,
+    ok: status >= 200 && status < 300,
     json: () => Promise.resolve(body),
+    text: () => Promise.resolve(""),
   });
 }
 
-test("shows a loading message, then one card per account with its calculated balance", async () => {
-  global.fetch = jest.fn((url) =>
-    url.endsWith("/accounts")
-      ? response([{ id: 3, name: "Main", accountType: "CURRENT" }])
-      : response({
-          openingBalance: 10,
-          openingBalanceDate: "2026-02-01",
-          currentBalance: 25,
-        })
+function summary(id, name, accountType, balance, extra = {}) {
+  return {
+    id,
+    name,
+    bankName: null,
+    accountType,
+    mainAccount: false,
+    balance,
+    balanceFrom: 0,
+    balanceFromDate: "2025-12-01",
+    lastImportedAt: null,
+    ...extra,
+  };
+}
+
+function renderPage(accounts, status = 200) {
+  global.fetch = jest.fn(() => response(status, accounts));
+  render(
+    <MemoryRouter>
+      <Accounts />
+    </MemoryRouter>
   );
+}
 
-  render(<AccountsPage />);
+test("accounts are grouped by type, each group with its total", async () => {
+  renderPage([
+    summary(1, "Everyday account", "CURRENT", 1842.16, {
+      bankName: "Barclays",
+      lastImportedAt: "2025-12-20T09:00:00",
+      mainAccount: true,
+    }),
+    summary(2, "Credit card", "CREDIT_CARD", -312.4, {
+      bankName: "Barclaycard",
+    }),
+    summary(3, "Cash ISA", "ISA", 4200),
+    summary(4, "Student loan", "LOAN", -24100),
+  ]);
 
-  expect(screen.getByText("Loading accounts…")).toBeInTheDocument();
+  const everyday = await screen.findByRole("region", { name: "Everyday" });
+  expect(within(everyday).getByText("£1,529.76")).toBeInTheDocument();
   expect(
-    await screen.findByText("Current Balance: £25.00")
+    within(everyday).getByText("Barclays, imported 20 Dec 2025")
   ).toBeInTheDocument();
-  expect(global.fetch).toHaveBeenCalledWith(
-    "http://localhost:8080/accounts/account/3/balance"
-  );
-  expect(global.fetch).not.toHaveBeenCalledWith(
-    expect.stringContaining("undefined")
+  expect(
+    within(everyday).getByText("Barclaycard, updated 1 Dec 2025")
+  ).toBeInTheDocument();
+  expect(within(everyday).getByText("Main")).toBeInTheDocument();
+  expect(
+    within(everyday).getByRole("link", { name: /Everyday account/ })
+  ).toHaveAttribute("href", "/accounts/1");
+  expect(
+    within(screen.getByRole("region", { name: "Savings" })).getByText(
+      "Cash ISA"
+    )
+  ).toBeInTheDocument();
+  expect(
+    within(screen.getByRole("region", { name: "Borrowing" })).getAllByText(
+      "-£24,100.00"
+    )
+  ).toHaveLength(2);
+  expect(
+    screen.queryByRole("region", { name: "Investments and pensions" })
+  ).not.toBeInTheDocument();
+  expect(screen.queryByText(/Net worth/)).not.toBeInTheDocument();
+});
+
+test("an account with no bank or dates just shows its name", async () => {
+  renderPage([summary(1, "Pot", "SAVINGS", 10, { balanceFromDate: null })]);
+
+  const savings = await screen.findByRole("region", { name: "Savings" });
+  expect(within(savings).getByRole("link")).toHaveTextContent(/^Pot£10\.00$/);
+});
+
+test("says how to start when there are no accounts", async () => {
+  renderPage([]);
+
+  expect(await screen.findByText(/No accounts yet/)).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Add account" })).toHaveAttribute(
+    "href",
+    "/accounts/new"
   );
 });
 
-test("shows the empty message when there are no accounts", async () => {
-  global.fetch = jest.fn(() => response([]));
-
-  render(<AccountsPage />);
+test("shows an error with a retry when accounts can't load", async () => {
+  renderPage("", 500);
 
   expect(
-    await screen.findByText("You currently have no existing accounts")
+    await screen.findByText("Couldn't load your accounts.")
   ).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
 });

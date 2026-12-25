@@ -3,20 +3,25 @@ import "./App.css";
 import NavigationBar from "./components/general/Navbar";
 import "bootstrap/dist/css/bootstrap.min.css";
 import "./theme.css";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useParams } from "react-router-dom";
 import AccountsPage from "./pages/Accounts";
-import AccountInformation from "./pages/AccountInformation";
-import CreateNewAccount from "./components/CreateNewBankAccount";
+import Account from "./pages/Account";
+import AccountForm from "./pages/AccountForm";
 import Segments from "./pages/Segments";
 import MergeSegment from "./pages/MergeSegment";
 import PayeeRules from "./pages/PayeeRules";
-import EditAccount from "./pages/EditAccount";
 import ViewUpload from "./pages/ViewUpload";
 import AddTransaction from "./pages/AddTransaction";
 import MonthlyDashboard from "./pages/MonthlyDashboard";
 import SetBudgets from "./pages/SetBudgets";
 import Transactions from "./pages/Transactions";
 import Import from "./pages/Import";
+
+// Old account links (/:id/transactions and /:id/edit) open the new account pages.
+function RedirectToAccount({ suffix = "" }) {
+  const { id } = useParams();
+  return <Navigate to={`/accounts/${id}${suffix}`} replace />;
+}
 
 class App extends Component {
   state = {};
@@ -30,7 +35,7 @@ class App extends Component {
         <main className="app-main">
           <Routes>
             <Route path="/" element={<MonthlyDashboard />} />
-            <Route path="/:id/transactions" element={<AccountInformation />} />
+            <Route path="/:id/transactions" element={<RedirectToAccount />} />
             <Route
               path="/uploadTransactions"
               element={<Navigate to="/import" replace />}
@@ -44,13 +49,22 @@ class App extends Component {
             <Route path="/uploadHistory/:id" element={<ViewUpload />} />
             <Route path="/addTransaction" element={<AddTransaction />} />
             <Route path="/accounts" element={<AccountsPage />} />
-            <Route path="/account" element={<CreateNewAccount />} />
+            <Route path="/accounts/new" element={<AccountForm />} />
+            <Route path="/accounts/:id" element={<Account />} />
+            <Route path="/accounts/:id/edit" element={<AccountForm />} />
+            <Route
+              path="/account"
+              element={<Navigate to="/accounts/new" replace />}
+            />
             <Route path="/segments" element={<Segments />} />
             <Route path="/segments/:id/merge" element={<MergeSegment />} />
             <Route path="/payee-rules" element={<PayeeRules />} />
             <Route path="/month" element={<MonthlyDashboard />} />
             <Route path="/budgets" element={<SetBudgets />} />
-            <Route path="/:id/edit" element={<EditAccount />} />
+            <Route
+              path="/:id/edit"
+              element={<RedirectToAccount suffix="/edit" />}
+            />
           </Routes>
         </main>
       </div>
