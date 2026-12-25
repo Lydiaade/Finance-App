@@ -292,6 +292,13 @@ public class SegmentService {
     }
 
     @Transactional
+    public Segment setCountsTowardsIsa(int segmentId, boolean countsTowardsIsa) throws FileNotFoundException {
+        Segment segment = getSegmentOrThrow(segmentId);
+        segment.setCountsTowardsIsa(countsTowardsIsa);
+        return segmentRepository.save(segment);
+    }
+
+    @Transactional
     public Segment setArchived(int segmentId, boolean archived) throws FileNotFoundException {
         Segment segment = getSegmentOrThrow(segmentId);
         segment.setArchived(archived);

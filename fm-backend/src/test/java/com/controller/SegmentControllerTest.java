@@ -318,4 +318,15 @@ class SegmentControllerTest {
                 .andExpect(jsonPath("$[0].segmentId").value(3))
                 .andExpect(jsonPath("$[0].transactionCount").value(36));
     }
+
+    @Test
+    void aSegmentCanBeMarkedAsCountingTowardsTheIsaAllowance() throws Exception {
+        Segment isa = new Segment("ISA");
+        isa.setCountsTowardsIsa(true);
+        when(segmentService.setCountsTowardsIsa(4, true)).thenReturn(isa);
+
+        mockMvc.perform(patch("/segments/segment/4/isa").contentType(MediaType.APPLICATION_JSON).content("{\"countsTowardsIsa\": true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.countsTowardsIsa").value(true));
+    }
 }
