@@ -15,8 +15,8 @@
 | 5 | Segment roles | Backend | Medium | Done (#45) |
 | 6 | Merge, archive and groups | Both | Medium | Done (#46) |
 | 7 | Segments and payee rules screens | Both | Medium | Done (#52) |
-| 8 | Flexible accounts | Backend | Medium | In review (#53) |
-| 9 | Accounts screens | Both | Medium | Not started |
+| 8 | Flexible accounts | Backend | Medium | Done (#53) |
+| 9 | Accounts screens | Both | Medium | In review |
 | 10 | Column matching | Both | Large | Not started |
 | 11 | Dated balances and net worth | Both | Medium | Not started |
 | 12 | ISA allowance | Both | Small | Not started |
@@ -146,10 +146,12 @@ Built: accounts saved as Debit or Credit read as Current and Credit card, with n
 
 Design: [accounts](https://claude.ai/artifact/GWn4i29AF2UHisRi29ZEGu#artboard-Accounts), [one account](https://claude.ai/artifact/GWn4i29AF2UHisRi29ZEGu#artboard-Account) and [add or edit](https://claude.ai/artifact/GWn4i29AF2UHisRi29ZEGu#artboard-AddAccount)
 
-- [ ] Group accounts by type, with a total for each group
-- [ ] Use one form for adding and editing
-- [ ] Keep the form filled in and show the reason if saving fails
-- [ ] Leave net worth and ISA allowance off until tickets 11 and 12
+- [x] Group accounts by type, with a total for each group
+- [x] Use one form for adding and editing
+- [x] Keep the form filled in and show the reason if saving fails
+- [x] Leave net worth and ISA allowance off until tickets 11 and 12
+
+Built: groups are Everyday (current accounts and credit cards), Savings (savings and ISAs), Investments and pensions, and Borrowing. Each account shows “imported” with its last import date, or “updated” with its balance date if it has never been imported, so the form leaves out “How will you keep it up to date?”. Deleting an account moved into the edit form, behind a confirmation. The account page lists its transactions; segments are changed on the Transactions page, which the account page links to with that account chosen. The old account pages and links redirect to the new ones.
 
 Needs small backend additions: one account’s money in, money out and moved to savings for a month, and each account’s last import date.
 
