@@ -77,6 +77,9 @@ public class AccountService {
     private ColumnMatchRepository columnMatchRepository;
 
     @Autowired
+    private TransferService transferService;
+
+    @Autowired
     private AccountBalanceRepository accountBalanceRepository;
 
     public List<BankAccount> getAllAccounts() {
@@ -214,9 +217,11 @@ public class AccountService {
         BigDecimal movedToSavings = BigDecimal.ZERO;
         for (Transaction transaction : transactionRepository.findAll(inMonth)) {
             BigDecimal amount = transaction.getAmount();
-            boolean savingsMove = !holdsSavings
-                    && transaction.getType() == TransactionType.TRANSFER
-                    && roles.roleOf(transaction.getSegment()) == SegmentRole.SAVINGS;
+            boolean savingsMove = transaction.isMove()
+                    ? !holdsSavings && MoveRules.holdsSavings(transaction.getTransferAccount().getAccountType())
+                    : !holdsSavings
+                            && transaction.getType() == TransactionType.TRANSFER
+                            && roles.roleOf(transaction.getSegment()) == SegmentRole.SAVINGS;
             if (savingsMove) {
                 movedToSavings = movedToSavings.subtract(amount);
             } else if (amount.signum() > 0) {
@@ -367,6 +372,7 @@ public class AccountService {
         // Must stay: FileUpload -> Transaction cascade alone would miss manually-added
         // transactions (fileUpload = null, FM-23), since they aren't reachable from any
         // FileUpload's transactions list.
+        transferService.beforeDeletingAccount(id);
         List<Transaction> transactions = transactionRepository.findAllByAccount_Id(id);
         for (Transaction transaction: transactions) {
             transactionRepository.deleteById(transaction.getId());

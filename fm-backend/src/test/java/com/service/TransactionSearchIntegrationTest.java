@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @DataJpaTest
-@Import({TransactionService.class, SegmentService.class, BudgetService.class})
+@Import({TransactionService.class, SegmentService.class, BudgetService.class, TransferService.class})
 class TransactionSearchIntegrationTest {
 
     private static final YearMonth DECEMBER = YearMonth.of(2026, 12);

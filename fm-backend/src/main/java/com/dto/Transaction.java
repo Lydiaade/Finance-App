@@ -47,6 +47,21 @@ public class Transaction {
     @JsonIgnore
     private FileUpload fileUpload;
 
+    // Money moved between your own accounts: the other account. Null for everything else.
+    @ManyToOne
+    @JoinColumn(name = "transfer_account_id")
+    @JsonIgnore
+    private BankAccount transferAccount;
+
+    // The other side of the move, once both sides are known and linked.
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "linked_transaction_id")
+    @JsonIgnore
+    private Transaction linkedTransaction;
+
+    // True for a side the app added because the other account has no bank file. Null means false.
+    private Boolean addedByApp;
+
     public Transaction(String date, BankAccount account, BigDecimal amount, String category, String paid_to, String memo) {
         this.date = transformStringToDate(date);
         this.account = account;
@@ -187,6 +202,34 @@ public class Transaction {
 
     public void setMemo(String memo) {
         this.memo = memo;
+    }
+
+    public BankAccount getTransferAccount() {
+        return transferAccount;
+    }
+
+    public void setTransferAccount(BankAccount transferAccount) {
+        this.transferAccount = transferAccount;
+    }
+
+    public Transaction getLinkedTransaction() {
+        return linkedTransaction;
+    }
+
+    public void setLinkedTransaction(Transaction linkedTransaction) {
+        this.linkedTransaction = linkedTransaction;
+    }
+
+    public boolean isAddedByApp() {
+        return Boolean.TRUE.equals(addedByApp);
+    }
+
+    public void setAddedByApp(boolean addedByApp) {
+        this.addedByApp = addedByApp;
+    }
+
+    public boolean isMove() {
+        return transferAccount != null;
     }
 
     public void setFileUpload(FileUpload fileUpload) {

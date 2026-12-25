@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @DataJpaTest
-@Import({TransactionService.class, SegmentService.class, BudgetService.class, FinanceManagerService.class, AccountService.class})
+@Import({TransactionService.class, SegmentService.class, BudgetService.class, FinanceManagerService.class, AccountService.class, TransferService.class})
 class TransactionTypeIntegrationTest {
 
     private static final LocalDate OPENING_DATE = LocalDate.now().minusMonths(2).withDayOfMonth(1);

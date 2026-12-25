@@ -34,6 +34,9 @@ public class UploadService {
     private ColumnMatchService columnMatchService;
 
     @Autowired
+    private TransferService transferService;
+
+    @Autowired
     private FileUploadRepository fileUploadRepository;
 
     @Autowired
@@ -69,12 +72,17 @@ public class UploadService {
         Map<String, Integer> existingCounts = countExistingTransactions(bankAccount, parsed.rows());
         List<Transaction> newTransactions = new ArrayList<>();
         List<DuplicateRowResponse> duplicates = new ArrayList<>();
+        Set<Integer> claimedMoves = new HashSet<>();
         for (CsvParseResult.ParsedRow row : parsed.rows()) {
             Transaction transaction = row.transaction();
             String key = duplicateKey(transaction);
             int remainingMatches = existingCounts.getOrDefault(key, 0);
-            if (remainingMatches > 0) {
-                existingCounts.put(key, remainingMatches - 1);
+            // A move you typed in, or the app added, is matched on amount and date instead, because
+            // its payee and note won't be the bank's.
+            boolean knownMove = remainingMatches == 0
+                    && transferService.claimKnownSide(bankAccount, transaction, claimedMoves).isPresent();
+            if (remainingMatches > 0 || knownMove) {
+                existingCounts.computeIfPresent(key, (k, count) -> count - 1);
                 duplicates.add(new DuplicateRowResponse(row.rowNumber(), transaction.getDate(), transaction.getAmount(),
                         transaction.getCategory(), transaction.getPaid_to(), transaction.getMemo()));
             } else {
@@ -89,6 +97,7 @@ public class UploadService {
         fileUpload.setTransactions(newTransactions);
         fileUpload.setFailedTransactions(parsed.skippedRows().size() + duplicates.size());
         fileUploadRepository.save(fileUpload);
+        transferService.connectImported(newTransactions);
         columnMatchService.saveIfNew(match);
 
         return new UploadResultResponse(fileUpload.fileInfoResponseMapper(), duplicates, parsed.skippedRows());
@@ -113,8 +122,13 @@ public class UploadService {
     }
 
 
+    // Undoing an import unlinks its moves first (see TransferService.beforeDeleting).
+    @Transactional
     public void deleteFile(long id) {
-        fileUploadRepository.deleteById(id);
+        fileUploadRepository.findById(id).ifPresent(upload -> {
+            transferService.beforeDeleting(upload.getTransactions());
+            fileUploadRepository.delete(upload);
+        });
     }
 
     public FileUpload getFile(long id) throws FileNotFoundException {

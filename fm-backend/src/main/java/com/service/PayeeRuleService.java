@@ -1,5 +1,6 @@
 package com.service;
 
+import com.dto.BankAccount;
 import com.dto.PayeeMatchType;
 import com.dto.PayeeSegmentRule;
 import com.dto.Segment;
@@ -10,6 +11,7 @@ import com.dto.response.NewPayeeRuleResponse;
 import com.dto.response.PayeeRulePreviewResponse;
 import com.dto.response.PayeeRuleResponse;
 import com.helper.PayeeRuleMatcher;
+import com.repository.AccountRepository;
 import com.repository.PayeeSegmentRuleRepository;
 import com.repository.SegmentRepository;
 import com.repository.TransactionRepository;
@@ -41,6 +43,12 @@ public class PayeeRuleService {
     @Autowired
     private TransactionRepository transactionRepository;
 
+    @Autowired
+    private AccountRepository accountRepository;
+
+    @Autowired
+    private TransferService transferService;
+
     // Every rule, exact and contains, sorted by pattern, with how many transactions each one covers.
     @Transactional(readOnly = true)
     public List<PayeeRuleResponse> getRules() {
@@ -62,7 +70,8 @@ public class PayeeRuleService {
         String pattern = rule.getMatchType() == PayeeMatchType.CONTAINS
                 ? validatePattern(request.pattern())
                 : validateExactPayee(request.pattern());
-        Segment segment = findSegment(request.segment());
+        BankAccount moveTo = request.transferAccountId() == null ? null : findAccount(request.transferAccountId());
+        Segment segment = moveTo == null ? findSegment(request.segment()) : null;
 
         for (PayeeSegmentRule other : payeeSegmentRuleRepository.findAllByMatchType(rule.getMatchType())) {
             boolean samePattern = rule.getMatchType() == PayeeMatchType.CONTAINS
@@ -82,7 +91,8 @@ public class PayeeRuleService {
         }
 
         rule.setPaid_to(pattern);
-        rule.setSegment(segment.getName());
+        rule.setSegment(segment == null ? UNDEFINED_SEGMENT_NAME : segment.getName());
+        rule.setTransferAccount(moveTo);
         rule = payeeSegmentRuleRepository.save(rule);
         return PayeeRuleResponse.from(rule, countTimesUsed(payeeSegmentRuleRepository.findAll()).getOrDefault(id, 0));
     }
@@ -96,7 +106,9 @@ public class PayeeRuleService {
     @Transactional
     public NewPayeeRuleResponse createContainsRule(NewPayeeRuleRequest request) {
         String pattern = validatePattern(request.pattern());
-        Segment segment = findSegment(request.segment());
+        BankAccount moveTo = request.transferAccountId() == null ? null : findAccount(request.transferAccountId());
+        Segment segment = moveTo == null ? findSegment(request.segment()) : null;
+        String segmentName = segment == null ? UNDEFINED_SEGMENT_NAME : segment.getName();
 
         PayeeSegmentRule rule = null;
         for (PayeeSegmentRule existing : payeeSegmentRuleRepository.findAllByMatchType(PayeeMatchType.CONTAINS)) {
@@ -105,20 +117,28 @@ public class PayeeRuleService {
             }
         }
         if (rule == null) {
-            rule = new PayeeSegmentRule(pattern, segment.getName(), PayeeMatchType.CONTAINS);
+            rule = new PayeeSegmentRule(pattern, segmentName, PayeeMatchType.CONTAINS);
         }
-        rule.setSegment(segment.getName());
+        rule.setSegment(segmentName);
+        rule.setTransferAccount(moveTo);
         rule = payeeSegmentRuleRepository.save(rule);
 
         int updatedCount = 0;
         if (request.applyToUncategorised()) {
             List<Transaction> matches = findUncategorisedMatches(pattern);
             for (Transaction transaction : matches) {
-                transaction.setSegment(segment.getName());
-                SegmentTypeRule.apply(transaction, null, segment);
+                if (moveTo != null) {
+                    if (transaction.getAccount().getId() == moveTo.getId()) {
+                        continue;
+                    }
+                    transferService.moveTo(transaction, moveTo);
+                } else {
+                    transaction.setSegment(segment.getName());
+                    SegmentTypeRule.apply(transaction, null, segment);
+                    transactionRepository.save(transaction);
+                }
+                updatedCount++;
             }
-            transactionRepository.saveAll(matches);
-            updatedCount = matches.size();
         }
         return new NewPayeeRuleResponse(PayeeRuleResponse.from(rule), updatedCount);
     }
@@ -134,10 +154,16 @@ public class PayeeRuleService {
         Map<Integer, Integer> timesUsed = new HashMap<>();
         for (Transaction transaction : transactionRepository.findAll()) {
             PayeeRuleMatcher.findSegmentRule(rules, transaction.getPaid_to())
-                    .filter(rule -> rule.getSegment().equalsIgnoreCase(transaction.getSegment()))
+                    .filter(rule -> rule.getTransferAccount() != null
+                            ? transaction.getTransferAccount() != null && transaction.getTransferAccount().getId() == rule.getTransferAccount().getId()
+                            : !transaction.isMove() && rule.getSegment().equalsIgnoreCase(transaction.getSegment()))
                     .ifPresent(rule -> timesUsed.merge(rule.getId(), 1, Integer::sum));
         }
         return timesUsed;
+    }
+
+    private BankAccount findAccount(int id) {
+        return accountRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Choose an existing account"));
     }
 
     private Segment findSegment(String name) {
@@ -166,7 +192,7 @@ public class PayeeRuleService {
     private List<Transaction> findUncategorisedMatches(String pattern) {
         List<Transaction> matches = new ArrayList<>();
         for (Transaction transaction : transactionRepository.findAllBySegment(UNDEFINED_SEGMENT_NAME)) {
-            if (PayeeRuleMatcher.matches(pattern, transaction.getPaid_to())) {
+            if (!transaction.isMove() && PayeeRuleMatcher.matches(pattern, transaction.getPaid_to())) {
                 matches.add(transaction);
             }
         }

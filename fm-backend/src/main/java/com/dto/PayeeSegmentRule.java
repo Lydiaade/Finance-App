@@ -33,6 +33,11 @@ public class PayeeSegmentRule {
     @Enumerated(EnumType.STRING)
     private PayeeMatchType matchType;
 
+    // Set when the payee's payments are moves to one of your accounts; segment is then "Undefined".
+    @ManyToOne
+    @JoinColumn(name = "transfer_account_id")
+    private BankAccount transferAccount;
+
     public PayeeSegmentRule() {
     }
 
@@ -49,6 +54,14 @@ public class PayeeSegmentRule {
 
     public PayeeMatchType getMatchType() {
         return matchType == null ? PayeeMatchType.EXACT : matchType;
+    }
+
+    public BankAccount getTransferAccount() {
+        return transferAccount;
+    }
+
+    public void setTransferAccount(BankAccount transferAccount) {
+        this.transferAccount = transferAccount;
     }
 
     public int getId() {

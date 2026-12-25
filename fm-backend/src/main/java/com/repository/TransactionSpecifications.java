@@ -50,9 +50,12 @@ public class TransactionSpecifications {
             return null;
         }
         return (root, query, criteriaBuilder) -> {
-            Predicate isUncategorised = criteriaBuilder.or(
-                    criteriaBuilder.isNull(root.get("segment")),
-                    criteriaBuilder.equal(criteriaBuilder.lower(root.get("segment")), UNDEFINED_SEGMENT_NAME));
+            // A move between your accounts has no segment but isn't waiting to be categorised.
+            Predicate isUncategorised = criteriaBuilder.and(
+                    criteriaBuilder.isNull(root.get("transferAccount")),
+                    criteriaBuilder.or(
+                            criteriaBuilder.isNull(root.get("segment")),
+                            criteriaBuilder.equal(criteriaBuilder.lower(root.get("segment")), UNDEFINED_SEGMENT_NAME)));
             return uncategorised ? isUncategorised : criteriaBuilder.not(isUncategorised);
         };
     }

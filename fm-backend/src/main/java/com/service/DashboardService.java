@@ -85,6 +85,15 @@ public class DashboardService {
 
         for (Transaction transaction : transactionRepository.findAllWithAccountByDateBetween(from, month.atEndOfMonth())) {
             YearMonth transactionMonth = YearMonth.from(transaction.getDate());
+            // A move between your accounts counts by the two account types, has no segment and
+            // isn't waiting to be categorised.
+            if (transaction.isMove()) {
+                BigDecimal saved = MoveRules.saved(transaction);
+                if (transactionMonth.equals(month) && saved.signum() != 0) {
+                    totals.merge(Bucket.SAVED, saved, BigDecimal::add);
+                }
+                continue;
+            }
             Optional<Contribution> contribution = classify(transaction, segmentsByName);
             if (contribution.isPresent() && contribution.get().bucket() != Bucket.TAKE_HOME
                     && contribution.get().bucket() != Bucket.OTHER_INCOME) {

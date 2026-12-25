@@ -54,6 +54,19 @@ public interface TransactionRepository extends JpaRepository<Transaction, Intege
     // Segment names match ignoring case everywhere segments are managed, as on the dashboard.
     long countBySegmentIgnoreCase(String segment);
 
+    List<Transaction> findAllByTransferAccount_Id(int accountId);
+
+    List<Transaction> findAllByAccount_IdAndDateBetweenAndLinkedTransactionIsNull(int accountId, LocalDate from, LocalDate to);
+
+    // Moves into this account whose side here isn't known yet.
+    List<Transaction> findAllByTransferAccount_IdAndLinkedTransactionIsNullAndDateBetween(int accountId, LocalDate from, LocalDate to);
+
+    // Moves typed in or added by the app on this account, which a bank file may bring in again.
+    List<Transaction> findAllByAccount_IdAndTransferAccountIsNotNullAndFileUploadIsNullAndDateBetween(int accountId, LocalDate from, LocalDate to);
+
+    // Transactions not yet part of a move, for suggesting pairs.
+    List<Transaction> findAllByTransferAccountIsNull();
+
     // Each segment name (lower case) with its number of transactions.
     @Query("SELECT LOWER(t.segment), COUNT(t) FROM Transaction t GROUP BY LOWER(t.segment)")
     List<Object[]> countBySegmentName();

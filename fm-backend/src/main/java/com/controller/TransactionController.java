@@ -1,23 +1,28 @@
 package com.controller;
 
 import com.dto.Transaction;
+import com.dto.request.NewMoveRequest;
 import com.dto.request.NewTransactionRequest;
+import com.dto.request.SetTransferAccountRequest;
+import com.dto.request.TransferPairRequest;
 import com.dto.request.UpdateTransactionSegmentRequest;
 import com.dto.request.UpdateTransactionTypeRequest;
 import com.dto.response.SegmentPreviewResponse;
 import com.dto.response.TransactionResponse;
+import com.dto.response.TransferSuggestionResponse;
 import com.dto.response.UpdateTransactionSegmentResponse;
 import com.service.TransactionService;
+import com.service.TransferService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.io.FileNotFoundException;
 import java.time.YearMonth;
-import org.springframework.format.annotation.DateTimeFormat;
 import java.util.List;
 
 @CrossOrigin(origins = "http://localhost:3000")
@@ -29,6 +34,9 @@ public class TransactionController {
 
     @Autowired
     private TransactionService transactionService;
+
+    @Autowired
+    private TransferService transferService;
 
     @GetMapping
     public ResponseEntity<List<Transaction>> getTransactions() {
@@ -51,6 +59,50 @@ public class TransactionController {
                     HttpStatus.OK);
         } catch (IllegalArgumentException e) {
             return new ResponseEntity<>(e.getMessage(), HttpStatus.BAD_REQUEST);
+        }
+    }
+
+    // Money moved between two of your accounts: both sides, linked.
+    @PostMapping("/move")
+    public ResponseEntity<?> createMove(@RequestBody NewMoveRequest request) {
+        return respond(() -> transferService.createMove(request), HttpStatus.CREATED);
+    }
+
+    // Makes one transaction a move to or from another account; accountId null undoes that.
+    @PutMapping("/transaction/{id}/move")
+    public ResponseEntity<?> setTransferAccount(@PathVariable("id") int id, @RequestBody SetTransferAccountRequest request) {
+        return respond(() -> transferService.setTransferAccount(id, request), HttpStatus.OK);
+    }
+
+    @GetMapping("/moves/suggestions")
+    public ResponseEntity<List<TransferSuggestionResponse>> getMoveSuggestions() {
+        return new ResponseEntity<>(transferService.getSuggestions(), HttpStatus.OK);
+    }
+
+    @PostMapping("/moves/link")
+    public ResponseEntity<?> linkMove(@RequestBody TransferPairRequest request) {
+        return respond(() -> transferService.linkPair(request), HttpStatus.OK);
+    }
+
+    @PostMapping("/moves/dismiss")
+    public ResponseEntity<?> dismissMove(@RequestBody TransferPairRequest request) {
+        return respond(() -> {
+            transferService.dismissPair(request);
+            return null;
+        }, HttpStatus.NO_CONTENT);
+    }
+
+    private interface TransferAction {
+        Object run() throws FileNotFoundException;
+    }
+
+    private ResponseEntity<?> respond(TransferAction action, HttpStatus success) {
+        try {
+            return new ResponseEntity<>(action.run(), success);
+        } catch (IllegalArgumentException e) {
+            return new ResponseEntity<>(e.getMessage(), HttpStatus.BAD_REQUEST);
+        } catch (FileNotFoundException e) {
+            return new ResponseEntity<>(e.getMessage(), HttpStatus.NOT_FOUND);
         }
     }
 
