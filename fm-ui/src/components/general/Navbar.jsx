@@ -4,7 +4,11 @@ const SECTIONS = [
   {
     label: "Overview",
     to: "/",
-    matches: (path) => path === "/" || path === "/month" || path === "/budgets",
+    matches: (path) =>
+      path === "/" ||
+      path === "/month" ||
+      path === "/year" ||
+      path === "/budgets",
   },
   {
     label: "Transactions",

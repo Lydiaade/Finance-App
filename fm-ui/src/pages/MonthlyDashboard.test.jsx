@@ -165,6 +165,21 @@ test("this month leads with what's left to spend, and a finished month with what
   ).not.toBeInTheDocument();
 });
 
+test("the Month and Year tabs are at the top, with Month chosen", async () => {
+  setupFetchMock();
+  await renderPage();
+
+  const tabs = screen.getByRole("navigation", { name: "Overview" });
+  expect(within(tabs).getByRole("link", { name: "Month" })).toHaveAttribute(
+    "aria-current",
+    "page"
+  );
+  expect(within(tabs).getByRole("link", { name: "Year" })).toHaveAttribute(
+    "href",
+    "/year"
+  );
+});
+
 test("the budget table shows spending segments only", async () => {
   setupFetchMock();
   await renderPage();

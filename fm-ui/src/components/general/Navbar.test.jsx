@@ -29,6 +29,7 @@ test.each([
   ["/month", "Overview"],
   ["/", "Overview"],
   ["/budgets", "Overview"],
+  ["/year", "Overview"],
   ["/transactions", "Transactions"],
   ["/import", "Transactions"],
   ["/uploadHistory", "Transactions"],
