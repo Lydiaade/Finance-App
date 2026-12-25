@@ -1,7 +1,6 @@
 package com.controller;
 
 import com.dto.request.IsaAllowanceRequest;
-import com.dto.response.IsaAllowanceResponse;
 import com.service.IsaService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -18,8 +17,12 @@ public class IsaController {
 
     // taxYear is the year the tax year starts in (2026 for 2026/27); this tax year if left out.
     @GetMapping("/allowance")
-    public ResponseEntity<IsaAllowanceResponse> getAllowance(@RequestParam(value = "taxYear", required = false) Integer taxYear) {
-        return new ResponseEntity<>(isaService.getAllowance(taxYear), HttpStatus.OK);
+    public ResponseEntity<?> getAllowance(@RequestParam(value = "taxYear", required = false) Integer taxYear) {
+        try {
+            return new ResponseEntity<>(isaService.getAllowance(taxYear), HttpStatus.OK);
+        } catch (IllegalArgumentException e) {
+            return new ResponseEntity<>(e.getMessage(), HttpStatus.BAD_REQUEST);
+        }
     }
 
     @PutMapping("/allowance/{taxYear}")

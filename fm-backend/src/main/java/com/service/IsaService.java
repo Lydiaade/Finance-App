@@ -18,6 +18,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.MonthDay;
+import java.time.ZoneId;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -25,13 +26,15 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 // The ISA allowance (rule 7): new money paid in during a tax year, 6 April to 5 April. Money counts
-// when it moves out of an account that doesn't hold savings in a segment marked as counting
-// towards the ISA allowance. Transfers between ISAs and growth stay inside accounts that hold
-// savings, so they don't count; money taken back out doesn't give allowance back.
+// when it moves out of any account except an ISA in a segment marked as counting towards the ISA
+// allowance, so money from savings or investments counts as new money. Transfers between ISAs
+// leave an ISA, and growth comes into one, so neither counts; money taken back out doesn't give
+// allowance back.
 @Service
 public class IsaService {
 
     private static final MonthDay TAX_YEAR_START = MonthDay.of(4, 6);
+    private static final ZoneId UK = ZoneId.of("Europe/London");
     private static final BigDecimal MAXIMUM_ALLOWANCE = new BigDecimal("1000000");
 
     @Autowired
@@ -49,7 +52,8 @@ public class IsaService {
 
     @Transactional(readOnly = true)
     public IsaAllowanceResponse getAllowance(Integer startYear) {
-        int year = startYear == null ? taxYearStarting(LocalDate.now()) : startYear;
+        int year = startYear == null ? taxYearStarting(LocalDate.now(UK)) : startYear;
+        checkYear(year);
         LocalDate start = TAX_YEAR_START.atYear(year);
         LocalDate end = TAX_YEAR_START.atYear(year + 1).minusDays(1);
 
@@ -63,11 +67,10 @@ public class IsaService {
         BigDecimal paidIn = BigDecimal.ZERO;
         if (!countingKeys.isEmpty()) {
             for (Transaction transaction : transactionRepository.findAll(TransactionSpecifications.dateBetween(start, end))) {
-                BankAccountType type = transaction.getAccount().getAccountType();
-                boolean fromEverydayMoney = type == null || !type.holdsSavings();
+                boolean fromAnIsa = transaction.getAccount().getAccountType() == BankAccountType.ISA;
                 boolean counts = transaction.getSegment() != null
                         && countingKeys.contains(transaction.getSegment().toLowerCase(Locale.ROOT));
-                if (fromEverydayMoney && counts && transaction.getAmount().signum() < 0) {
+                if (!fromAnIsa && counts && transaction.getAmount().signum() < 0) {
                     paidIn = paidIn.subtract(transaction.getAmount());
                 }
             }
@@ -82,9 +85,7 @@ public class IsaService {
 
     @Transactional
     public IsaAllowanceResponse setAllowance(int startYear, IsaAllowanceRequest request) {
-        if (startYear < 2000 || startYear > 2100) {
-            throw new IllegalArgumentException("Choose a tax year between 2000 and 2100");
-        }
+        checkYear(startYear);
         if (request.amount() == null || request.amount().signum() < 0) {
             throw new IllegalArgumentException("The allowance must be £0 or more");
         }
@@ -97,6 +98,12 @@ public class IsaService {
         allowance.setAmount(amount);
         isaAllowanceRepository.save(allowance);
         return getAllowance(startYear);
+    }
+
+    private void checkYear(int startYear) {
+        if (startYear < 2000 || startYear > 2100) {
+            throw new IllegalArgumentException("Choose a tax year between 2000 and 2100");
+        }
     }
 
     private String label(int year) {

@@ -109,6 +109,16 @@ class IsaAllowanceIntegrationTest {
     }
 
     @Test
+    void moneyFromSavingsInvestmentsOrACardIntoAnIsaIsNewMoney() {
+        add(account("Easy access", BankAccountType.SAVINGS), "2026-05-01", "-5000.00", "ISA");
+        add(account("General investments", BankAccountType.INVESTMENTS), "2026-05-02", "-1000.00", "ISA");
+        add(account("Card", BankAccountType.CREDIT_CARD), "2026-05-03", "-100.00", "ISA");
+        add(account("Untyped", null), "2026-05-04", "-10.00", "ISA");
+
+        assertMoney("6110.00", isaService.getAllowance(2026).paidIn());
+    }
+
+    @Test
     void moneyTakenBackOutDoesntGiveAllowanceBack() {
         add(current, "2026-05-01", "-2000.00", "ISA");
         add(current, "2026-06-01", "500.00", "ISA");
@@ -143,6 +153,7 @@ class IsaAllowanceIntegrationTest {
         assertThrows(IllegalArgumentException.class, () -> isaService.setAllowance(2026, new IsaAllowanceRequest(new BigDecimal("-1"))));
         assertThrows(IllegalArgumentException.class, () -> isaService.setAllowance(2026, new IsaAllowanceRequest(new BigDecimal("2000000"))));
         assertThrows(IllegalArgumentException.class, () -> isaService.setAllowance(1999, new IsaAllowanceRequest(new BigDecimal("20000"))));
+        assertThrows(IllegalArgumentException.class, () -> isaService.getAllowance(999999999));
     }
 
     @Test

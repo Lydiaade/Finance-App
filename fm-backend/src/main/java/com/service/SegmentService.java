@@ -287,6 +287,11 @@ public class SegmentService {
         payeeSegmentRuleRepository.saveAll(rules);
 
         budgetService.mergeBudgets(source, target);
+        // The merged transactions still count towards the ISA allowance if they did before.
+        if (source.isCountsTowardsIsa() && !target.isCountsTowardsIsa()) {
+            target.setCountsTowardsIsa(true);
+            segmentRepository.save(target);
+        }
         segmentRepository.delete(source);
         return new MergeSegmentResponse(target, transactions.size(), rules.size());
     }
