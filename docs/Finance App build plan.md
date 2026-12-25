@@ -15,7 +15,7 @@
 | 5 | Segment roles | Backend | Medium | Done (#45) |
 | 6 | Merge, archive and groups | Both | Medium | Done (#46) |
 | 7 | Segments and payee rules screens | Both | Medium | Done (#52) |
-| 8 | Flexible accounts | Backend | Medium | In review |
+| 8 | Flexible accounts | Backend | Medium | In review (#53) |
 | 9 | Accounts screens | Both | Medium | Not started |
 | 10 | Column matching | Both | Large | Not started |
 | 11 | Dated balances and net worth | Both | Medium | Not started |
