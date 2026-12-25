@@ -21,7 +21,7 @@
 | 11 | Dated balances and net worth | Both | Medium | Done (#56) |
 | 12 | ISA allowance | Both | Small | Done (#57) |
 | 17 | Linked transfers | Both, with a separate review | Medium | Done (#60) |
-| 13 | Overview tabs and month insights | Both | Medium | In review |
+| 13 | Overview tabs and month insights | Both | Medium | In review (#61) |
 | 14 | Year view | Both | Medium | Not started |
 | 15 | Payslips and tax rates | Both, with a separate review | Large | Later |
 | 16 | Tax view | Both | Medium | Later |
