@@ -17,7 +17,7 @@
 | 7 | Segments and payee rules screens | Both | Medium | Done (#52) |
 | 8 | Flexible accounts | Backend | Medium | Done (#53) |
 | 9 | Accounts screens | Both | Medium | Done (#54) |
-| 10 | Column matching | Both | Large | In review |
+| 10 | Column matching | Both | Large | In review (#55) |
 | 11 | Dated balances and net worth | Both | Medium | Not started |
 | 12 | ISA allowance | Both | Small | Not started |
 
