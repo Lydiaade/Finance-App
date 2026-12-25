@@ -53,7 +53,8 @@ Moves to savings and card payments should be typed Transfer; the monthly review 
 3. **Saved** is money moved into savings and investments, minus money moved back out.
 4. **Left over** is available income, minus spending, minus saved.
 5. **Savings rate** is saved divided by take-home pay. Pension payments are left out because they come out before take-home pay.
-6. **Net worth** is all account, investment and pension balances, minus debts.
+6. **Net worth** is all account, investment and pension balances, minus debts. Card and loan balances are what's owed, so they count as negative; a loan always does, even if entered without the minus. Net worth is the Accounts screen's balances added up, so it equals the group totals.
+   - **An account's balance** is worked out from its latest dated balance (the one entered when it was added, or one entered since with Update balance), plus the transactions after that date. A balance on a date is the balance at the end of that day, so that day's transactions are already in it. Earlier balances are kept as a history.
 7. **ISA allowance used** counts new money paid into every ISA. Growth and transfers between ISAs don’t count.
 8. **A tax year** runs from 6 April to 5 April. The monthly view uses calendar months, April to March.
 9. **Limits and rates** are stored by tax year, never fixed in the code.

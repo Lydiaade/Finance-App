@@ -27,7 +27,21 @@ function summary(id, name, accountType, balance, extra = {}) {
 }
 
 function renderPage(accounts, status = 200) {
-  global.fetch = jest.fn(() => response(status, accounts));
+  global.fetch = jest.fn((url) => {
+    if (url.endsWith("/accounts/net-worth")) {
+      const total = Array.isArray(accounts)
+        ? accounts.reduce(
+            (sum, account) => sum + Math.round(account.balance * 100),
+            0
+          ) / 100
+        : 0;
+      return response(status, {
+        netWorth: total,
+        accountCount: accounts.length,
+      });
+    }
+    return response(status, accounts);
+  });
   render(
     <MemoryRouter>
       <Accounts />
@@ -74,7 +88,26 @@ test("accounts are grouped by type, each group with its total", async () => {
   expect(
     screen.queryByRole("region", { name: "Investments and pensions" })
   ).not.toBeInTheDocument();
-  expect(screen.queryByText(/Net worth/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/ISA allowance/)).not.toBeInTheDocument();
+});
+
+test("net worth is shown and equals the group totals added up", async () => {
+  renderPage([
+    summary(1, "Everyday account", "CURRENT", 1842.16),
+    summary(2, "Credit card", "CREDIT_CARD", -312.4),
+    summary(3, "Cash ISA", "ISA", 4200),
+    summary(4, "Workplace pension", "PENSION", 12300),
+    summary(5, "Student loan", "LOAN", -24100),
+  ]);
+
+  const netWorth = await screen.findByRole("region", { name: "Net worth" });
+  expect(within(netWorth).getByText("-£6,070.24")).toBeInTheDocument();
+  const groupTotals = [
+    ...document.querySelectorAll(".account-group-total"),
+  ].map((total) => Number(total.textContent.replace(/[£,]/g, "")));
+  expect(
+    groupTotals.reduce((sum, total) => sum + Math.round(total * 100), 0) / 100
+  ).toBe(-6070.24);
 });
 
 test("an account with no bank or dates just shows its name", async () => {

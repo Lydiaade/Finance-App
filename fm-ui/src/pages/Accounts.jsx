@@ -5,6 +5,7 @@ import {
   ACCOUNT_GROUPS,
   accountGroup,
   fetchAccountSummaries,
+  fetchNetWorth,
 } from "../helpers/accounts";
 import { formatMoney } from "../helpers/utils";
 import "./Accounts.css";
@@ -33,12 +34,16 @@ function accountDetail(account) {
 
 function Accounts() {
   const [accounts, setAccounts] = useState(null);
+  const [netWorth, setNetWorth] = useState(null);
   const [error, setError] = useState("");
 
   const load = useCallback(() => {
     setError("");
-    fetchAccountSummaries()
-      .then(setAccounts)
+    Promise.all([fetchAccountSummaries(), fetchNetWorth()])
+      .then(([summaries, worth]) => {
+        setAccounts(summaries);
+        setNetWorth(worth.netWorth);
+      })
       .catch((err) => setError(err.message));
   }, []);
 
@@ -79,6 +84,15 @@ function Accounts() {
           role="status"
           aria-label="Loading accounts"
         />
+      )}
+      {accounts !== null && accounts.length > 0 && netWorth !== null && (
+        <section className="net-worth mb-4" aria-label="Net worth">
+          <div className="text-muted">Net worth</div>
+          <div className="account-balance">{formatMoney(netWorth)}</div>
+          <div className="text-muted small">
+            Everything you have, minus loans and card balances.
+          </div>
+        </section>
       )}
       {accounts !== null && accounts.length === 0 && (
         <section className="fm-card">

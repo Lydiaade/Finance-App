@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Alert, Button, Spinner } from "react-bootstrap";
 import { Link, useParams } from "react-router-dom";
+import BalanceHistory from "../components/BalanceHistory";
 import { fetchAccountMonth, fetchAccountSummaries } from "../helpers/accounts";
 import { thisMonthIso } from "../helpers/budgets";
 import { searchTransactions } from "../helpers/transactions";
@@ -125,6 +126,12 @@ function Account() {
               </div>
             )}
           </section>
+
+          <BalanceHistory
+            accountId={id}
+            accountType={account.accountType}
+            onChanged={load}
+          />
 
           {month && (
             <section

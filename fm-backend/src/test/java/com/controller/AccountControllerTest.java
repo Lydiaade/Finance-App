@@ -1,6 +1,9 @@
 package com.controller;
 
+import com.dto.AccountBalance;
 import com.dto.BankAccount;
+import com.dto.request.RecordBalanceRequest;
+import com.dto.response.NetWorthResponse;
 import com.dto.ColumnMatch;
 import com.dto.request.ColumnMatchRequest;
 import com.dto.BankAccountType;
@@ -463,5 +466,38 @@ class AccountControllerTest {
         mockMvc.perform(put("/accounts/account/1/column-match").contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().string("Choose the date column"));
+    }
+
+    @Test
+    void returnsNetWorth() throws Exception {
+        when(accountService.getNetWorth()).thenReturn(new NetWorthResponse(new BigDecimal("8499.76"), 7));
+
+        mockMvc.perform(get("/accounts/net-worth"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.netWorth").value(8499.76));
+    }
+
+    @Test
+    void recordingABalanceReturns201Or400() throws Exception {
+        when(accountService.recordBalance(eq(1), eq(new RecordBalanceRequest(new BigDecimal("12300.00"), LocalDate.of(2026, 12, 1)))))
+                .thenReturn(new AccountBalance(null, new BigDecimal("12300.00"), LocalDate.of(2026, 12, 1)));
+        when(accountService.recordBalance(eq(1), eq(new RecordBalanceRequest(null, null))))
+                .thenThrow(new IllegalArgumentException("Enter the balance, or 0"));
+
+        mockMvc.perform(post("/accounts/account/1/balances").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"balance\": 12300.00, \"balanceDate\": \"2026-12-01\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.balanceDate").value("2026-12-01"));
+        mockMvc.perform(post("/accounts/account/1/balances").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string("Enter the balance, or 0"));
+    }
+
+    @Test
+    void deletingAMissingBalanceReturns404() throws Exception {
+        doThrow(new FileNotFoundException("This balance does not exist")).when(accountService).deleteBalance(1, 5);
+
+        mockMvc.perform(delete("/accounts/account/1/balances/5")).andExpect(status().isNotFound());
+        mockMvc.perform(delete("/accounts/account/1/balances/6")).andExpect(status().isNoContent());
     }
 }

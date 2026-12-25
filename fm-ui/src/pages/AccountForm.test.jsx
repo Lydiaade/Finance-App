@@ -77,8 +77,8 @@ test("adding a credit card needs no sort code and opens the new account", async 
     target: { value: "My bank" },
   });
   fireEvent.click(screen.getByLabelText("Credit card"));
-  fireEvent.change(screen.getByLabelText("Balance today (£)"), {
-    target: { value: "-12.50" },
+  fireEvent.change(screen.getByLabelText("Amount you owe (£)"), {
+    target: { value: "12.50" },
   });
   await save("Add account");
 
@@ -171,23 +171,14 @@ test("editing fills in the account and renaming saves only the details", async (
   expect(screen.getByText("Account page")).toBeInTheDocument();
 });
 
-test("changing the balance when editing saves it too", async () => {
+test("editing leaves the balance to Update balance, so its history is kept", async () => {
   mockFetch();
   await renderForm("/accounts/1/edit");
 
-  fireEvent.change(screen.getByLabelText("Balance (£)"), {
-    target: { value: "1500.25" },
-  });
-  fireEvent.change(screen.getByLabelText("Date"), {
-    target: { value: "2026-12-01" },
-  });
-  await save("Save changes");
-
-  expect(requests[1]).toEqual({
-    method: "PATCH",
-    path: "/accounts/account/1/balance",
-    body: { currentBalance: 1500.25, currentBalanceDate: "2026-12-01" },
-  });
+  expect(screen.queryByLabelText("Balance today (£)")).not.toBeInTheDocument();
+  expect(
+    screen.getByText(/use Update balance on the account/)
+  ).toBeInTheDocument();
 });
 
 test("deleting an account asks first", async () => {

@@ -3,6 +3,7 @@ package com.service;
 import com.dto.BankAccount;
 import com.dto.Transaction;
 import com.dto.response.AccountBalanceResponse;
+import com.repository.AccountBalanceRepository;
 import com.repository.AccountRepository;
 import com.repository.TransactionRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -49,6 +50,9 @@ public class AccountServiceTest {
 
     @Mock
     private FinanceManagerService financeManagerService;
+
+    @Mock
+    private AccountBalanceRepository accountBalanceRepository;
 
     @BeforeEach
     void setUp() {
@@ -225,7 +229,9 @@ public class AccountServiceTest {
         LocalDate openingDate = LocalDate.of(2026, 1, 1);
         BankAccount account = new BankAccount("Account Name", "SORT NUMBER", "ACCOUNT NUMBER", new BigDecimal(3000), openingDate);
         when(accountRepository.findById(1)).thenReturn(Optional.of(account));
-        when(financeManagerService.calculateAccountBalance(account)).thenReturn(new BigDecimal(6000));
+        BalanceAnchor anchor = new BalanceAnchor(new BigDecimal(3000), openingDate);
+        when(financeManagerService.anchorFor(account)).thenReturn(anchor);
+        when(financeManagerService.calculateAccountBalance(account, anchor)).thenReturn(new BigDecimal(6000));
 
         AccountBalanceResponse response = service.getAccountBalance(1);
 

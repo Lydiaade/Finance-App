@@ -46,6 +46,7 @@ function mockFetch({
   searches = [];
   global.fetch = jest.fn((url) => {
     if (url.endsWith("/accounts/summary")) return response(200, summaries);
+    if (url.endsWith("/balances")) return response(200, []);
     if (url.includes("/month?month=")) {
       return response(200, {
         month: "2026-12",

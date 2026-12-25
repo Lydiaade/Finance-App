@@ -1,5 +1,6 @@
 package com.service;
 
+import com.dto.AccountBalance;
 import com.dto.BankAccount;
 import com.dto.BankAccountType;
 import com.dto.SegmentRole;
@@ -8,11 +9,14 @@ import com.dto.FileUpload;
 import com.dto.MonthlyTransactionTotal;
 import com.dto.Transaction;
 import com.dto.request.NewBankAccountRequest;
+import com.dto.request.RecordBalanceRequest;
 import com.dto.request.UpdateAccountRequest;
 import com.dto.response.AccountBalanceResponse;
 import com.dto.response.AccountMonthResponse;
 import com.dto.response.AccountSummaryResponse;
+import com.dto.response.NetWorthResponse;
 import com.repository.AccountRepository;
+import com.repository.AccountBalanceRepository;
 import com.repository.ColumnMatchRepository;
 import com.repository.FileUploadRepository;
 import com.repository.SegmentRepository;
@@ -29,6 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.io.FileNotFoundException;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
@@ -46,6 +51,7 @@ import java.util.Optional;
 public class AccountService {
 
     private static final int MAXIMUM_NAME_LENGTH = 100;
+    private static final BigDecimal MAXIMUM_BALANCE = new BigDecimal("1000000000");
     private static final String DEFAULT_CURRENCY = "GBP";
     private static final List<String> BANK_SUGGESTIONS = List.of(
             "American Express", "Barclays", "Barclaycard", "Chase", "Coventry Building Society", "First Direct",
@@ -70,6 +76,9 @@ public class AccountService {
     @Autowired
     private ColumnMatchRepository columnMatchRepository;
 
+    @Autowired
+    private AccountBalanceRepository accountBalanceRepository;
+
     public List<BankAccount> getAllAccounts() {
         return accountRepository.findAll();
     }
@@ -87,17 +96,22 @@ public class AccountService {
             throw new IllegalArgumentException("Both currentBalance and currentBalanceDate are required");
         }
         BankAccount account = getAccount(id);
+        // A recorded balance on or after this date would still win, so the change would do nothing.
+        List<AccountBalance> recorded = accountBalanceRepository.findAllByAccount_IdOrderByBalanceDateDescIdDesc(id);
+        if (!recorded.isEmpty() && !recorded.get(0).getBalanceDate().isBefore(currentBalanceDate)) {
+            throw new IllegalArgumentException("A balance has been recorded on or after this date. Use Update balance instead.");
+        }
         account.setCurrentBalance(currentBalance);
         account.setCurrentBalanceDate(currentBalanceDate);
         return accountRepository.save(account);
     }
 
+    // The balance it's worked out from (opening or recorded) and the worked-out balance.
     public AccountBalanceResponse getAccountBalance(int id) throws FileNotFoundException {
         BankAccount account = getAccount(id);
-        return new AccountBalanceResponse(
-                account.getCurrentBalance(),
-                account.getCurrentBalanceDate(),
-                financeManagerService.calculateAccountBalance(account));
+        BalanceAnchor anchor = financeManagerService.anchorFor(account);
+        return new AccountBalanceResponse(anchor.amount(), anchor.date(),
+                financeManagerService.calculateAccountBalance(account, anchor));
     }
 
     public List<Transaction> getAccountTransactions(int id) {
@@ -127,18 +141,62 @@ public class AccountService {
         }
         List<AccountSummaryResponse> summaries = new ArrayList<>();
         for (BankAccount account : accountRepository.findAll(Sort.by("id"))) {
+            BalanceAnchor anchor = financeManagerService.anchorFor(account);
             summaries.add(new AccountSummaryResponse(
                     account.getId(),
                     account.getName(),
                     account.getBankName(),
                     account.getAccountType(),
                     account.isMainBankAccount(),
-                    financeManagerService.calculateAccountBalance(account),
-                    account.getCurrentBalance() == null ? BigDecimal.ZERO : account.getCurrentBalance(),
-                    account.getCurrentBalanceDate(),
+                    financeManagerService.calculateAccountBalance(account, anchor),
+                    anchor.amount(),
+                    anchor.date(),
                     lastImports.get(account.getId())));
         }
         return summaries;
+    }
+
+    // Net worth is the Accounts screen's balances added up, so it always equals the group totals.
+    @Transactional(readOnly = true)
+    public NetWorthResponse getNetWorth() {
+        List<AccountSummaryResponse> summaries = getAccountSummaries();
+        BigDecimal total = BigDecimal.ZERO;
+        for (AccountSummaryResponse summary : summaries) {
+            total = total.add(summary.balance());
+        }
+        return new NetWorthResponse(total, summaries.size());
+    }
+
+    public List<AccountBalance> getBalanceHistory(int id) throws FileNotFoundException {
+        getAccount(id);
+        return accountBalanceRepository.findAllByAccount_IdOrderByBalanceDateDescIdDesc(id);
+    }
+
+    // Adds to the account's history; earlier balances are kept.
+    @Transactional
+    public AccountBalance recordBalance(int id, RecordBalanceRequest request) throws FileNotFoundException {
+        BankAccount account = getAccount(id);
+        if (request.balance() == null) {
+            throw new IllegalArgumentException("Enter the balance, or 0");
+        }
+        if (request.balanceDate() == null) {
+            throw new IllegalArgumentException("Choose the date of the balance");
+        }
+        if (request.balanceDate().isAfter(LocalDate.now())) {
+            throw new IllegalArgumentException("The balance date can't be in the future");
+        }
+        if (request.balance().abs().compareTo(MAXIMUM_BALANCE) > 0) {
+            throw new IllegalArgumentException("That balance is too large");
+        }
+        return accountBalanceRepository.save(new AccountBalance(account, request.balance().setScale(2, RoundingMode.HALF_UP), request.balanceDate()));
+    }
+
+    @Transactional
+    public void deleteBalance(int id, int balanceId) throws FileNotFoundException {
+        AccountBalance balance = accountBalanceRepository.findById(balanceId)
+                .filter(found -> found.getAccount().getId() == id)
+                .orElseThrow(() -> new FileNotFoundException("This balance does not exist"));
+        accountBalanceRepository.delete(balance);
     }
 
     // Money moved to savings follows the monthly review's rule: a Savings-role transfer on an
@@ -316,6 +374,7 @@ public class AccountService {
         List<FileUpload> fileUploads = fileUploadRepository.findAllByBankAccount_Id(id);
         fileUploadRepository.deleteAll(fileUploads);
         columnMatchRepository.deleteAllByAccount_Id(id);
+        accountBalanceRepository.deleteAllByAccount_Id(id);
         accountRepository.deleteById(id);
     }
 

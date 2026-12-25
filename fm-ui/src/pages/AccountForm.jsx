@@ -7,8 +7,9 @@ import {
   deleteAccount,
   fetchAccount,
   fetchBankSuggestions,
+  isOwedType,
+  toStoredBalance,
   updateAccount,
-  updateAccountBalance,
 } from "../helpers/accounts";
 import "./Accounts.css";
 
@@ -38,7 +39,6 @@ function AccountForm() {
   const editing = id !== undefined;
   const navigate = useNavigate();
   const [form, setForm] = useState(editing ? null : EMPTY);
-  const [original, setOriginal] = useState(null);
   const [banks, setBanks] = useState([]);
   const [showDetails, setShowDetails] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -70,7 +70,6 @@ function AccountForm() {
           mainAccount: account.mainBankAccount,
         };
         setForm(loaded);
-        setOriginal(loaded);
         setShowDetails(Boolean(account.sortCode || account.accountNumber));
       })
       .catch((err) => setLoadError(err.message));
@@ -87,6 +86,7 @@ function AccountForm() {
   const validate = () => {
     if (!form.name.trim()) return "Give the account a name.";
     if (!form.accountType) return "Choose the type of account.";
+    if (editing) return "";
     if (form.balance === "" || Number.isNaN(Number(form.balance)))
       return "Enter the balance, or 0.";
     if (!form.balanceDate) return "Choose the date of the balance.";
@@ -113,16 +113,6 @@ function AccountForm() {
           accountNumber: form.accountNumber,
           mainAccount: form.mainAccount,
         });
-        if (
-          form.balance !== original.balance ||
-          form.balanceDate !== original.balanceDate
-        ) {
-          await updateAccountBalance(
-            id,
-            Number(form.balance),
-            form.balanceDate
-          );
-        }
       } else {
         const created = await createAccount({
           name: form.name,
@@ -130,7 +120,7 @@ function AccountForm() {
           accountType: form.accountType,
           sortCode: form.sortCode,
           accountNumber: form.accountNumber,
-          currentBalance: Number(form.balance),
+          currentBalance: toStoredBalance(form.accountType, form.balance),
           balanceDate: form.balanceDate,
           currency: "GBP",
           isMainAccount: form.mainAccount,
@@ -227,35 +217,45 @@ function AccountForm() {
               </div>
             </fieldset>
 
-            <div className="account-form-grid">
-              <Form.Group controlId="account-balance">
-                <Form.Label>
-                  {editing ? "Balance (£)" : "Balance today (£)"}
-                </Form.Label>
-                <Form.Control
-                  type="number"
-                  step="0.01"
-                  value={form.balance}
-                  onChange={update("balance")}
-                  disabled={busy}
-                  aria-describedby="account-balance-help"
-                />
-                <Form.Text id="account-balance-help">
-                  Enter what you owe as a minus.
-                  {editing &&
-                    " The balance shown is worked out from this amount on this date."}
-                </Form.Text>
-              </Form.Group>
-              <Form.Group controlId="account-balance-date">
-                <Form.Label>Date</Form.Label>
-                <Form.Control
-                  type="date"
-                  value={form.balanceDate}
-                  onChange={update("balanceDate")}
-                  disabled={busy}
-                />
-              </Form.Group>
-            </div>
+            {editing ? (
+              <p className="text-muted mb-0">
+                To change the balance, use Update balance on the account&apos;s
+                page, so earlier balances are kept.
+              </p>
+            ) : (
+              <div className="account-form-grid">
+                <Form.Group controlId="account-balance">
+                  <Form.Label>
+                    {isOwedType(form.accountType)
+                      ? "Amount you owe (£)"
+                      : "Balance today (£)"}
+                  </Form.Label>
+                  <Form.Control
+                    type="number"
+                    step="0.01"
+                    value={form.balance}
+                    onChange={update("balance")}
+                    disabled={busy}
+                    aria-describedby="account-balance-help"
+                  />
+                  <Form.Text id="account-balance-help">
+                    {isOwedType(form.accountType)
+                      ? "If it's in credit, enter it as a minus. "
+                      : "Enter an overdraft as a minus. "}
+                    The balance at the end of that day.
+                  </Form.Text>
+                </Form.Group>
+                <Form.Group controlId="account-balance-date">
+                  <Form.Label>Date</Form.Label>
+                  <Form.Control
+                    type="date"
+                    value={form.balanceDate}
+                    onChange={update("balanceDate")}
+                    disabled={busy}
+                  />
+                </Form.Group>
+              </div>
+            )}
           </section>
 
           <section className="fm-card mb-4">
