@@ -1,9 +1,12 @@
 package com.service;
 
 import com.dto.BankAccount;
+import com.dto.BankAccountType;
 import com.dto.FileUpload;
 import com.dto.MonthlyTransactionTotal;
 import com.dto.Transaction;
+import com.dto.request.NewBankAccountRequest;
+import com.dto.request.UpdateAccountRequest;
 import com.dto.response.AccountBalanceResponse;
 import com.repository.AccountRepository;
 import com.repository.FileUploadRepository;
@@ -21,14 +24,23 @@ import org.springframework.transaction.annotation.Transactional;
 import java.io.FileNotFoundException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.time.format.TextStyle;
 import java.util.ArrayList;
+import java.util.Currency;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
 @Service
 public class AccountService {
+
+    private static final int MAXIMUM_NAME_LENGTH = 100;
+    private static final String DEFAULT_CURRENCY = "GBP";
+    private static final List<String> BANK_SUGGESTIONS = List.of(
+            "American Express", "Barclays", "Barclaycard", "Chase", "Coventry Building Society", "First Direct",
+            "Halifax", "HSBC", "Lloyds", "Marcus", "Monzo", "Nationwide", "NatWest", "Nutmeg", "Santander",
+            "Starling", "Trading 212", "Vanguard");
 
     @Autowired
     private AccountRepository accountRepository;
@@ -91,8 +103,135 @@ public class AccountService {
         return annualMonthlyTransactions;
     }
 
-    public void addAccount(BankAccount account) {
-        accountRepository.save(account);
+    // Suggestions for the bank field. Any other name can be typed.
+    public List<String> getBankSuggestions() {
+        return BANK_SUGGESTIONS;
+    }
+
+    @Transactional
+    public BankAccount createAccount(NewBankAccountRequest request) {
+        BankAccount account = new BankAccount();
+        applyDetails(account, request.name(), request.accountBank(), request.accountType(),
+                request.sortCode(), request.accountNumber());
+        account.setCurrency(parseCurrency(request.currency()));
+        account.setCurrentBalance(request.currentBalance() == null ? BigDecimal.ZERO : request.currentBalance());
+        account.setCurrentBalanceDate(parseBalanceDate(request.balanceDate()));
+        account = accountRepository.save(account);
+        if (Boolean.TRUE.equals(request.isMainAccount())) {
+            makeMain(account);
+        }
+        return account;
+    }
+
+    @Transactional
+    public BankAccount updateAccount(int id, UpdateAccountRequest request) throws FileNotFoundException {
+        BankAccount account = getAccount(id);
+        applyDetails(account,
+                request.name() == null ? account.getName() : request.name(),
+                request.bankName() == null ? account.getBankName() : request.bankName(),
+                request.accountType() == null && account.getAccountType() != null ? account.getAccountType().name() : request.accountType(),
+                request.sortCode() == null ? account.getSortCode() : request.sortCode(),
+                request.accountNumber() == null ? account.getAccountNumber() : request.accountNumber());
+        account = accountRepository.save(account);
+        if (Boolean.TRUE.equals(request.mainAccount())) {
+            makeMain(account);
+        } else if (Boolean.FALSE.equals(request.mainAccount())) {
+            account.setMainBankAccount(false);
+            account = accountRepository.save(account);
+        }
+        return account;
+    }
+
+    // Only one account can be the main one.
+    private void makeMain(BankAccount main) {
+        for (BankAccount other : accountRepository.findAll()) {
+            if (other.getId() != main.getId() && other.isMainBankAccount()) {
+                other.setMainBankAccount(false);
+                accountRepository.save(other);
+            }
+        }
+        main.setMainBankAccount(true);
+        accountRepository.save(main);
+    }
+
+    private void applyDetails(BankAccount account, String name, String bankName, String accountType,
+                              String sortCode, String accountNumber) {
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("Give the account a name");
+        }
+        if (name.trim().length() > MAXIMUM_NAME_LENGTH || (bankName != null && bankName.trim().length() > MAXIMUM_NAME_LENGTH)) {
+            throw new IllegalArgumentException("Names can be up to " + MAXIMUM_NAME_LENGTH + " characters");
+        }
+        account.setName(name.trim());
+        account.setBankName(normaliseBankName(bankName));
+        account.setAccountType(parseAccountType(accountType));
+        account.setSortCode(normaliseSortCode(sortCode));
+        account.setAccountNumber(normaliseAccountNumber(accountNumber));
+    }
+
+    // A suggested bank typed in any case is saved as suggested, so "BARCLAYS" becomes "Barclays".
+    private String normaliseBankName(String bankName) {
+        if (bankName == null || bankName.isBlank()) {
+            return null;
+        }
+        String trimmed = bankName.trim();
+        return BANK_SUGGESTIONS.stream().filter(trimmed::equalsIgnoreCase).findFirst().orElse(trimmed);
+    }
+
+    private BankAccountType parseAccountType(String accountType) {
+        if (accountType == null || accountType.isBlank()) {
+            throw new IllegalArgumentException("Choose the type of account");
+        }
+        try {
+            return BankAccountType.fromStored(accountType);
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("'" + accountType + "' isn't a type of account");
+        }
+    }
+
+    // Stored as 12-34-56. Blank (or just the dashes of an empty form) means no sort code.
+    private String normaliseSortCode(String sortCode) {
+        String digits = sortCode == null ? "" : sortCode.replaceAll("[\\s-]", "");
+        if (digits.isEmpty()) {
+            return null;
+        }
+        if (!digits.matches("\\d{6}")) {
+            throw new IllegalArgumentException("A sort code has 6 digits");
+        }
+        return digits.substring(0, 2) + "-" + digits.substring(2, 4) + "-" + digits.substring(4);
+    }
+
+    private String normaliseAccountNumber(String accountNumber) {
+        String digits = accountNumber == null ? "" : accountNumber.replaceAll("\\s", "");
+        if (digits.isEmpty()) {
+            return null;
+        }
+        if (!digits.matches("\\d{6,10}")) {
+            throw new IllegalArgumentException("An account number has 6 to 10 digits");
+        }
+        return digits;
+    }
+
+    private Currency parseCurrency(String currency) {
+        if (currency == null || currency.isBlank()) {
+            return Currency.getInstance(DEFAULT_CURRENCY);
+        }
+        try {
+            return Currency.getInstance(currency.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("'" + currency + "' isn't a currency code");
+        }
+    }
+
+    private LocalDate parseBalanceDate(String balanceDate) {
+        if (balanceDate == null || balanceDate.isBlank()) {
+            return LocalDate.now();
+        }
+        try {
+            return LocalDate.parse(balanceDate.trim());
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException("The balance date should look like 2026-12-31");
+        }
     }
 
     // @Transactional: transactions, file uploads, and the account itself must delete as one unit -

@@ -158,8 +158,9 @@ public class DashboardService {
             case SPENDING:
                 return Optional.of(new Contribution(Bucket.SPENDING, amount.negate()));
             default:
+                BankAccountType accountType = transaction.getAccount().getAccountType();
                 boolean intoSavings = role == SegmentRole.SAVINGS
-                        && transaction.getAccount().getAccountType() != BankAccountType.SAVINGS;
+                        && (accountType == null || !accountType.holdsSavings());
                 return intoSavings ? Optional.of(new Contribution(Bucket.SAVED, amount.negate())) : Optional.empty();
         }
     }

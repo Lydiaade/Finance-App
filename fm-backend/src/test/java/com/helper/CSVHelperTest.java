@@ -214,6 +214,26 @@ public class CSVHelperTest {
     }
 
     @Test
+    public void anAccountWithoutASortCodeOrAccountNumberIsOnlyCheckedOnWhatItHas() throws Exception {
+        lenient().when(payeeSegmentRuleRepository.findByPaidTo(anyString())).thenReturn(Optional.empty());
+        BankAccount card = new BankAccount("Credit card", null, null, BigDecimal.ZERO, LocalDate.now());
+        BankAccount noSortCode = new BankAccount("Savings", null, "12345678", BigDecimal.ZERO, LocalDate.now());
+
+        assertEquals(1, csvHelper.parseTransactions(HEADER + "0,01/04/2022,ANY 99999999,-1,Debit,SHOP\n", card).rows().size());
+        assertEquals(1, csvHelper.parseTransactions(HEADER + "0,01/04/2022,ANY 12345678,-1,Debit,SHOP\n", noSortCode).rows().size());
+        assertThrows(IllegalArgumentException.class,
+                () -> csvHelper.parseTransactions(HEADER + "0,01/04/2022,ANY 99999999,-1,Debit,SHOP\n", noSortCode));
+    }
+
+    @Test
+    public void aSortCodeSavedAsJustDashesCountsAsNoSortCode() throws Exception {
+        lenient().when(payeeSegmentRuleRepository.findByPaidTo(anyString())).thenReturn(Optional.empty());
+        BankAccount account = new BankAccount("Old", "--", "12345678", BigDecimal.ZERO, LocalDate.now());
+
+        assertEquals(1, csvHelper.parseTransactions(HEADER + "0,01/04/2022,11-22-33 12345678,-1,Debit,SHOP\n", account).rows().size());
+    }
+
+    @Test
     public void rejectsAFileMissingRequiredColumns() {
         InvalidCsvFileException exception = assertThrows(InvalidCsvFileException.class,
                 () -> parse("Number,Date,Memo\n0,01/04/2022,SHOP\n"));

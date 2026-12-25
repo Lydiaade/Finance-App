@@ -1,6 +1,8 @@
 package com.controller;
 
 import com.dto.BankAccount;
+import com.dto.BankAccountType;
+import com.dto.request.UpdateAccountRequest;
 import com.dto.Transaction;
 import com.dto.response.AccountBalanceResponse;
 import com.service.AccountService;
@@ -29,6 +31,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -343,5 +346,62 @@ class AccountControllerTest {
         mockMvc.perform(get("/accounts/account/99/balance"))
                 .andExpect(status().isNotFound())
                 .andExpect(content().string("This account does not exist"));
+    }
+
+    @Test
+    void creatingAnAccountReturnsItWith201() throws Exception {
+        BankAccount card = new BankAccount("Amex", null, null, BigDecimal.ZERO, LocalDate.of(2026, 12, 1));
+        card.setAccountType(BankAccountType.CREDIT_CARD);
+        when(accountService.createAccount(any())).thenReturn(card);
+
+        mockMvc.perform(post("/accounts/account").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \"Amex\", \"accountType\": \"CREDIT_CARD\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.accountType").value("CREDIT_CARD"))
+                .andExpect(jsonPath("$.sortCode").doesNotExist());
+    }
+
+    @Test
+    void creatingAnAccountWithBadDetailsReturns400() throws Exception {
+        when(accountService.createAccount(any())).thenThrow(new IllegalArgumentException("A sort code has 6 digits"));
+
+        mockMvc.perform(post("/accounts/account").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string("A sort code has 6 digits"));
+    }
+
+    @Test
+    void editingAnAccountPassesEveryFieldThrough() throws Exception {
+        BankAccount edited = new BankAccount("Joint", null, null, BigDecimal.ZERO, LocalDate.of(2026, 12, 1));
+        when(accountService.updateAccount(3, new UpdateAccountRequest("Joint", "Monzo", "CURRENT", "112233", "12345678", true)))
+                .thenReturn(edited);
+
+        mockMvc.perform(patch("/accounts/account/3").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \"Joint\", \"bankName\": \"Monzo\", \"accountType\": \"CURRENT\", "
+                                + "\"sortCode\": \"112233\", \"accountNumber\": \"12345678\", \"mainAccount\": true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Joint"));
+    }
+
+    @Test
+    void editingReturns400ForBadDetailsAnd404ForAMissingAccount() throws Exception {
+        when(accountService.updateAccount(eq(3), any())).thenThrow(new IllegalArgumentException("Give the account a name"));
+        when(accountService.updateAccount(eq(4), any())).thenThrow(new FileNotFoundException("This account does not exist"));
+
+        mockMvc.perform(patch("/accounts/account/3").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(patch("/accounts/account/4").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void banksAreSuggestionsAndTypesIncludeTheNewOnes() throws Exception {
+        when(accountService.getBankSuggestions()).thenReturn(List.of("Barclays", "Monzo"));
+
+        mockMvc.perform(get("/accounts/banks")).andExpect(status().isOk()).andExpect(jsonPath("$[1]").value("Monzo"));
+        mockMvc.perform(get("/accounts/types"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(7))
+                .andExpect(jsonPath("$[0]").value("CURRENT"));
     }
 }

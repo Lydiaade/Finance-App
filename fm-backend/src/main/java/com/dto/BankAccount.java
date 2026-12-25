@@ -25,10 +25,10 @@ public class BankAccount {
     private String name;
     private String sortCode;
     private String accountNumber;
-    @Enumerated(EnumType.STRING)
+    @Convert(converter = BankAccountTypeConverter.class)
     private BankAccountType accountType;
-    @Enumerated(EnumType.STRING)
-    private BankName bankName;
+    // Any bank's name. Accounts saved before this was free text hold "BARCLAYS".
+    private String bankName;
     private Currency currency;
     private BigDecimal currentBalance;
     private LocalDate currentBalanceDate;
@@ -49,8 +49,8 @@ public class BankAccount {
         this.name = name;
         this.sortCode = sortCode;
         this.accountNumber = accountNumber;
-        this.accountType = BankAccountType.valueOf(accountType);
-        this.bankName = BankName.valueOf(bankName);
+        this.accountType = BankAccountType.fromStored(accountType);
+        this.bankName = bankName;
         this.currency = Currency.getInstance(currency);
         this.currentBalance = currentBalance;
         DateTimeFormatter dtf = DateTimeFormatter.ofPattern("yyyy-MM-dd");
@@ -113,11 +113,11 @@ public class BankAccount {
         this.accountType = accountType;
     }
 
-    public BankName getBankName() {
+    public String getBankName() {
         return bankName;
     }
 
-    public void setBankName(BankName bankName) {
+    public void setBankName(String bankName) {
         this.bankName = bankName;
     }
 
@@ -142,7 +142,7 @@ public class BankAccount {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
         BankAccount that = (BankAccount) o;
-        return isMainBankAccount() == that.isMainBankAccount() && Objects.equals(getId(), that.getId()) && Objects.equals(getName(), that.getName()) && Objects.equals(getSortCode(), that.getSortCode()) && Objects.equals(getAccountNumber(), that.getAccountNumber()) && getAccountType() == that.getAccountType() && getBankName() == that.getBankName() && Objects.equals(getCurrency(), that.getCurrency()) && Objects.equals(getCurrentBalance(), that.getCurrentBalance()) && Objects.equals(getCurrentBalanceDate(), that.getCurrentBalanceDate());
+        return isMainBankAccount() == that.isMainBankAccount() && Objects.equals(getId(), that.getId()) && Objects.equals(getName(), that.getName()) && Objects.equals(getSortCode(), that.getSortCode()) && Objects.equals(getAccountNumber(), that.getAccountNumber()) && getAccountType() == that.getAccountType() && Objects.equals(getBankName(), that.getBankName()) && Objects.equals(getCurrency(), that.getCurrency()) && Objects.equals(getCurrentBalance(), that.getCurrentBalance()) && Objects.equals(getCurrentBalanceDate(), that.getCurrentBalanceDate());
     }
 
     @Override
