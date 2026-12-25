@@ -5,7 +5,7 @@ import UploadResult from "./UploadResult";
 
 class UploadFile extends Component {
   state = {
-    bankAccount: "",
+    bankAccount: this.props.initialAccountId ?? "",
     selectedFile: null,
     bankAccounts: [],
     alert: null,

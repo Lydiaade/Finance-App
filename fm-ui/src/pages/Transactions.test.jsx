@@ -80,9 +80,9 @@ function mockFetch({ list, cards, failSearch = false }) {
   });
 }
 
-async function renderPage() {
+async function renderPage(path = "/transactions") {
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[path]}>
       <Transactions />
     </MemoryRouter>
   );
@@ -300,4 +300,12 @@ test("the count to categorise is the full total, not just the cards loaded", asy
   await renderPage();
 
   expect(await screen.findByText("140 to categorise")).toBeInTheDocument();
+});
+
+test("a link from an account opens on that account", async () => {
+  mockFetch({ list: () => page([]), cards: () => page([]) });
+  await renderPage("/transactions?accountId=2");
+
+  expect(screen.getByLabelText("Account")).toHaveValue("2");
+  expect(searches.every((params) => params.accountId === "2")).toBe(true);
 });

@@ -1,59 +1,135 @@
-import React, { Component } from "react";
-import "../App.css";
-import "bootstrap/dist/css/bootstrap.min.css";
-import AccountOverview from "../components/AccountOverview";
-import { BACKEND_URL } from "../config";
-import { Col } from "react-bootstrap";
+import { useCallback, useEffect, useState } from "react";
+import { Alert, Badge, Button, Spinner } from "react-bootstrap";
+import { Link } from "react-router-dom";
+import {
+  ACCOUNT_GROUPS,
+  accountGroup,
+  fetchAccountSummaries,
+} from "../helpers/accounts";
+import { formatMoney } from "../helpers/utils";
+import "./Accounts.css";
 
-class AccountsPage extends Component {
-  state = {
-    accounts: null,
-  };
-
-  componentDidMount() {
-    this.getAccounts();
-  }
-
-  getAccounts = () => {
-    fetch(`${BACKEND_URL}/accounts`)
-      .then((data) => data.json())
-      .then((data) => this.setState({ accounts: data }));
-  };
-
-  render() {
-    return (
-      <div>
-        <React.Fragment>
-          <header className="App-header">
-            <h1 className="pageTitle">Bank Accounts</h1>
-            <div className="container accounts">
-              {this.state.accounts === null ? (
-                <h5>Loading accounts…</h5>
-              ) : this.state.accounts.length === 0 ? (
-                <h5>You currently have no existing accounts</h5>
-              ) : (
-                <div className="container">
-                  {this.state.accounts.map((account) => (
-                    <AccountOverview
-                      key={account.id}
-                      account={account}
-                    />
-                  ))}
-                </div>
-              )}
-              <a className="hide-link" href={`/account`}>
-                <div className="container add-account">
-                  <Col>
-                    <h3>+</h3>
-                  </Col>
-                </div>
-              </a>
-            </div>
-          </header>
-        </React.Fragment>
-      </div>
-    );
-  }
+function shortDate(isoDate) {
+  const [year, month, day] = isoDate.slice(0, 10).split("-").map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: year === new Date().getFullYear() ? undefined : "numeric",
+  });
 }
 
-export default AccountsPage;
+// "Barclays, imported 20 Dec", or "updated" with the balance date for accounts never imported.
+function accountDetail(account) {
+  const when = account.lastImportedAt
+    ? `imported ${shortDate(account.lastImportedAt)}`
+    : account.balanceFromDate
+    ? `updated ${shortDate(account.balanceFromDate)}`
+    : null;
+  const parts = [account.bankName, when].filter(Boolean);
+  if (parts.length === 0) return null;
+  const text = parts.join(", ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function Accounts() {
+  const [accounts, setAccounts] = useState(null);
+  const [error, setError] = useState("");
+
+  const load = useCallback(() => {
+    setError("");
+    fetchAccountSummaries()
+      .then(setAccounts)
+      .catch((err) => setError(err.message));
+  }, []);
+
+  useEffect(load, [load]);
+
+  const groups = ACCOUNT_GROUPS.map((name) => {
+    const inGroup = (accounts ?? []).filter(
+      (account) => accountGroup(account.accountType) === name
+    );
+    const total =
+      inGroup.reduce(
+        (sum, account) => sum + Math.round(Number(account.balance) * 100),
+        0
+      ) / 100;
+    return { name, accounts: inGroup, total };
+  }).filter((group) => group.accounts.length > 0);
+
+  return (
+    <div className="accounts-page">
+      <div className="page-header">
+        <h1 className="pageTitle">Accounts</h1>
+        <Link className="btn btn-primary" to="/accounts/new">
+          Add account
+        </Link>
+      </div>
+
+      {error && (
+        <Alert variant="danger">
+          {error}{" "}
+          <Button size="sm" variant="outline-danger" onClick={load}>
+            Retry
+          </Button>
+        </Alert>
+      )}
+      {accounts === null && !error && (
+        <Spinner
+          animation="border"
+          role="status"
+          aria-label="Loading accounts"
+        />
+      )}
+      {accounts !== null && accounts.length === 0 && (
+        <section className="fm-card">
+          <p className="mb-0">
+            No accounts yet. Add one to start importing your bank files.
+          </p>
+        </section>
+      )}
+
+      {groups.map((group) => (
+        <section
+          key={group.name}
+          className="fm-card account-group"
+          aria-label={group.name}
+        >
+          <div className="account-group-header">
+            <h2 className="h5 mb-0">{group.name}</h2>
+            <span className="account-group-total">
+              {formatMoney(group.total)}
+            </span>
+          </div>
+          <ul className="account-rows">
+            {group.accounts.map((account) => (
+              <li key={account.id}>
+                <Link to={`/accounts/${account.id}`} className="account-row">
+                  <div>
+                    <div className="account-row-name">
+                      {account.name}
+                      {account.mainAccount && (
+                        <Badge bg="light" text="dark" className="ms-2">
+                          Main
+                        </Badge>
+                      )}
+                    </div>
+                    {accountDetail(account) && (
+                      <div className="account-row-detail">
+                        {accountDetail(account)}
+                      </div>
+                    )}
+                  </div>
+                  <span className="account-row-balance">
+                    {formatMoney(account.balance)}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+export default Accounts;

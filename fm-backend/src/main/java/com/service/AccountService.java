@@ -2,14 +2,19 @@ package com.service;
 
 import com.dto.BankAccount;
 import com.dto.BankAccountType;
+import com.dto.SegmentRole;
+import com.dto.TransactionType;
 import com.dto.FileUpload;
 import com.dto.MonthlyTransactionTotal;
 import com.dto.Transaction;
 import com.dto.request.NewBankAccountRequest;
 import com.dto.request.UpdateAccountRequest;
 import com.dto.response.AccountBalanceResponse;
+import com.dto.response.AccountMonthResponse;
+import com.dto.response.AccountSummaryResponse;
 import com.repository.AccountRepository;
 import com.repository.FileUploadRepository;
+import com.repository.SegmentRepository;
 import com.repository.TransactionRepository;
 import com.repository.TransactionSpecifications;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,12 +29,16 @@ import org.springframework.transaction.annotation.Transactional;
 import java.io.FileNotFoundException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.YearMonth;
 import java.time.format.DateTimeParseException;
 import java.time.format.TextStyle;
 import java.util.ArrayList;
 import java.util.Currency;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 
 @Service
@@ -53,6 +62,9 @@ public class AccountService {
 
     @Autowired
     private FinanceManagerService financeManagerService;
+
+    @Autowired
+    private SegmentRepository segmentRepository;
 
     public List<BankAccount> getAllAccounts() {
         return accountRepository.findAll();
@@ -101,6 +113,57 @@ public class AccountService {
             yearPriorToToday = yearPriorToToday.plusMonths(1);
         }
         return annualMonthlyTransactions;
+    }
+
+    @Transactional(readOnly = true)
+    public List<AccountSummaryResponse> getAccountSummaries() {
+        Map<Integer, LocalDateTime> lastImports = new HashMap<>();
+        for (Object[] row : fileUploadRepository.findLastImportPerAccount()) {
+            lastImports.put((Integer) row[0], (LocalDateTime) row[1]);
+        }
+        List<AccountSummaryResponse> summaries = new ArrayList<>();
+        for (BankAccount account : accountRepository.findAll(Sort.by("id"))) {
+            summaries.add(new AccountSummaryResponse(
+                    account.getId(),
+                    account.getName(),
+                    account.getBankName(),
+                    account.getAccountType(),
+                    account.isMainBankAccount(),
+                    financeManagerService.calculateAccountBalance(account),
+                    account.getCurrentBalance() == null ? BigDecimal.ZERO : account.getCurrentBalance(),
+                    account.getCurrentBalanceDate(),
+                    lastImports.get(account.getId())));
+        }
+        return summaries;
+    }
+
+    // Money moved to savings follows the monthly review's rule: a Savings-role transfer on an
+    // account that doesn't already hold savings. Everything else is money in or money out.
+    @Transactional(readOnly = true)
+    public AccountMonthResponse getAccountMonth(int id, YearMonth month) throws FileNotFoundException {
+        BankAccount account = getAccount(id);
+        boolean holdsSavings = account.getAccountType() != null && account.getAccountType().holdsSavings();
+        SegmentRoleLookup roles = new SegmentRoleLookup(segmentRepository.findAll());
+        Specification<Transaction> inMonth = Specification.where(TransactionSpecifications.hasAccountId(id))
+                .and(TransactionSpecifications.dateBetween(month.atDay(1), month.atEndOfMonth()));
+
+        BigDecimal moneyIn = BigDecimal.ZERO;
+        BigDecimal moneyOut = BigDecimal.ZERO;
+        BigDecimal movedToSavings = BigDecimal.ZERO;
+        for (Transaction transaction : transactionRepository.findAll(inMonth)) {
+            BigDecimal amount = transaction.getAmount();
+            boolean savingsMove = !holdsSavings
+                    && transaction.getType() == TransactionType.TRANSFER
+                    && roles.roleOf(transaction.getSegment()) == SegmentRole.SAVINGS;
+            if (savingsMove) {
+                movedToSavings = movedToSavings.subtract(amount);
+            } else if (amount.signum() > 0) {
+                moneyIn = moneyIn.add(amount);
+            } else {
+                moneyOut = moneyOut.subtract(amount);
+            }
+        }
+        return new AccountMonthResponse(month, moneyIn, moneyOut, movedToSavings);
     }
 
     // Suggestions for the bank field. Any other name can be typed.

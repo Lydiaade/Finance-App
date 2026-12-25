@@ -3,6 +3,8 @@ package com.controller;
 import com.dto.BankAccount;
 import com.dto.BankAccountType;
 import com.dto.request.UpdateAccountRequest;
+import com.dto.response.AccountMonthResponse;
+import com.dto.response.AccountSummaryResponse;
 import com.dto.Transaction;
 import com.dto.response.AccountBalanceResponse;
 import com.service.AccountService;
@@ -19,6 +21,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.io.FileNotFoundException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -403,5 +406,29 @@ class AccountControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(7))
                 .andExpect(jsonPath("$[0]").value("CURRENT"));
+    }
+
+    @Test
+    void returnsEveryAccountsSummary() throws Exception {
+        when(accountService.getAccountSummaries()).thenReturn(List.of(new AccountSummaryResponse(1, "Everyday", "Barclays",
+                BankAccountType.CURRENT, true, new BigDecimal("1842.16"), new BigDecimal("1000.00"), LocalDate.of(2026, 11, 1), null)));
+
+        mockMvc.perform(get("/accounts/summary"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].balance").value(1842.16))
+                .andExpect(jsonPath("$[0].mainAccount").value(true));
+    }
+
+    @Test
+    void returnsOneAccountsMonthOr404() throws Exception {
+        when(accountService.getAccountMonth(1, YearMonth.of(2026, 12))).thenReturn(new AccountMonthResponse(
+                YearMonth.of(2026, 12), new BigDecimal("2540.00"), new BigDecimal("792.65"), new BigDecimal("500.00")));
+        when(accountService.getAccountMonth(2, YearMonth.of(2026, 12))).thenThrow(new FileNotFoundException("This account does not exist"));
+
+        mockMvc.perform(get("/accounts/account/1/month").param("month", "2026-12"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.movedToSavings").value(500.00));
+        mockMvc.perform(get("/accounts/account/2/month").param("month", "2026-12"))
+                .andExpect(status().isNotFound());
     }
 }

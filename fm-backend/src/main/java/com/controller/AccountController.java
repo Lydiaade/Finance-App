@@ -4,6 +4,7 @@ import com.dto.*;
 import com.dto.request.NewBankAccountRequest;
 import com.dto.request.UpdateAccountBalanceRequest;
 import com.dto.request.UpdateAccountRequest;
+import com.dto.response.AccountSummaryResponse;
 import com.service.AccountService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.io.FileNotFoundException;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.Currency;
 import java.util.EnumSet;
 import java.util.List;
@@ -30,6 +32,22 @@ public class AccountController {
     @GetMapping
     public ResponseEntity<List<BankAccount>> getAccounts() {
         return new ResponseEntity<>(accountService.getAllAccounts(), HttpStatus.OK);
+    }
+
+    @GetMapping("/summary")
+    public ResponseEntity<List<AccountSummaryResponse>> getAccountSummaries() {
+        return new ResponseEntity<>(accountService.getAccountSummaries(), HttpStatus.OK);
+    }
+
+    // month is yyyy-MM.
+    @GetMapping("/account/{id}/month")
+    public ResponseEntity<?> getAccountMonth(@PathVariable("id") int id,
+                                             @RequestParam("month") @DateTimeFormat(pattern = "yyyy-MM") YearMonth month) {
+        try {
+            return new ResponseEntity<>(accountService.getAccountMonth(id, month), HttpStatus.OK);
+        } catch (FileNotFoundException e) {
+            return new ResponseEntity<>(e.getMessage(), HttpStatus.NOT_FOUND);
+        }
     }
 
     @GetMapping("/account/{id}")
