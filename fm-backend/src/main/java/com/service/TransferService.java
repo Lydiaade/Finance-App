@@ -33,6 +33,8 @@ public class TransferService {
 
     private static final String UNDEFINED_SEGMENT_NAME = "Undefined";
     private static final int MATCH_DAYS = 3;
+    // Two sides each marked as a move to the other's account: banks can take longer than 3 days.
+    private static final int MARKED_MATCH_DAYS = 10;
     private static final int MAXIMUM_SUGGESTIONS = 20;
 
     @Autowired
@@ -119,13 +121,18 @@ public class TransferService {
     }
 
     // Pairs that look like the same move: the same amount out of one account and into another
-    // within 3 days, neither already part of a move and not said to be different. Never linked
-    // without asking.
+    // within 3 days, not already linked and not said to be different. Two sides you've each marked
+    // as a move to the other's account are paired up to 10 days apart, since they'd otherwise both
+    // count. Never linked without asking.
     @Transactional(readOnly = true)
     public List<TransferSuggestionResponse> getSuggestions() {
+        Set<String> dismissed = new HashSet<>();
+        for (DismissedTransferPair pair : dismissedTransferPairRepository.findAll()) {
+            dismissed.add(pair.getOutTransactionId() + ":" + pair.getInTransactionId());
+        }
         Map<BigDecimal, List<Transaction>> moneyIn = new HashMap<>();
         List<Transaction> moneyOut = new ArrayList<>();
-        for (Transaction transaction : transactionRepository.findAllByTransferAccountIsNull()) {
+        for (Transaction transaction : transactionRepository.findAllByLinkedTransactionIsNull()) {
             if (transaction.getAmount().signum() > 0) {
                 moneyIn.computeIfAbsent(transaction.getAmount().stripTrailingZeros(), amount -> new ArrayList<>()).add(transaction);
             } else if (transaction.getAmount().signum() < 0) {
@@ -135,9 +142,9 @@ public class TransferService {
         List<Transaction[]> pairs = new ArrayList<>();
         for (Transaction out : moneyOut) {
             for (Transaction in : moneyIn.getOrDefault(out.getAmount().negate().stripTrailingZeros(), List.of())) {
-                if (in.getAccount().getId() != out.getAccount().getId()
-                        && daysBetween(out.getDate(), in.getDate()) <= MATCH_DAYS
-                        && !dismissedTransferPairRepository.existsByOutTransactionIdAndInTransactionId(out.getId(), in.getId())) {
+                if (couldBeTheSameMove(out, in)
+                        && daysBetween(out.getDate(), in.getDate()) <= windowFor(out, in)
+                        && !dismissed.contains(out.getId() + ":" + in.getId())) {
                     pairs.add(new Transaction[]{out, in});
                 }
             }
@@ -151,10 +158,10 @@ public class TransferService {
             if (suggestions.size() == MAXIMUM_SUGGESTIONS) {
                 break;
             }
-            if (used.add(pair[0].getId()) && used.add(pair[1].getId())) {
+            if (!used.contains(pair[0].getId()) && !used.contains(pair[1].getId())) {
+                used.add(pair[0].getId());
+                used.add(pair[1].getId());
                 suggestions.add(new TransferSuggestionResponse(TransactionRowResponse.from(pair[0]), TransactionRowResponse.from(pair[1])));
-            } else {
-                used.remove(pair[0].getId());
             }
         }
         return suggestions;
@@ -170,8 +177,8 @@ public class TransferService {
         if (out.getAmount().signum() >= 0 || out.getAmount().negate().compareTo(in.getAmount()) != 0) {
             throw new IllegalArgumentException("A move needs money out of one account and the same amount into the other");
         }
-        if (out.isMove() || in.isMove()) {
-            throw new IllegalArgumentException("One of these is already a move between your accounts");
+        if (out.getLinkedTransaction() != null || in.getLinkedTransaction() != null || !couldBeTheSameMove(out, in)) {
+            throw new IllegalArgumentException("One of these is already part of another move between your accounts");
         }
         link(out, in);
         return TransactionRowResponse.from(out);
@@ -186,23 +193,42 @@ public class TransferService {
         }
     }
 
-    // A bank file row that is a move already typed in or added by the app on this account: the
-    // same amount within 3 days. It's matched rather than added twice. Each one matches once.
-    public Optional<Transaction> claimKnownSide(BankAccount account, Transaction row, Set<Integer> claimed) {
-        Optional<Transaction> known = transactionRepository
-                .findAllByAccount_IdAndTransferAccountIsNotNullAndFileUploadIsNullAndDateBetween(
-                        account.getId(), row.getDate().minusDays(MATCH_DAYS), row.getDate().plusDays(MATCH_DAYS))
-                .stream()
-                .filter(side -> side.getAmount().compareTo(row.getAmount()) == 0 && !claimed.contains(side.getId()))
-                .min(Comparator.comparingLong(side -> daysBetween(side.getDate(), row.getDate())));
-        known.ifPresent(side -> {
-            claimed.add(side.getId());
+    // Bank file rows that are moves already typed in or added by the app on this account: the same
+    // amount within 3 days. Each move goes to its nearest row in the file, so another payment of
+    // the same amount a day earlier isn't mistaken for it. Returns the rows matched.
+    public Set<Transaction> claimKnownSides(BankAccount account, List<Transaction> rows) {
+        Set<Transaction> claimedRows = Collections.newSetFromMap(new IdentityHashMap<>());
+        if (rows.isEmpty()) {
+            return claimedRows;
+        }
+        LocalDate earliest = rows.stream().map(Transaction::getDate).min(LocalDate::compareTo).orElseThrow();
+        LocalDate latest = rows.stream().map(Transaction::getDate).max(LocalDate::compareTo).orElseThrow();
+        List<Transaction> known = transactionRepository.findAllByAccount_IdAndTransferAccountIsNotNullAndFileUploadIsNullAndDateBetween(
+                account.getId(), earliest.minusDays(MATCH_DAYS), latest.plusDays(MATCH_DAYS));
+        List<Transaction[]> candidates = new ArrayList<>();
+        for (Transaction side : known) {
+            for (Transaction row : rows) {
+                if (side.getAmount().compareTo(row.getAmount()) == 0 && daysBetween(side.getDate(), row.getDate()) <= MATCH_DAYS) {
+                    candidates.add(new Transaction[]{side, row});
+                }
+            }
+        }
+        candidates.sort(Comparator.comparingLong(pair -> daysBetween(pair[0].getDate(), pair[1].getDate())));
+        Set<Integer> claimedSides = new HashSet<>();
+        for (Transaction[] pair : candidates) {
+            Transaction side = pair[0];
+            Transaction row = pair[1];
+            if (claimedSides.contains(side.getId()) || claimedRows.contains(row)) {
+                continue;
+            }
+            claimedSides.add(side.getId());
+            claimedRows.add(row);
             if (side.isAddedByApp()) {
                 side.setAddedByApp(false);
                 transactionRepository.save(side);
             }
-        });
-        return known;
+        }
+        return claimedRows;
     }
 
     // After an import: rows a payee rule made into moves find or get their other side, and rows
@@ -232,6 +258,14 @@ public class TransferService {
         BankAccount other = move.getTransferAccount();
         Optional<Transaction> side = findSide(other, move.getAmount().negate(), move.getDate(), move.getAccount())
                 .filter(found -> found.getId() != move.getId());
+        if (side.isEmpty()) {
+            side = transactionRepository.findAllByTransferAccount_IdAndLinkedTransactionIsNullAndDateBetween(move.getAccount().getId(),
+                            move.getDate().minusDays(MARKED_MATCH_DAYS), move.getDate().plusDays(MARKED_MATCH_DAYS))
+                    .stream()
+                    .filter(found -> found.getAccount().getId() == other.getId() && found.getId() != move.getId())
+                    .filter(found -> found.getAmount().negate().compareTo(move.getAmount()) == 0)
+                    .min(Comparator.comparingLong(found -> daysBetween(found.getDate(), move.getDate())));
+        }
         if (side.isPresent()) {
             link(move, side.get());
         } else if (!fileUploadRepository.existsByBankAccount_Id(other.getId())) {
@@ -244,6 +278,7 @@ public class TransferService {
         detach(transaction);
         transaction.setTransferAccount(null);
         transaction.setType(null);
+        transaction.setAddedByApp(false);
     }
 
     // Before transactions are deleted (an import undone, one deleted): the other sides are
@@ -348,6 +383,17 @@ public class TransferService {
             throw new IllegalArgumentException("Choose both transactions");
         }
         return transactionRepository.findById(id).orElseThrow(() -> new FileNotFoundException("This transaction does not exist"));
+    }
+
+    // Money out of one account and into another, where neither side says it's a move to some other account.
+    private boolean couldBeTheSameMove(Transaction out, Transaction in) {
+        return out.getAccount().getId() != in.getAccount().getId()
+                && (out.getTransferAccount() == null || out.getTransferAccount().getId() == in.getAccount().getId())
+                && (in.getTransferAccount() == null || in.getTransferAccount().getId() == out.getAccount().getId());
+    }
+
+    private int windowFor(Transaction out, Transaction in) {
+        return out.isMove() && in.isMove() ? MARKED_MATCH_DAYS : MATCH_DAYS;
     }
 
     private long daysBetween(LocalDate a, LocalDate b) {

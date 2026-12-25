@@ -180,4 +180,36 @@ class MoveImportIntegrationTest {
         assertEquals(savings.getId(), out.getLinkedTransaction().getAccount().getId());
         assertMoney("500.00", saved());
     }
+
+    @Test
+    void aTypedInMoveMatchesItsNearestRowSoAnotherPaymentOfTheSameAmountIsStillAdded() throws Exception {
+        mockMvc.perform(post("/transactions/move").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"fromAccountId\": " + everyday.getId() + ", \"toAccountId\": " + savings.getId()
+                        + ", \"amount\": 100, \"date\": \"2026-03-10\"}"));
+
+        upload(everyday, row(everyday, "09/03/2026", "-100", "PLUMBER") + row(everyday, "10/03/2026", "-100", "RAINY DAY"))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.upload.successfulTransactions").value(1))
+                .andExpect(jsonPath("$.duplicates[0].paid_to").value("RAINY DAY"))
+                .andExpect(jsonPath("$.duplicates[0].reason").value("Matches a move between your accounts you added"));
+
+        assertTrue(transactionRepository.findAllByAccount_Id(everyday.getId()).stream().anyMatch(t -> "PLUMBER".equals(t.getPaid_to())));
+    }
+
+    @Test
+    void addingAnywayAPaymentAPayeeRuleMakesAMoveAddsItsOtherSide() throws Exception {
+        PayeeSegmentRule rule = new PayeeSegmentRule("RAINY DAY", "Undefined");
+        rule.setTransferAccount(savings);
+        payeeSegmentRuleRepository.save(rule);
+        upload(everyday, row(everyday, "10/03/2026", "-500", "RAINY DAY"));
+        String second = upload(everyday, row(everyday, "10/03/2026", "-500", "RAINY DAY")).andReturn().getResponse().getContentAsString();
+        Integer uploadId = JsonPath.read(second, "$.upload.id");
+
+        mockMvc.perform(post("/uploads/upload/" + uploadId + "/transactions").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"date\": \"2026-03-10\", \"amount\": -500, \"category\": \"Debit\", \"paid_to\": \"RAINY DAY\", \"memo\": \"REF\"}"))
+                .andExpect(status().isCreated());
+
+        assertEquals(2, transactionRepository.findAllByAccount_Id(savings.getId()).size());
+        assertMoney("1000.00", saved());
+    }
 }

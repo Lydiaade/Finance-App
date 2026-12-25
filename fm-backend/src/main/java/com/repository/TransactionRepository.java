@@ -64,8 +64,8 @@ public interface TransactionRepository extends JpaRepository<Transaction, Intege
     // Moves typed in or added by the app on this account, which a bank file may bring in again.
     List<Transaction> findAllByAccount_IdAndTransferAccountIsNotNullAndFileUploadIsNullAndDateBetween(int accountId, LocalDate from, LocalDate to);
 
-    // Transactions not yet part of a move, for suggesting pairs.
-    List<Transaction> findAllByTransferAccountIsNull();
+    // Transactions whose other side isn't linked, for suggesting pairs.
+    List<Transaction> findAllByLinkedTransactionIsNull();
 
     // Each segment name (lower case) with its number of transactions.
     @Query("SELECT LOWER(t.segment), COUNT(t) FROM Transaction t GROUP BY LOWER(t.segment)")

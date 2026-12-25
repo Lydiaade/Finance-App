@@ -306,4 +306,66 @@ class TransferIntegrationTest {
         assertNull(ordinary.getTransferAccount());
         assertTrue(payeeSegmentRuleRepository.findByPaidTo("RAINY DAY").isEmpty());
     }
+
+    @Test
+    void eachTransactionIsInOneSuggestionAtMost() {
+        BankAccount card = account("Card", BankAccountType.CREDIT_CARD, "0");
+        BankAccount isa = account("ISA", BankAccountType.ISA, "0");
+        Transaction out = add(everyday, DAY, "-100.00", "MOVE");
+        add(savings, DAY, "100.00", "IN ONE");
+        add(card, DAY.plusDays(1), "100.00", "IN TWO");
+        add(isa, DAY.plusDays(2), "100.00", "IN THREE");
+
+        List<TransferSuggestionResponse> suggestions = transferService.getSuggestions();
+
+        assertEquals(1, suggestions.size());
+        assertEquals(out.getId(), suggestions.get(0).out().id());
+    }
+
+    @Test
+    void twoSidesEachMarkedAsAMoveAreLinkedEvenAFewDaysApartAndCountOnce() throws FileNotFoundException {
+        hasFiles(savings);
+        Transaction out = add(everyday, LocalDate.of(2026, 3, 27), "-500.00", "RAINY DAY");
+        Transaction in = add(savings, LocalDate.of(2026, 4, 1), "500.00", "FROM EVERYDAY");
+
+        transferService.setTransferAccount(out.getId(), new SetTransferAccountRequest(savings.getId(), false));
+        transferService.setTransferAccount(in.getId(), new SetTransferAccountRequest(everyday.getId(), false));
+
+        assertEquals(in.getId(), reload(out).getLinkedTransaction().getId());
+        BigDecimal savedOverBothMonths = saved().add(dashboardService.getMonth(YearMonth.of(2026, 4)).summary().saved());
+        assertMoney("500.00", savedOverBothMonths);
+    }
+
+    @Test
+    void twoUnlinkedMovesToEachOtherAreSuggestedSoTheyCanBeLinked() throws FileNotFoundException {
+        hasFiles(savings);
+        hasFiles(everyday);
+        Transaction out = add(everyday, LocalDate.of(2026, 3, 1), "-500.00", "RAINY DAY");
+        Transaction in = add(savings, LocalDate.of(2026, 3, 8), "500.00", "FROM EVERYDAY");
+        transferService.setTransferAccount(out.getId(), new SetTransferAccountRequest(savings.getId(), false));
+        entityManager.flush();
+        in.setTransferAccount(everyday);
+        in.setType(TransactionType.TRANSFER);
+        transactionRepository.save(in);
+
+        List<TransferSuggestionResponse> suggestions = transferService.getSuggestions();
+        assertEquals(1, suggestions.size());
+        transferService.linkPair(new TransferPairRequest(out.getId(), in.getId()));
+
+        assertEquals(in.getId(), reload(out).getLinkedTransaction().getId());
+    }
+
+    @Test
+    void givingASegmentToASideTheAppAddedMakesItAnOrdinaryTransaction() throws FileNotFoundException {
+        Transaction payment = add(everyday, DAY, "-250.00", "VANGUARD");
+        transferService.setTransferAccount(payment.getId(), new SetTransferAccountRequest(savings.getId(), false));
+        Transaction appSide = reload(payment).getLinkedTransaction();
+
+        transactionService.updateTransactionSegment(appSide.getId(), new UpdateTransactionSegmentRequest("Other income", false, false));
+
+        Transaction ordinary = reload(appSide);
+        assertFalse(ordinary.isAddedByApp());
+        assertNull(ordinary.getTransferAccount());
+        assertNull(reload(payment).getLinkedTransaction());
+    }
 }

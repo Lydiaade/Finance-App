@@ -50,7 +50,7 @@ Moves to savings and card payments should be typed Transfer; the monthly review 
 
 1. **Available income** is take-home pay plus other income, minus tithe.
 2. **Spending** is every purchase on any account, minus refunds and money others pay back. Transfers are excluded.
-3. **Saved** is money moved into savings and investments, minus money moved back out.
+3. **Saved** is money moved into savings and investments, minus money moved back out. A move between two of your accounts that's linked (or marked as a move to an account) counts from the two account types: into savings, an ISA, investments or a pension is saved, back out again takes it off, and paying off a card or loan, or moving between two everyday accounts, is neither spending nor saving. It's counted once, on the side in the account that doesn't hold savings, in that side's month; until that side is known, on the only side there is. Moves that aren't linked or marked keep counting by their segment.
 4. **Left over** is available income, minus spending, minus saved.
 5. **Savings rate** is saved divided by take-home pay. Pension payments are left out because they come out before take-home pay.
 6. **Net worth** is all account, investment and pension balances, minus debts. Card and loan balances are what's owed, so they count as negative; a loan always does, even if entered without the minus. Net worth is the Accounts screen's balances added up, so it equals the group totals.
