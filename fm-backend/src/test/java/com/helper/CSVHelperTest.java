@@ -1,6 +1,8 @@
 package com.helper;
 
 import com.dto.BankAccount;
+import com.dto.ColumnMatch;
+import com.dto.DateFormatOption;
 import com.dto.PayeeSegmentRule;
 import com.dto.PayeeTypeRule;
 import com.dto.Transaction;
@@ -264,5 +266,68 @@ public class CSVHelperTest {
         CsvParseResult result = parse("﻿Date,Account,Amount,Memo\n01/04/2022,SORTNUMBER ACCNUMBER,-1,SHOP\n");
 
         assertEquals(1, result.rows().size());
+    }
+
+    private ColumnMatch simpleMatch(DateFormatOption format) {
+        ColumnMatch match = new ColumnMatch();
+        match.setDateColumn("When");
+        match.setPayeeColumn("Who");
+        match.setAmountColumn("How much");
+        match.setNoteColumn("Ref");
+        match.setDateFormat(format);
+        return match;
+    }
+
+    @Test
+    public void eachDateFormatIsReadWithAnySeparatorAndATimeIgnored() throws Exception {
+        lenient().when(payeeSegmentRuleRepository.findByPaidTo(anyString())).thenReturn(Optional.empty());
+        BankAccount account = new BankAccount("Card", null, null, BigDecimal.ZERO, LocalDate.now());
+
+        assertEquals(LocalDate.of(2026, 12, 18), csvHelper.parseTransactions("When,Who,How much\n12/18/2026,SHOP,-1\n",
+                account, simpleMatch(DateFormatOption.MONTH_DAY_YEAR)).rows().get(0).transaction().getDate());
+        assertEquals(LocalDate.of(2026, 12, 18), csvHelper.parseTransactions("When,Who,How much\n2026-12-18 10:42:00,SHOP,-1\n",
+                account, simpleMatch(DateFormatOption.YEAR_MONTH_DAY)).rows().get(0).transaction().getDate());
+        assertEquals(LocalDate.of(2026, 12, 18), csvHelper.parseTransactions("When,Who,How much\n18.12.2026,SHOP,-1\n",
+                account, simpleMatch(DateFormatOption.DAY_MONTH_YEAR)).rows().get(0).transaction().getDate());
+        assertEquals(LocalDate.of(2026, 12, 18), csvHelper.parseTransactions("When,Who,How much\n18 Dec 2026,SHOP,-1\n",
+                account, simpleMatch(DateFormatOption.DAY_MONTH_NAME_YEAR)).rows().get(0).transaction().getDate());
+        assertEquals(new SkippedRowResponse(2, "Invalid date '18/12/2026', expected mm/dd/yyyy"), csvHelper.parseTransactions(
+                "When,Who,How much\n18/12/2026,SHOP,-1\n", account, simpleMatch(DateFormatOption.MONTH_DAY_YEAR)).skippedRows().get(0));
+    }
+
+    @Test
+    public void amountsCanHavePoundSignsAndCommasAndTheNoteBecomesTheMemo() throws Exception {
+        lenient().when(payeeSegmentRuleRepository.findByPaidTo(anyString())).thenReturn(Optional.empty());
+        BankAccount account = new BankAccount("Card", null, null, BigDecimal.ZERO, LocalDate.now());
+
+        Transaction transaction = csvHelper.parseTransactions("When,Who,How much,Ref\n18/12/2026,SHOP,\"-£1,234.50\",ORDER 12\n",
+                account, simpleMatch(DateFormatOption.DAY_MONTH_YEAR)).rows().get(0).transaction();
+
+        assertEquals(new BigDecimal("-1234.50"), transaction.getAmount());
+        assertEquals("SHOP", transaction.getPaid_to());
+        assertEquals("ORDER 12", transaction.getMemo());
+    }
+
+    @Test
+    public void otherLayoutsCheckOnlyTheAccountNumberAndOnlyWhenBothHaveOne() throws Exception {
+        lenient().when(payeeSegmentRuleRepository.findByPaidTo(anyString())).thenReturn(Optional.empty());
+        BankAccount account = new BankAccount("Halifax", "99-99-99", "12345678", BigDecimal.ZERO, LocalDate.now());
+        ColumnMatch match = simpleMatch(DateFormatOption.DAY_MONTH_YEAR);
+        match.setAccountColumn("Acc");
+
+        assertEquals(3, csvHelper.parseTransactions("When,Who,How much,Acc\n"
+                + "18/12/2026,A,-1,11-22-33 12345678\n"
+                + "18/12/2026,B,-1,12345678\n"
+                + "18/12/2026,C,-1,\n", account, match).rows().size());
+        assertThrows(IllegalArgumentException.class, () -> csvHelper.parseTransactions("When,Who,How much,Acc\n"
+                + "18/12/2026,A,-1,87654321\n", account, match));
+    }
+
+    @Test
+    public void theLayoutIsTheColumnNamesAndTheFirstRowOfValues() throws Exception {
+        FileLayout layout = csvHelper.readLayout("\uFEFFDate, Description ,Amount\n\n18/12/2026,PRET,6.45\n19/12/2026,BOOTS,1\n");
+
+        assertEquals(List.of("Date", "Description", "Amount"), layout.columns());
+        assertEquals("PRET", layout.examples().get("Description"));
     }
 }

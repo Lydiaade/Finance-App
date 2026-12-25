@@ -1,6 +1,8 @@
 package com.controller;
 
 import com.dto.BankAccount;
+import com.dto.ColumnMatch;
+import com.dto.request.ColumnMatchRequest;
 import com.dto.BankAccountType;
 import com.dto.request.UpdateAccountRequest;
 import com.dto.response.AccountMonthResponse;
@@ -8,6 +10,7 @@ import com.dto.response.AccountSummaryResponse;
 import com.dto.Transaction;
 import com.dto.response.AccountBalanceResponse;
 import com.service.AccountService;
+import com.service.ColumnMatchService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -35,6 +38,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -57,6 +61,9 @@ class AccountControllerTest {
 
     @MockBean
     private AccountService accountService;
+
+    @MockBean
+    private ColumnMatchService columnMatchService;
 
     // AC-2: no startDate/endDate/segment supplied -> service is called with null dates and null
     // segment, same page/size handling as before, 200 with the page body.
@@ -430,5 +437,31 @@ class AccountControllerTest {
                 .andExpect(jsonPath("$.movedToSavings").value(500.00));
         mockMvc.perform(get("/accounts/account/2/month").param("month", "2026-12"))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void anAccountWithoutAColumnMatchReturns204() throws Exception {
+        when(columnMatchService.getMatch(1)).thenReturn(java.util.Optional.empty());
+
+        mockMvc.perform(get("/accounts/account/1/column-match")).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void savingAColumnMatchReturnsItOr400() throws Exception {
+        BankAccount account = new BankAccount("Card", null, null, BigDecimal.ZERO, LocalDate.of(2026, 1, 1));
+        when(accountService.getAccount(1)).thenReturn(account);
+        ColumnMatch match = new ColumnMatch();
+        match.setDateColumn("Date");
+        when(columnMatchService.saveMatch(eq(account), any())).thenReturn(match);
+        when(columnMatchService.saveMatch(eq(account), eq(new ColumnMatchRequest(null, null, null, null, null, null, null, null, null, null))))
+                .thenThrow(new IllegalArgumentException("Choose the date column"));
+
+        mockMvc.perform(put("/accounts/account/1/column-match").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"dateColumn\": \"Date\", \"payeeColumn\": \"Description\", \"amountColumn\": \"Amount\", \"dateFormat\": \"DAY_MONTH_YEAR\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dateColumn").value("Date"));
+        mockMvc.perform(put("/accounts/account/1/column-match").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string("Choose the date column"));
     }
 }

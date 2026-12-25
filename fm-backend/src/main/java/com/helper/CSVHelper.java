@@ -1,6 +1,9 @@
 package com.helper;
 
 import com.dto.BankAccount;
+import com.dto.ColumnMatch;
+import com.dto.DateFormatOption;
+import com.dto.ImportPreset;
 import com.dto.PayeeSegmentRule;
 import com.dto.Transaction;
 import com.dto.response.SkippedRowResponse;
@@ -15,23 +18,17 @@ import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVRecord;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
-import java.time.format.ResolverStyle;
 import java.util.*;
 
 @Service
 public class CSVHelper {
 
-    private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("d/M/uuuu").withResolverStyle(ResolverStyle.STRICT);
-    private static final List<String> REQUIRED_COLUMNS = List.of("Date", "Account", "Amount", "Memo");
     private static final CSVFormat FORMAT = CSVFormat.DEFAULT.builder()
             .setHeader()
             .setSkipHeaderRecord(true)
@@ -47,22 +44,51 @@ public class CSVHelper {
     @Autowired
     private SegmentRepository segmentRepository;
 
-    public CsvParseResult parseTransactions(MultipartFile file, BankAccount bankAccount) throws IOException, InvalidCsvFileException {
-        return parseTransactions(new String(file.getBytes(), StandardCharsets.UTF_8), bankAccount);
+    // The Barclays layout, which every account used before column matching.
+    public CsvParseResult parseTransactions(String content, BankAccount bankAccount) throws IOException, InvalidCsvFileException {
+        return parseTransactions(content, bankAccount, ColumnMatch.barclays(bankAccount));
     }
 
-    // Columns are found by header name, so the column order in the file doesn't matter. A row
-    // for a different account rejects the whole file; any other bad row is skipped with a reason.
-    public CsvParseResult parseTransactions(String content, BankAccount bankAccount) throws IOException, InvalidCsvFileException {
-        if (content.startsWith("﻿")) {
-            content = content.substring(1);
+    // The file's column names, and the first row's value in each as an example.
+    public FileLayout readLayout(String content) throws IOException, InvalidCsvFileException {
+        CSVParser parser = openParser(withoutByteOrderMark(content));
+        try (parser) {
+            List<String> columns = new ArrayList<>();
+            for (String header : parser.getHeaderNames()) {
+                if (!header.isBlank()) {
+                    columns.add(header.trim());
+                }
+            }
+            if (columns.isEmpty()) {
+                throw new InvalidCsvFileException("The file's header row couldn't be read.");
+            }
+            Map<String, String> examples = new LinkedHashMap<>();
+            for (CSVRecord record : parser) {
+                if (isBlank(record)) {
+                    continue;
+                }
+                for (String header : parser.getHeaderNames()) {
+                    if (!header.isBlank() && record.isSet(header)) {
+                        examples.put(header.trim(), record.get(header).trim());
+                    }
+                }
+                break;
+            }
+            return new FileLayout(columns, examples);
+        } catch (UncheckedIOException | IllegalStateException e) {
+            throw new InvalidCsvFileException("The file couldn't be read as a CSV. Check it hasn't been edited or saved in another format.");
         }
+    }
+
+    // Columns are found by name using the match, so their order doesn't matter. A row for a
+    // different account rejects the whole file; any other bad row is skipped with a reason.
+    public CsvParseResult parseTransactions(String content, BankAccount bankAccount, ColumnMatch match) throws IOException, InvalidCsvFileException {
         List<CsvParseResult.ParsedRow> rows = new ArrayList<>();
         List<SkippedRowResponse> skippedRows = new ArrayList<>();
 
-        CSVParser parser = openParser(content);
+        CSVParser parser = openParser(withoutByteOrderMark(content));
         try (parser) {
-            Map<String, String> columns = findColumns(parser.getHeaderNames());
+            Map<String, String> columns = findColumns(parser.getHeaderNames(), match);
             // Row numbers match the file opened in a spreadsheet, where the header is row 1.
             int rowNumber = 1;
             for (CSVRecord record : parser) {
@@ -71,7 +97,7 @@ public class CSVHelper {
                     continue;
                 }
                 try {
-                    rows.add(new CsvParseResult.ParsedRow(rowNumber, toTransaction(record, columns, bankAccount, rowNumber)));
+                    rows.add(new CsvParseResult.ParsedRow(rowNumber, toTransaction(record, columns, match, bankAccount, rowNumber)));
                 } catch (UnsuccessfulTransactionRetrieval e) {
                     skippedRows.add(new SkippedRowResponse(rowNumber, e.getMessage()));
                 }
@@ -84,6 +110,22 @@ public class CSVHelper {
             throw new InvalidCsvFileException("The file has no transactions.");
         }
         return new CsvParseResult(rows, skippedRows);
+    }
+
+    // The columns a file must have for this match. Note and kind of payment are optional.
+    public static List<String> requiredColumns(ColumnMatch match) {
+        List<String> required = new ArrayList<>();
+        for (String column : Arrays.asList(match.getDateColumn(), match.getAccountColumn(), match.getAmountColumn(),
+                match.getMoneyInColumn(), match.getMoneyOutColumn(), match.getPayeeColumn())) {
+            if (column != null && !column.isBlank()) {
+                required.add(column);
+            }
+        }
+        return required;
+    }
+
+    private String withoutByteOrderMark(String content) {
+        return content.startsWith("\uFEFF") ? content.substring(1) : content;
     }
 
     private CSVParser openParser(String content) throws IOException, InvalidCsvFileException {
@@ -103,14 +145,14 @@ public class CSVHelper {
                 .ifPresent(typeRule -> transaction.setType(typeRule.getType()));
     }
 
-    private Map<String, String> findColumns(List<String> headerNames) throws InvalidCsvFileException {
+    private Map<String, String> findColumns(List<String> headerNames, ColumnMatch match) throws InvalidCsvFileException {
         Map<String, String> columns = new HashMap<>();
         for (String headerName : headerNames) {
             columns.putIfAbsent(headerName.trim().toLowerCase(Locale.ROOT), headerName);
         }
         List<String> missing = new ArrayList<>();
-        for (String required : REQUIRED_COLUMNS) {
-            if (!columns.containsKey(required.toLowerCase(Locale.ROOT))) {
+        for (String required : requiredColumns(match)) {
+            if (!columns.containsKey(required.trim().toLowerCase(Locale.ROOT))) {
                 missing.add(required);
             }
         }
@@ -120,15 +162,31 @@ public class CSVHelper {
         return columns;
     }
 
-    private Transaction toTransaction(CSVRecord record, Map<String, String> columns, BankAccount bankAccount, int rowNumber) throws UnsuccessfulTransactionRetrieval {
-        LocalDate date = parseDate(value(record, columns, "Date"));
-        verifyBankAccount(value(record, columns, "Account"), bankAccount, rowNumber);
-        BigDecimal amount = parseAmount(value(record, columns, "Amount"));
-        String category = value(record, columns, "Subcategory");
+    private Transaction toTransaction(CSVRecord record, Map<String, String> columns, ColumnMatch match,
+                                      BankAccount bankAccount, int rowNumber) throws UnsuccessfulTransactionRetrieval {
+        boolean barclays = match.getPreset() == ImportPreset.BARCLAYS;
+        LocalDate date = parseDate(value(record, columns, match.getDateColumn()), match.getDateFormat());
+        if (match.getAccountColumn() != null) {
+            String accountCell = value(record, columns, match.getAccountColumn());
+            if (barclays) {
+                verifyBarclaysAccount(accountCell, bankAccount, rowNumber);
+            } else {
+                verifyAccountNumber(accountCell, bankAccount, rowNumber);
+            }
+        }
+        BigDecimal amount = amountOf(record, columns, match);
+        String category = value(record, columns, match.getCategoryColumn());
 
-        List<String> details = splitDetails(value(record, columns, "Memo"));
+        List<String> details = barclays
+                ? splitDetails(value(record, columns, match.getPayeeColumn()))
+                : new ArrayList<>(List.of(value(record, columns, match.getPayeeColumn())));
+        details.removeIf(String::isBlank);
         if (details.isEmpty()) {
             throw new UnsuccessfulTransactionRetrieval("Missing payee");
+        }
+        String note = value(record, columns, match.getNoteColumn());
+        if (!note.isEmpty()) {
+            details.add(note);
         }
         String paidTo = details.get(0);
         String memo = String.join(" ", details.subList(1, details.size()));
@@ -138,29 +196,67 @@ public class CSVHelper {
         return transaction;
     }
 
-    private LocalDate parseDate(String date) throws UnsuccessfulTransactionRetrieval {
+    // One amount column (flipped when the file shows purchases as positive), or separate money in
+    // and money out columns, where either may be blank on a row.
+    private BigDecimal amountOf(CSVRecord record, Map<String, String> columns, ColumnMatch match) throws UnsuccessfulTransactionRetrieval {
+        if (match.getAmountColumn() != null) {
+            BigDecimal amount = parseAmount(value(record, columns, match.getAmountColumn()));
+            return match.isPurchasesPositive() ? amount.negate() : amount;
+        }
+        String moneyIn = value(record, columns, match.getMoneyInColumn());
+        String moneyOut = value(record, columns, match.getMoneyOutColumn());
+        if (moneyIn.isEmpty() && moneyOut.isEmpty()) {
+            throw new UnsuccessfulTransactionRetrieval("Missing amount");
+        }
+        BigDecimal in = moneyIn.isEmpty() ? BigDecimal.ZERO : parseAmount(moneyIn).abs();
+        BigDecimal out = moneyOut.isEmpty() ? BigDecimal.ZERO : parseAmount(moneyOut).abs();
+        return in.subtract(out);
+    }
+
+    private LocalDate parseDate(String date, DateFormatOption format) throws UnsuccessfulTransactionRetrieval {
         if (date.isEmpty()) {
             throw new UnsuccessfulTransactionRetrieval("Missing date");
         }
+        String cleaned = date;
+        if (format.isNumeric()) {
+            // A time after the date is ignored, and -, . or / can separate the parts.
+            cleaned = date.split("\\s+")[0].replaceAll("[-.]", "/");
+        }
         try {
-            return LocalDate.parse(date, DATE_FORMAT);
+            return LocalDate.parse(cleaned, format.formatter());
         } catch (DateTimeParseException e) {
-            throw new UnsuccessfulTransactionRetrieval("Invalid date '" + date + "', expected dd/mm/yyyy");
+            throw new UnsuccessfulTransactionRetrieval("Invalid date '" + date + "', expected " + format.example());
         }
     }
 
+    // Pound signs, commas and spaces are ignored, so "£1,234.50" reads as 1234.50.
     private BigDecimal parseAmount(String amount) throws UnsuccessfulTransactionRetrieval {
         if (amount.isEmpty()) {
             throw new UnsuccessfulTransactionRetrieval("Missing amount");
         }
         try {
-            return new BigDecimal(amount);
+            return new BigDecimal(amount.replaceAll("[£,\\s]", ""));
         } catch (NumberFormatException e) {
             throw new UnsuccessfulTransactionRetrieval("Invalid amount '" + amount + "'");
         }
     }
 
-    private void verifyBankAccount(String accountCell, BankAccount bankAccount, int rowNumber) throws UnsuccessfulTransactionRetrieval {
+    // Other layouts: the account number is checked only when the file's row and the account both
+    // have one. The row matches if any part of the cell is the account number.
+    private void verifyAccountNumber(String accountCell, BankAccount bankAccount, int rowNumber) {
+        String accountNumber = normalise(bankAccount.getAccountNumber());
+        if (accountCell.isEmpty() || accountNumber.isEmpty()) {
+            return;
+        }
+        for (String part : accountCell.split("\\s+")) {
+            if (normalise(part).equals(accountNumber)) {
+                return;
+            }
+        }
+        throw new IllegalArgumentException("Row " + rowNumber + " is for a different account than the one selected.");
+    }
+
+    private void verifyBarclaysAccount(String accountCell, BankAccount bankAccount, int rowNumber) throws UnsuccessfulTransactionRetrieval {
         String[] accountDetails = accountCell.split("\\s+");
         if (accountDetails.length != 2) {
             throw new UnsuccessfulTransactionRetrieval("Account should be a sort code and account number");
@@ -187,7 +283,10 @@ public class CSVHelper {
     }
 
     private String value(CSVRecord record, Map<String, String> columns, String column) {
-        String headerName = columns.get(column.toLowerCase(Locale.ROOT));
+        if (column == null) {
+            return "";
+        }
+        String headerName = columns.get(column.trim().toLowerCase(Locale.ROOT));
         if (headerName == null || !record.isSet(headerName)) {
             return "";
         }

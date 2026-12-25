@@ -1,15 +1,19 @@
 package com.service;
 
 import com.dto.BankAccount;
+import com.dto.ColumnMatch;
 import com.dto.FileUpload;
 import com.dto.Transaction;
 import com.dto.request.ImportDuplicateRequest;
 import com.dto.response.DuplicateRowResponse;
 import com.dto.response.FileInfoResponse;
+import com.dto.response.FileLayoutResponse;
 import com.dto.response.UploadResultResponse;
+import com.exceptions.ColumnMatchNeededException;
 import com.exceptions.InvalidCsvFileException;
 import com.helper.CSVHelper;
 import com.helper.CsvParseResult;
+import com.helper.FileLayout;
 import com.repository.AccountRepository;
 import com.repository.FileUploadRepository;
 import com.repository.TransactionRepository;
@@ -20,11 +24,15 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.*;
 
 @Service
 public class UploadService {
+    @Autowired
+    private ColumnMatchService columnMatchService;
+
     @Autowired
     private FileUploadRepository fileUploadRepository;
 
@@ -41,10 +49,22 @@ public class UploadService {
     // amount, payee and memo. Matching is by count, so two identical rows in one file are both
     // saved the first time, and re-importing the file saves neither.
     @Transactional
-    public UploadResultResponse saveFile(MultipartFile file, int bankAccountId) throws IOException, InvalidCsvFileException {
+    // A file in a layout the account has no match for isn't imported: the caller gets its layout
+    // so the columns can be matched first.
+    public FileLayoutResponse describeFile(MultipartFile file, int bankAccountId) throws IOException, InvalidCsvFileException {
         BankAccount bankAccount = accountRepository.findById(bankAccountId)
                 .orElseThrow(() -> new FileNotFoundException("This bank account does not exist"));
-        CsvParseResult parsed = csvHelper.parseTransactions(file, bankAccount);
+        return columnMatchService.describe(bankAccount, csvHelper.readLayout(new String(file.getBytes(), StandardCharsets.UTF_8)));
+    }
+
+    public UploadResultResponse saveFile(MultipartFile file, int bankAccountId) throws IOException, InvalidCsvFileException, ColumnMatchNeededException {
+        BankAccount bankAccount = accountRepository.findById(bankAccountId)
+                .orElseThrow(() -> new FileNotFoundException("This bank account does not exist"));
+        String content = new String(file.getBytes(), StandardCharsets.UTF_8);
+        FileLayout layout = csvHelper.readLayout(content);
+        ColumnMatch match = columnMatchService.matchFor(bankAccount, layout)
+                .orElseThrow(() -> new ColumnMatchNeededException(columnMatchService.describe(bankAccount, layout)));
+        CsvParseResult parsed = csvHelper.parseTransactions(content, bankAccount, match);
 
         Map<String, Integer> existingCounts = countExistingTransactions(bankAccount, parsed.rows());
         List<Transaction> newTransactions = new ArrayList<>();

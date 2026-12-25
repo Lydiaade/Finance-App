@@ -3,9 +3,11 @@ package com.controller;
 import com.dto.*;
 import com.dto.request.NewBankAccountRequest;
 import com.dto.request.UpdateAccountBalanceRequest;
+import com.dto.request.ColumnMatchRequest;
 import com.dto.request.UpdateAccountRequest;
 import com.dto.response.AccountSummaryResponse;
 import com.service.AccountService;
+import com.service.ColumnMatchService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -29,6 +31,9 @@ public class AccountController {
     @Autowired
     private AccountService accountService;
 
+    @Autowired
+    private ColumnMatchService columnMatchService;
+
     @GetMapping
     public ResponseEntity<List<BankAccount>> getAccounts() {
         return new ResponseEntity<>(accountService.getAllAccounts(), HttpStatus.OK);
@@ -45,6 +50,30 @@ public class AccountController {
                                              @RequestParam("month") @DateTimeFormat(pattern = "yyyy-MM") YearMonth month) {
         try {
             return new ResponseEntity<>(accountService.getAccountMonth(id, month), HttpStatus.OK);
+        } catch (FileNotFoundException e) {
+            return new ResponseEntity<>(e.getMessage(), HttpStatus.NOT_FOUND);
+        }
+    }
+
+    // 204 when the account has no column match yet.
+    @GetMapping("/account/{id}/column-match")
+    public ResponseEntity<?> getColumnMatch(@PathVariable("id") int id) {
+        try {
+            accountService.getAccount(id);
+            return columnMatchService.getMatch(id)
+                    .<ResponseEntity<?>>map(match -> new ResponseEntity<>(match, HttpStatus.OK))
+                    .orElseGet(() -> new ResponseEntity<>(HttpStatus.NO_CONTENT));
+        } catch (FileNotFoundException e) {
+            return new ResponseEntity<>(e.getMessage(), HttpStatus.NOT_FOUND);
+        }
+    }
+
+    @PutMapping("/account/{id}/column-match")
+    public ResponseEntity<?> saveColumnMatch(@PathVariable("id") int id, @RequestBody ColumnMatchRequest request) {
+        try {
+            return new ResponseEntity<>(columnMatchService.saveMatch(accountService.getAccount(id), request), HttpStatus.OK);
+        } catch (IllegalArgumentException e) {
+            return new ResponseEntity<>(e.getMessage(), HttpStatus.BAD_REQUEST);
         } catch (FileNotFoundException e) {
             return new ResponseEntity<>(e.getMessage(), HttpStatus.NOT_FOUND);
         }

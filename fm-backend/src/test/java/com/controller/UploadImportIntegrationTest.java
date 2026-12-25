@@ -199,10 +199,12 @@ class UploadImportIntegrationTest {
     }
 
     @Test
-    void aFileMissingColumnsIsRejectedWithAMessage() throws Exception {
+    void aFileInAnotherLayoutAsksForItsColumnsToBeMatched() throws Exception {
         upload("Date,Amount\n01/04/2022,-1\n")
-                .andExpect(status().isBadRequest())
-                .andExpect(content().string("The file is missing these columns: Account, Memo."));
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.columns[0]").value("Date"))
+                .andExpect(jsonPath("$.savedMatchFits").value(false));
+        assertEquals(0, accountTransactionCount());
     }
 
     @Test
