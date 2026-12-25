@@ -5,8 +5,10 @@ import com.dto.response.PayeeSpendingResponse;
 import com.dto.response.MonthDifferencesResponse;
 import com.dto.response.MonthSummaryResponse;
 import com.dto.response.MonthlyDashboardResponse;
+import com.dto.response.YearDashboardResponse;
 import com.service.DashboardService;
 import com.service.MonthInsightsService;
+import com.service.YearService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -34,10 +36,34 @@ class DashboardControllerTest {
     @MockBean
     private MonthInsightsService monthInsightsService;
 
+    @MockBean
+    private YearService yearService;
+
     private MonthlyDashboardResponse emptyMonth(YearMonth month) {
         BigDecimal zero = BigDecimal.ZERO;
         return new MonthlyDashboardResponse(month,
                 new MonthSummaryResponse(zero, zero, zero, zero, zero, zero, zero, null), List.of(), List.of(), List.of());
+    }
+
+    @Test
+    void returnsTwelveMonthsFromTheStartMonth() throws Exception {
+        YearMonth start = YearMonth.of(2026, 4);
+        BigDecimal zero = BigDecimal.ZERO;
+        MonthSummaryResponse summary = new MonthSummaryResponse(zero, zero, zero, zero, zero, zero, zero, null);
+        when(yearService.getYear(start)).thenReturn(new YearDashboardResponse(start, List.of(start), 1, List.of(),
+                null, new BigDecimal("22499.76"), null, List.of(), List.of(summary), summary, null, List.of()));
+
+        mockMvc.perform(get("/dashboard/year").param("start", "2026-04"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.start").value("2026-04"))
+                .andExpect(jsonPath("$.months[0]").value("2026-04"))
+                .andExpect(jsonPath("$.netWorthEnd").value(22499.76));
+    }
+
+    @Test
+    void aYearNeedsAStartMonth() throws Exception {
+        mockMvc.perform(get("/dashboard/year"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

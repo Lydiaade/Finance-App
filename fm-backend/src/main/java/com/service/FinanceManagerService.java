@@ -11,6 +11,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 
 @Service
@@ -55,6 +58,26 @@ public class FinanceManagerService {
             return opening;
         }
         return new BalanceAnchor(latest.getBalance(), latest.getBalanceDate());
+    }
+
+    // Every balance known for the account, oldest first: the opening balance (first if it has no
+    // date) and each one recorded. On the same date the recorded one comes last, so it wins, as in
+    // anchorFor. Loans are negative, as in anchorFor.
+    public List<BalanceAnchor> anchorsFor(BankAccount account) {
+        List<BalanceAnchor> anchors = new ArrayList<>();
+        anchors.add(new BalanceAnchor(
+                account.getCurrentBalance() == null ? BigDecimal.ZERO : account.getCurrentBalance(),
+                account.getCurrentBalanceDate()));
+        List<AccountBalance> recorded = new ArrayList<>(accountBalanceRepository.findAllByAccount_IdOrderByBalanceDateDescIdDesc(account.getId()));
+        Collections.reverse(recorded);
+        for (AccountBalance balance : recorded) {
+            anchors.add(new BalanceAnchor(balance.getBalance(), balance.getBalanceDate()));
+        }
+        anchors.sort(Comparator.comparing(BalanceAnchor::date, Comparator.nullsFirst(Comparator.naturalOrder())));
+        if (account.getAccountType() == BankAccountType.LOAN) {
+            anchors.replaceAll(anchor -> new BalanceAnchor(anchor.amount().abs().negate(), anchor.date()));
+        }
+        return anchors;
     }
 
     public BigDecimal getTotalAmount(List<Transaction> transactions) {

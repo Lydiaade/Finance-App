@@ -152,6 +152,75 @@ public class DashboardService {
                 .toList();
     }
 
+    // Each month's totals between two months, worked out as the month screen does, from transactions
+    // loaded once rather than once per month. Transactions outside the months are ignored.
+    @Transactional(readOnly = true)
+    public Map<YearMonth, MonthSummaryResponse> monthSummaries(YearMonth first, YearMonth last, List<Transaction> transactions) {
+        Map<String, Segment> segmentsByName = segmentsByName();
+        Map<YearMonth, Map<Bucket, BigDecimal>> totalsByMonth = new TreeMap<>();
+        for (YearMonth month = first; !month.isAfter(last); month = month.plusMonths(1)) {
+            Map<Bucket, BigDecimal> totals = new EnumMap<>(Bucket.class);
+            for (Bucket bucket : Bucket.values()) {
+                totals.put(bucket, BigDecimal.ZERO);
+            }
+            totalsByMonth.put(month, totals);
+        }
+        for (Transaction transaction : transactions) {
+            Map<Bucket, BigDecimal> totals = totalsByMonth.get(YearMonth.from(transaction.getDate()));
+            if (totals == null) {
+                continue;
+            }
+            if (transaction.isMove()) {
+                totals.merge(Bucket.SAVED, MoveRules.saved(transaction), BigDecimal::add);
+            } else {
+                classify(transaction, segmentsByName).ifPresent(c -> totals.merge(c.bucket(), c.amount(), BigDecimal::add));
+            }
+        }
+        Map<YearMonth, MonthSummaryResponse> summaries = new LinkedHashMap<>();
+        totalsByMonth.forEach((month, totals) -> summaries.put(month, summarise(totals)));
+        return summaries;
+    }
+
+    // Spending per segment and month, as the month screen counts it.
+    @Transactional(readOnly = true)
+    public Map<String, Map<YearMonth, BigDecimal>> spendingBySegmentAndMonth(List<Transaction> transactions) {
+        Map<String, Segment> segmentsByName = segmentsByName();
+        Map<String, Map<YearMonth, BigDecimal>> spending = new LinkedHashMap<>();
+        for (Transaction transaction : transactions) {
+            spendingOf(transaction, segmentsByName).ifPresent(amount -> spending
+                    .computeIfAbsent(displayName(transaction, segmentsByName), name -> new HashMap<>())
+                    .merge(YearMonth.from(transaction.getDate()), amount, BigDecimal::add));
+        }
+        return spending;
+    }
+
+    // Each month's spending budgets added up, without money carried over from earlier months.
+    @Transactional(readOnly = true)
+    public Map<YearMonth, BigDecimal> spendingBudgetTotals(YearMonth first, YearMonth last) {
+        Map<Integer, List<SegmentBudget>> budgetsBySegment = new HashMap<>();
+        for (SegmentBudget budget : segmentBudgetRepository.findAllByOrderBySegment_IdAscStartMonthAsc()) {
+            budgetsBySegment.computeIfAbsent(budget.getSegment().getId(), id -> new ArrayList<>()).add(budget);
+        }
+        Set<SegmentRole> notSpending = Set.of(SegmentRole.TAKE_HOME_PAY, SegmentRole.OTHER_INCOME, SegmentRole.GIVING,
+                SegmentRole.SAVINGS, SegmentRole.TRANSFER_ONLY);
+        List<Segment> segments = segmentRepository.findAll();
+        Map<YearMonth, BigDecimal> totals = new LinkedHashMap<>();
+        for (YearMonth month = first; !month.isAfter(last); month = month.plusMonths(1)) {
+            BigDecimal total = BigDecimal.ZERO;
+            for (Segment segment : segments) {
+                if (notSpending.contains(effectiveRole(segment))) {
+                    continue;
+                }
+                BigDecimal budget = budgetFor(budgetsBySegment.getOrDefault(segment.getId(), List.of()), month);
+                if (budget != null) {
+                    total = total.add(budget);
+                }
+            }
+            totals.put(month, total);
+        }
+        return totals;
+    }
+
     // Spending per segment between two dates, as the month screen counts it: refunds and money paid
     // back reduce it. Segments are named as they're saved; "Uncategorised" for none.
     @Transactional(readOnly = true)
