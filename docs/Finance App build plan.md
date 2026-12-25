@@ -18,7 +18,7 @@
 | 8 | Flexible accounts | Backend | Medium | Done (#53) |
 | 9 | Accounts screens | Both | Medium | Done (#54) |
 | 10 | Column matching | Both | Large | Done (#55) |
-| 11 | Dated balances and net worth | Both | Medium | In review |
+| 11 | Dated balances and net worth | Both | Medium | In review (#56) |
 | 12 | ISA allowance | Both | Small | Not started |
 
 Tickets 5 and 6 are done: the totals use segment roles, so segments can be renamed and merged safely. Your segments were tidied to 17 in six groups (Income, Giving, Essentials, Lifestyle, Other, Savings); the screens below use made-up names, so build them from the real ones.
