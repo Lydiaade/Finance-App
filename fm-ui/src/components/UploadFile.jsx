@@ -2,6 +2,12 @@ import { Component } from "react";
 import { BACKEND_URL } from "../config";
 import { Button, Form } from "react-bootstrap";
 import UploadResult from "./UploadResult";
+import ColumnMatcher from "./ColumnMatcher";
+import {
+  describeFile,
+  fetchColumnMatch,
+  saveColumnMatch,
+} from "../helpers/columnMatch";
 
 class UploadFile extends Component {
   state = {
@@ -12,11 +18,60 @@ class UploadFile extends Component {
     fieldErrors: {},
     result: null,
     summary: null,
+    matching: null,
+    hasMatch: null,
   };
 
   componentDidMount() {
     this.getBankAccounts();
+    this.checkMatch(this.state.bankAccount);
   }
+
+  // Whether the account's columns are already matched, shown under the account choice.
+  checkMatch = (accountId) => {
+    this.setState({ hasMatch: null });
+    if (!accountId) return;
+    fetchColumnMatch(accountId)
+      .then((match) => {
+        if (this.state.bankAccount === accountId) {
+          this.setState({ hasMatch: match !== null });
+        }
+      })
+      .catch(() => {});
+  };
+
+  openMatcher = async () => {
+    const { selectedFile, bankAccount } = this.state;
+    if (!selectedFile) {
+      this.setState({
+        fieldErrors: {
+          selectedFile: "Choose the file first, so its columns can be shown.",
+        },
+      });
+      return;
+    }
+    try {
+      this.setState({
+        matching: await describeFile(selectedFile, bankAccount),
+        alert: null,
+      });
+    } catch (error) {
+      this.setState({
+        alert: {
+          type: "danger",
+          title: "Couldn't read this file",
+          body: error.message,
+        },
+      });
+    }
+  };
+
+  // Saves the match, then imports the same file with it.
+  saveMatchAndImport = async (match) => {
+    await saveColumnMatch(this.state.bankAccount, match);
+    this.setState({ matching: null, hasMatch: true });
+    await this.onSubmit();
+  };
 
   getBankAccounts = () => {
     fetch(`${BACKEND_URL}/accounts`)
@@ -37,6 +92,7 @@ class UploadFile extends Component {
   handleBankAccountChange = (event) => {
     this.setState({ bankAccount: event.target.value });
     this.clearFieldError("bankAccount");
+    this.checkMatch(event.target.value);
   };
 
   // The import's counts: added, already in the account (likely duplicates) and skipped rows.
@@ -116,6 +172,16 @@ class UploadFile extends Component {
         return;
       }
 
+      if (response.status === 409) {
+        this.setState({
+          matching: await response.json(),
+          alert: null,
+          result: null,
+          summary: null,
+        });
+        return;
+      }
+
       const message = await this.readErrorMessage(response);
       this.setState({
         alert: {
@@ -143,6 +209,16 @@ class UploadFile extends Component {
     const { alert, bankAccount, bankAccounts, fieldErrors, result, summary } =
       this.state;
 
+    if (this.state.matching) {
+      return (
+        <ColumnMatcher
+          layout={this.state.matching}
+          onSave={this.saveMatchAndImport}
+          onCancel={() => this.setState({ matching: null })}
+        />
+      );
+    }
+
     return (
       <div>
         <Form className="import-form">
@@ -165,6 +241,24 @@ class UploadFile extends Component {
               {fieldErrors.bankAccount}
             </Form.Control.Feedback>
           </Form.Group>
+          {bankAccount && this.state.hasMatch !== null && (
+            <p className="text-muted small mb-3">
+              {this.state.hasMatch ? (
+                <>
+                  Columns already matched.{" "}
+                  <Button
+                    variant="link"
+                    className="p-0 align-baseline small"
+                    onClick={this.openMatcher}
+                  >
+                    Change
+                  </Button>
+                </>
+              ) : (
+                "The first file you import for this account will ask which column is which."
+              )}
+            </p>
+          )}
           <Form.Group controlId="formFile" className="mb-3">
             <Form.Label>Bank file (.csv)</Form.Label>
             <Form.Control

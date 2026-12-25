@@ -49,6 +49,12 @@ function mockFetch(handlers) {
     if (url.endsWith("/uploads/upload/12/transactions")) {
       return handlers.importAnyway(JSON.parse(options.body));
     }
+    if (url.endsWith("/column-match") && options.method === "PUT") {
+      return handlers.saveMatch(JSON.parse(options.body));
+    }
+    if (url.endsWith("/column-match")) {
+      return handlers.columnMatch ? handlers.columnMatch() : response(204, "");
+    }
     throw new Error(`Unexpected request ${url}`);
   });
 }
@@ -208,4 +214,71 @@ test("falls back to a generic message when the server sends none", async () => {
       screen.getByText("Ensure all transactions match the required format.")
     ).toBeInTheDocument()
   );
+});
+
+const cardLayout = {
+  columns: ["Date", "Description", "Amount"],
+  examples: { Date: "18/12/2026", Description: "PRET", Amount: "6.45" },
+  suggestedMatch: {
+    dateColumn: "Date",
+    payeeColumn: "Description",
+    amountColumn: "Amount",
+    dateFormat: "DAY_MONTH_YEAR",
+    purchasesPositive: true,
+  },
+  savedMatchFits: false,
+};
+
+test("a new layout opens the matching screen, and saving imports the same file", async () => {
+  let uploads = 0;
+  const saveMatch = jest.fn(() => response(200, {}));
+  mockFetch({
+    upload: () =>
+      ++uploads === 1 ? response(409, cardLayout) : response(202, uploadResult),
+    saveMatch,
+  });
+
+  await submitFile();
+  expect(
+    await screen.findByRole("heading", { name: "Match the columns" })
+  ).toBeInTheDocument();
+
+  await clickAndSettle(screen.getByRole("button", { name: "Save and import" }));
+
+  expect(saveMatch).toHaveBeenCalledWith(
+    expect.objectContaining({ amountColumn: "Amount", purchasesPositive: true })
+  );
+  expect(uploads).toBe(2);
+  expect(
+    await screen.findByRole("region", { name: "Imported statement.csv" })
+  ).toBeInTheDocument();
+});
+
+test("says whether the account's columns are already matched", async () => {
+  mockFetch({ columnMatch: () => response(200, { dateColumn: "Date" }) });
+  render(<UploadFile />);
+  await screen.findByRole("option", { name: account.name });
+
+  fireEvent.change(screen.getByLabelText("Account"), {
+    target: { value: String(account.id) },
+  });
+
+  expect(
+    await screen.findByText(/Columns already matched/)
+  ).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Change" })).toBeInTheDocument();
+});
+
+test("an account with no match says the first file will ask", async () => {
+  mockFetch({});
+  render(<UploadFile />);
+  await screen.findByRole("option", { name: account.name });
+
+  fireEvent.change(screen.getByLabelText("Account"), {
+    target: { value: String(account.id) },
+  });
+
+  expect(
+    await screen.findByText(/first file you import for this account will ask/)
+  ).toBeInTheDocument();
 });
