@@ -32,6 +32,10 @@ public class Segment {
     // Money moved out in this segment counts towards the ISA allowance. Null means it doesn't.
     private Boolean countsTowardsIsa;
 
+    // A budget set aside for a few payments (bills, holidays) rather than spread through the month
+    // (food). Null means spread.
+    private Boolean setAside;
+
     // Null only for segments saved before roles existed, until SegmentService.assignMissingRoles runs.
     @Enumerated(EnumType.STRING)
     private SegmentRole role;
@@ -86,6 +90,14 @@ public class Segment {
 
     public void setArchived(boolean archived) {
         this.archived = archived;
+    }
+
+    public boolean isSetAside() {
+        return Boolean.TRUE.equals(setAside);
+    }
+
+    public void setSetAside(boolean setAside) {
+        this.setAside = setAside;
     }
 
     public boolean isCountsTowardsIsa() {
