@@ -11,10 +11,10 @@
 | 1 | Theme and navigation | Frontend | Small | Done (#48) |
 | 2 | Month screen | Frontend | Medium | Done (#49) |
 | 3 | Set budgets | Both, with a separate review | Medium | Done (#50) |
-| 4 | Transactions and imports | Both | Medium | In review (#51) |
+| 4 | Transactions and imports | Both | Medium | Done (#51) |
 | 5 | Segment roles | Backend | Medium | Done (#45) |
 | 6 | Merge, archive and groups | Both | Medium | Done (#46) |
-| 7 | Segments and payee rules screens | Both | Medium | Not started |
+| 7 | Segments and payee rules screens | Both | Medium | In review |
 | 8 | Flexible accounts | Backend | Medium | Not started |
 | 9 | Accounts screens | Both | Medium | Not started |
 | 10 | Column matching | Both | Large | Not started |
@@ -115,11 +115,13 @@ Ticket 5 comes first because it separates a segment’s name from how it counts.
 
 Design: [segments](https://claude.ai/artifact/GWn4i29AF2UHisRi29ZEGu#artboard-Segments), [merge](https://claude.ai/artifact/GWn4i29AF2UHisRi29ZEGu#artboard-Merge) and [payee rules](https://claude.ai/artifact/GWn4i29AF2UHisRi29ZEGu#artboard-Rules)
 
-- [ ] Show segments in groups that open and close
-- [ ] Put rename, merge, move, role and archive in a menu on each row
-- [ ] Let payee rules be edited, and show how often each is used
+- [x] Show segments in groups that open and close
+- [x] Put rename, merge, move, role and archive in a menu on each row
+- [x] Let payee rules be edited, and show how often each is used
 
 Needs small backend additions: a transaction count for each segment, and a usage count and pattern editing for payee rules. Do ticket 3 first, because budgets move off this screen. Decided: keep Delete in the row menu, for unused segments only.
+
+Built: Settings has Segments and Payee rules tabs. Groups start closed and the app remembers which you open; each group has its own menu (rename, move up or down, delete when empty). Merge is its own page. The Payee rules tab lists exact rules (made from a transaction) as well as “contains” rules. “Times used” counts the transactions a rule matches that are in its segment, and editing a rule doesn't change transactions already categorised. The old budget column is gone from this screen.
 
 **Done when:** every segment can be renamed directly, including unused ones.
 
