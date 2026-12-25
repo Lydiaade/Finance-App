@@ -14,8 +14,8 @@
 | 4 | Transactions and imports | Both | Medium | Done (#51) |
 | 5 | Segment roles | Backend | Medium | Done (#45) |
 | 6 | Merge, archive and groups | Both | Medium | Done (#46) |
-| 7 | Segments and payee rules screens | Both | Medium | In review (#52) |
-| 8 | Flexible accounts | Backend | Medium | Not started |
+| 7 | Segments and payee rules screens | Both | Medium | Done (#52) |
+| 8 | Flexible accounts | Backend | Medium | In review |
 | 9 | Accounts screens | Both | Medium | Not started |
 | 10 | Column matching | Both | Large | Not started |
 | 11 | Dated balances and net worth | Both | Medium | Not started |
@@ -131,12 +131,14 @@ After this stage, adding a new bank needs no code.
 
 ### 8. Flexible accounts
 
-- [ ] Let the bank be any name instead of a fixed list
-- [ ] Add account types: current, credit card, savings, ISA, investments, pension and loan
-- [ ] Make the sort code and account number optional
-- [ ] Add an endpoint to edit name, bank, type and main account
-- [ ] Save the main account choice, which is ignored today
-- [ ] Update the rule that spots money moved into savings, so it covers ISAs and investments too
+- [x] Let the bank be any name instead of a fixed list
+- [x] Add account types: current, credit card, savings, ISA, investments, pension and loan
+- [x] Make the sort code and account number optional
+- [x] Add an endpoint to edit name, bank, type and main account
+- [x] Save the main account choice, which is ignored today
+- [x] Update the rule that spots money moved into savings, so it covers ISAs and investments too
+
+Built: accounts saved as Debit or Credit read as Current and Credit card, with no data change needed. The edit endpoint also takes the sort code and account number; a field left out keeps its value, and a blank one clears it. A suggested bank typed in any case is saved as suggested, so “BARCLAYS” becomes “Barclays” when the account is next edited. A new account is only the main one when that box is ticked. Imports check only the parts an account has, so an account with neither isn't checked until column matching (ticket 10). Pension accounts count as holding savings too.
 
 **Done when:** your existing accounts still work, and a credit card can be saved with no sort code.
 
