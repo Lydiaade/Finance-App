@@ -8,6 +8,7 @@ import {
   fetchNetWorth,
 } from "../helpers/accounts";
 import { formatMoney } from "../helpers/utils";
+import IsaAllowance from "../components/IsaAllowance";
 import "./Accounts.css";
 
 function shortDate(isoDate) {
@@ -86,13 +87,16 @@ function Accounts() {
         />
       )}
       {accounts !== null && accounts.length > 0 && netWorth !== null && (
-        <section className="net-worth mb-4" aria-label="Net worth">
-          <div className="text-muted">Net worth</div>
-          <div className="account-balance">{formatMoney(netWorth)}</div>
-          <div className="text-muted small">
-            Everything you have, minus loans and card balances.
-          </div>
-        </section>
+        <div className="accounts-overview mb-4">
+          <section className="net-worth" aria-label="Net worth">
+            <div className="text-muted">Net worth</div>
+            <div className="account-balance">{formatMoney(netWorth)}</div>
+            <div className="text-muted small">
+              Everything you have, minus loans and card balances.
+            </div>
+          </section>
+          <IsaAllowance />
+        </div>
       )}
       {accounts !== null && accounts.length === 0 && (
         <section className="fm-card">

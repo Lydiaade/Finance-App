@@ -23,6 +23,14 @@ const segments = [
   },
   { id: 12, name: "Bills", role: "SPENDING", group: living, archived: false },
   { id: 13, name: "Gifts", role: "SPENDING", group: null, archived: false },
+  {
+    id: 15,
+    name: "ISA",
+    role: "SAVINGS",
+    group: null,
+    archived: false,
+    countsTowardsIsa: true,
+  },
   { id: 14, name: "Old car", role: "SPENDING", group: living, archived: true },
 ];
 const counts = [
@@ -31,6 +39,7 @@ const counts = [
   { segmentId: 12, transactionCount: 36 },
   { segmentId: 13, transactionCount: 0 },
   { segmentId: 14, transactionCount: 4 },
+  { segmentId: 15, transactionCount: 2 },
 ];
 
 function response(status, body) {
@@ -81,7 +90,7 @@ async function renderPage() {
       </Routes>
     </MemoryRouter>
   );
-  await screen.findByText("4 segments in 3 groups");
+  await screen.findByText("5 segments in 3 groups");
 }
 
 function group(name) {
@@ -122,7 +131,7 @@ test("groups are listed in order, closed, with how many segments each has", asyn
     "Income1",
     "Living2",
     "Spare0",
-    "No group1",
+    "No group2",
   ]);
   expect(screen.queryByText("Supermarket")).not.toBeInTheDocument();
 });
@@ -358,4 +367,42 @@ test("shows an error with a retry when segments can't load", async () => {
     await screen.findByText("Couldn't load how often each segment is used.")
   ).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+});
+
+test("a segment can be marked as counting towards the ISA allowance, and unmarked", async () => {
+  await renderPage();
+  openGroup("No group");
+
+  expect(
+    within(group("No group")).getByText(
+      /Savings, 2 transactions, counts towards ISA allowance/
+    )
+  ).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Options for Gifts" }));
+  const mark = await screen.findByRole("button", {
+    name: "Count towards ISA allowance",
+  });
+  await act(async () => {
+    fireEvent.click(mark);
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Options for ISA" }));
+  const unmark = await screen.findByRole("button", {
+    name: "Stop counting towards ISA allowance",
+  });
+  await act(async () => {
+    fireEvent.click(unmark);
+  });
+
+  expect(writes()).toEqual([
+    {
+      method: "PATCH",
+      path: "/segments/segment/13/isa",
+      body: { countsTowardsIsa: true },
+    },
+    {
+      method: "PATCH",
+      path: "/segments/segment/15/isa",
+      body: { countsTowardsIsa: false },
+    },
+  ]);
 });
