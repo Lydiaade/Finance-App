@@ -14,7 +14,7 @@
 | 4 | Transactions and imports | Both | Medium | Done (#51) |
 | 5 | Segment roles | Backend | Medium | Done (#45) |
 | 6 | Merge, archive and groups | Both | Medium | Done (#46) |
-| 7 | Segments and payee rules screens | Both | Medium | In review |
+| 7 | Segments and payee rules screens | Both | Medium | In review (#52) |
 | 8 | Flexible accounts | Backend | Medium | Not started |
 | 9 | Accounts screens | Both | Medium | Not started |
 | 10 | Column matching | Both | Large | Not started |
