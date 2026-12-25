@@ -23,10 +23,10 @@
 | 17 | Linked transfers | Both, with a separate review | Medium | Not started |
 | 13 | Overview tabs and month insights | Both | Medium | Not started |
 | 14 | Year view | Both | Medium | Not started |
-| 15 | Payslips and tax rates | Both, with a separate review | Large | Not started |
-| 16 | Tax view | Both | Medium | Not started |
+| 15 | Payslips and tax rates | Both, with a separate review | Large | Later |
+| 16 | Tax view | Both | Medium | Later |
 
-**Do ticket 17 next.** The table is in the order to build.
+**Do ticket 17 next.** The table is in the order to build. Tickets 15 and 16, the tax work, are left until later.
 
 Tickets 5 and 6 are done: the totals use segment roles, so segments can be renamed and merged safely. Your segments were tidied to 17 in six groups (Income, Giving, Essentials, Lifestyle, Other, Savings); the screens below use made-up names, so build them from the real ones.
 
@@ -208,7 +208,7 @@ Built: segments can be marked “Count towards ISA allowance” in Settings. Mon
 
 ## Stage 5: transfers, insights and tax
 
-Do these in order: 17, 13, 14, 15, 16.
+Do these in order: 17, 13, 14. Tickets 15 and 16 are left until later.
 
 ### 17. Linked transfers
 
@@ -227,6 +227,8 @@ Do this first, because the accounts chart in ticket 14 relies on it. Today a tra
 - [ ] Show “Moved to” or “Moved from” and the account name in the transaction list
 - [ ] Undoing an import unlinks its transfers. Keep the other side if it came from a file or was typed in, and remove it if the app added it
 
+Decided: a linked move has no segment; it shows “Moved to” or “Moved from” and the account instead. The savings target on Set budgets is compared with the month’s whole Saved total. Money moved back out of savings still reduces saved. An account “with no bank file” is one that has never had a file imported.
+
 **Done when:** moving £500 from Everyday to Savings changes both balances, leaves net worth and spending the same, and counts as saved once, whether you import one file or both.
 
 ### 13. Overview tabs and month insights
@@ -241,6 +243,8 @@ Design: [desktop](https://claude.ai/artifact/GWn4i29AF2UHisRi29ZEGu#artboard-Mix
 - [ ] Open a segment to see its top payees
 - [ ] For a finished month, lead with what’s left over and what was different. Hide left to spend and today’s markers
 - [ ] Update the tithe, spent and saved colours in `theme.css` to `#6478BE`, `#D07A35` and `#2F9E80`, which are easier to tell apart
+
+Decided: the Tax tab stays hidden until ticket 16. New segments are “spread through the month” until marked “set aside”.
 
 **Done when:** left to spend equals the Left column added up without the set aside budgets, minus any spending without a budget.
 
@@ -259,13 +263,17 @@ Design: [tax year](https://claude.ai/artifact/GWn4i29AF2UHisRi29ZEGu#artboard-Ye
 
 **Done when:** the latest net worth equals the Accounts screen, and every yearly total equals its month screens added together.
 
+Decided: “Pension, interest and growth” in What changed it is the change in net worth that the other lines don’t explain.
+
 To fill in earlier months, enter old balances from your spreadsheet with Update balance and their real dates.
 
 ### 15. Payslips and tax rates
 
 Design: [add a payslip](https://claude.ai/artifact/GWn4i29AF2UHisRi29ZEGu#artboard-AddPayslip)
 
-Bank files only show take-home pay, so the tax view needs payslips.
+Left until later. Bank files only show take-home pay, so the tax view needs payslips.
+
+Decided for when it's built: the payslip form also asks for the student loan plan (remembered from the last payslip) and optional taxable benefits. Each tax year's rates are in their own file in the backend's resources, not in the code. The calculation is a separate Java package in the backend with no database access, for England only. The ISA allowance stays entered on the Accounts screen.
 
 - [ ] Save each payslip: pay date, gross pay, tax code, pension, income tax, National Insurance, student loan and taxable benefits
 - [ ] Keep each tax year's rates in its own file, starting with 2025/26 and [2026/27](https://www.gov.uk/guidance/rates-and-thresholds-for-employers-2026-to-2027)
@@ -279,12 +287,12 @@ Bank files only show take-home pay, so the tax view needs payslips.
 
 Design: [desktop](https://claude.ai/artifact/GWn4i29AF2UHisRi29ZEGu#artboard-Tax) and [phone](https://claude.ai/artifact/GWn4i29AF2UHisRi29ZEGu#artboard-TaxPhone)
 
-Do this after ticket 15.
+Left until later. Do this after ticket 15.
 
 - [ ] Add the Tax tab, covering 6 April to 5 April by pay date
 - [ ] Show where gross pay went, the tax bands and the room left before the next one
 - [ ] Compare payslips with the expected deductions, and flag anything more than £1 out
-- [ ] Let tithe be marked as Gift Aid, and show what can be claimed back: £25 for every £100 taxed at 40%
+- [ ] Let tithe and offering be marked as Gift Aid, as a segment setting like the ISA one, and show what can be claimed back: £25 for every £100 taxed at 40%
 - [ ] Show the ISA allowance left near the top, the same way as the Year view
 - [ ] Say that the figures are estimates
 
