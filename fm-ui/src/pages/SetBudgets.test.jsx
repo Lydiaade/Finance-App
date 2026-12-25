@@ -259,3 +259,70 @@ test("shows an error with a retry when budgets can't load", async () => {
 
   expect(screen.getByLabelText("Budget for Transport")).toHaveValue("160");
 });
+
+test("carry-over is left as it is unless the switch is changed", async () => {
+  const saves = setupFetchMock();
+  await renderPage();
+
+  fireEvent.change(screen.getByLabelText("Budget for Supermarket"), {
+    target: { value: "220" },
+  });
+  await save();
+
+  expect(saves[0].carryOverBudgets).toBeNull();
+});
+
+test("changing the starting month reloads that month's budgets and drops unsaved changes", async () => {
+  setupFetchMock();
+  await renderPage();
+
+  fireEvent.change(screen.getByLabelText("Budget for Transport"), {
+    target: { value: "999" },
+  });
+  await act(async () => {
+    fireEvent.change(screen.getByLabelText("Starting from"), {
+      target: { value: shiftMonth(thisMonthIso(), 2) },
+    });
+  });
+
+  expect(screen.getByLabelText("Budget for Transport")).toHaveValue("160");
+});
+
+test("without a savings segment there's no savings target, and budgets still save", async () => {
+  const saves = [];
+  global.fetch = jest.fn((url, options = {}) => {
+    if (options.method === "PUT") {
+      saves.push(JSON.parse(options.body));
+      return jsonResponse(204, null);
+    }
+    return jsonResponse(200, {
+      ...planFor(thisMonthIso()),
+      savingsTarget: null,
+    });
+  });
+  await renderPage();
+
+  expect(screen.queryByLabelText("Savings target")).not.toBeInTheDocument();
+  expect(screen.getByText("£260.00 a month")).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Budget for Transport"), {
+    target: { value: "170" },
+  });
+  await save();
+
+  expect(saves[0].budgets).toEqual([
+    { segmentId: 2, amount: 170, period: "MONTH" },
+  ]);
+  expect(screen.getByText("Month screen")).toBeInTheDocument();
+});
+
+test("a total equal to what's available isn't flagged as more than comes in", async () => {
+  setupFetchMock();
+  await renderPage();
+
+  fireEvent.change(screen.getByLabelText("Budget for Supermarket"), {
+    target: { value: "1530" },
+  });
+
+  expect(screen.getByText("£2,290.00 a month")).toBeInTheDocument();
+  expect(screen.queryByText(/more than comes in/)).not.toBeInTheDocument();
+});

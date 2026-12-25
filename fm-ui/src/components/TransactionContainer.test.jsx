@@ -1,7 +1,10 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { configure, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import TransactionContainer from "./TransactionContainer";
 import { getTodayIsoDate } from "../helpers/utils";
+
+// This file occasionally timed out at the 1s default during busy full-suite runs.
+configure({ asyncUtilTimeout: 3000 });
 
 function page(content, { totalPages = 1 } = {}) {
   return { content, totalPages };

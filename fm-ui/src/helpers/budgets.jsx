@@ -9,7 +9,8 @@ export async function fetchBudgetPlan(month) {
   return response.json();
 }
 
-// Saves several budgets from one month, and the carry-over choice, together.
+// Saves several budgets from one month, and the carry-over choice, together. carryOverBudgets
+// is left as it is on the server when null.
 export async function saveBudgetPlan(startMonth, carryOverBudgets, budgets) {
   const response = await fetch(`${BACKEND_URL}/budgets`, {
     method: "PUT",
@@ -24,7 +25,6 @@ export async function saveBudgetPlan(startMonth, carryOverBudgets, budgets) {
       )
     );
   }
-  return response.json();
 }
 
 export async function fetchBudgets() {

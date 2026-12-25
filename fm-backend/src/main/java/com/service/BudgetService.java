@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeSet;
 
 @Service
@@ -84,9 +85,13 @@ public class BudgetService {
         }
         segmentBudgetRepository.deleteAll(sourceBudgets);
         segmentBudgetRepository.flush();
+        // A target row whose amount doesn't change keeps how it was entered, such as £1,200 a year.
         for (Map.Entry<LocalDate, BigDecimal> entry : combined.entrySet()) {
-            SegmentBudget budget = segmentBudgetRepository.findBySegment_IdAndStartMonth(target.getId(), entry.getKey())
-                    .orElseGet(() -> new SegmentBudget(target, entry.getValue(), entry.getKey()));
+            Optional<SegmentBudget> existing = segmentBudgetRepository.findBySegment_IdAndStartMonth(target.getId(), entry.getKey());
+            if (existing.isPresent() && existing.get().getMonthlyAmount().compareTo(entry.getValue()) == 0) {
+                continue;
+            }
+            SegmentBudget budget = existing.orElseGet(() -> new SegmentBudget(target, entry.getValue(), entry.getKey()));
             budget.setMonthlyAmount(entry.getValue());
             segmentBudgetRepository.save(budget);
         }

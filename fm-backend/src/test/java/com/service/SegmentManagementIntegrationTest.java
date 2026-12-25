@@ -1,8 +1,10 @@
 package com.service;
 
 import com.dto.BankAccount;
+import com.dto.BudgetPeriod;
 import com.dto.PayeeSegmentRule;
 import com.dto.Segment;
+import com.dto.SegmentBudget;
 import com.dto.SegmentGroup;
 import com.dto.SegmentRole;
 import com.dto.Transaction;
@@ -10,6 +12,7 @@ import com.dto.request.SetBudgetRequest;
 import com.dto.response.MergeSegmentResponse;
 import com.repository.AccountRepository;
 import com.repository.PayeeSegmentRuleRepository;
+import com.repository.SegmentBudgetRepository;
 import com.repository.SegmentGroupRepository;
 import com.repository.SegmentRepository;
 import com.repository.TransactionRepository;
@@ -54,6 +57,9 @@ class SegmentManagementIntegrationTest {
 
     @Autowired
     private AccountRepository accountRepository;
+
+    @Autowired
+    private SegmentBudgetRepository segmentBudgetRepository;
 
     private BankAccount account;
     private Segment car;
@@ -114,6 +120,22 @@ class SegmentManagementIntegrationTest {
 
         assertEquals(List.of("2026-01=50", "2026-03=150", "2026-04=180"), budgetsFor(transport));
         assertTrue(budgetService.getBudgets().stream().noneMatch(budget -> budget.segmentName().equals("Car")));
+    }
+
+    @Test
+    void aTargetBudgetThatMergingDoesntChangeKeepsHowItWasEntered() throws FileNotFoundException {
+        SegmentBudget yearly = segmentBudgetRepository.save(new SegmentBudget(transport, new BigDecimal("100.00"), LocalDate.of(2026, 1, 1)));
+        yearly.setAmount(new BigDecimal("100.00"), new BigDecimal("1200.00"), BudgetPeriod.YEAR);
+        segmentBudgetRepository.save(yearly);
+        budget(car, "30", 4);
+
+        segmentService.mergeSegment(car.getId(), transport.getId());
+
+        List<SegmentBudget> rows = segmentBudgetRepository.findAllBySegment_IdOrderByStartMonthAsc(transport.getId());
+        assertEquals(BudgetPeriod.YEAR, rows.get(0).getPeriod());
+        assertEquals(0, new BigDecimal("1200").compareTo(rows.get(0).getEnteredAmount()));
+        assertEquals(0, new BigDecimal("130").compareTo(rows.get(1).getMonthlyAmount()));
+        assertEquals(BudgetPeriod.MONTH, rows.get(1).getPeriod());
     }
 
     @Test

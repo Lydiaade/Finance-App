@@ -21,6 +21,7 @@ import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -127,19 +128,19 @@ class BudgetControllerTest {
     void savesSeveralBudgetsAtOnce() throws Exception {
         SaveBudgetsRequest expected = new SaveBudgetsRequest(YearMonth.of(2027, 1), false,
                 List.of(new SaveBudgetsRequest.Entry(4, new BigDecimal("1200.00"), BudgetPeriod.YEAR)));
-        when(budgetPlanService.save(expected)).thenReturn(plan(YearMonth.of(2027, 1)));
 
         mockMvc.perform(put("/budgets")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"startMonth\": \"2027-01\", \"carryOverBudgets\": false, \"budgets\": [{\"segmentId\": 4, \"amount\": 1200.00, \"period\": \"YEAR\"}]}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.lines[0].segmentName").value("Holidays"));
+                .andExpect(status().isNoContent());
+
+        verify(budgetPlanService).save(expected);
     }
 
     @Test
     void savingReturns400WithTheReason() throws Exception {
-        when(budgetPlanService.save(any(SaveBudgetsRequest.class)))
-                .thenThrow(new IllegalArgumentException("The budget for Transport must be £0 or more"));
+        doThrow(new IllegalArgumentException("The budget for Transport must be £0 or more"))
+                .when(budgetPlanService).save(any(SaveBudgetsRequest.class));
 
         mockMvc.perform(put("/budgets")
                         .contentType(MediaType.APPLICATION_JSON)

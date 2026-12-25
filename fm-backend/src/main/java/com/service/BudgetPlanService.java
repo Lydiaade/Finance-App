@@ -21,7 +21,8 @@ import java.time.YearMonth;
 import java.util.*;
 
 // The Set budgets screen: budgets for every spending segment from a chosen month, with the last
-// three full months' averages to set them against.
+// three full months' averages to set them against. Each plan works out three full months of the
+// dashboard, which is fine at personal scale; a lighter calculation would help with years of history.
 @Service
 public class BudgetPlanService {
 
@@ -62,7 +63,7 @@ public class BudgetPlanService {
 
         List<Segment> active = segmentRepository.findAll().stream().filter(segment -> !segment.isArchived()).toList();
         List<BudgetPlanResponse.Line> lines = active.stream()
-                .filter(segment -> segment.getRole() == SegmentRole.SPENDING)
+                .filter(segment -> StartingSegments.effectiveRole(segment) == SegmentRole.SPENDING)
                 .sorted(Comparator.comparingInt((Segment segment) -> segment.getGroup() == null ? Integer.MAX_VALUE : segment.getGroup().getPosition())
                         .thenComparing(Segment::getName, String.CASE_INSENSITIVE_ORDER))
                 .map(segment -> line(segment, actualTotals, budgetsBySegment, startMonth))
@@ -78,7 +79,7 @@ public class BudgetPlanService {
     // Every budget is checked before anything is saved, and they're saved in one transaction, so
     // they succeed or fail together. Budgets before startMonth are never touched.
     @Transactional
-    public BudgetPlanResponse save(SaveBudgetsRequest request) {
+    public void save(SaveBudgetsRequest request) {
         if (request.startMonth() == null) {
             throw new IllegalArgumentException("Choose the month the budgets start from");
         }
@@ -114,7 +115,6 @@ public class BudgetPlanService {
         if (request.carryOverBudgets() != null) {
             settingsService.setCarryOverBudgets(request.carryOverBudgets());
         }
-        return getPlan(request.startMonth());
     }
 
     private BudgetPlanResponse.Line line(Segment segment, Map<Integer, BigDecimal> actualTotals,
@@ -140,7 +140,7 @@ public class BudgetPlanService {
     // first Savings-role segment if none is called that.
     private Optional<Segment> savingsTargetSegment(List<Segment> active) {
         List<Segment> savings = active.stream()
-                .filter(segment -> segment.getRole() == SegmentRole.SAVINGS)
+                .filter(segment -> StartingSegments.effectiveRole(segment) == SegmentRole.SAVINGS)
                 .sorted(Comparator.comparingInt(Segment::getId))
                 .toList();
         return savings.stream()

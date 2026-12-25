@@ -172,10 +172,7 @@ public class DashboardService {
     }
 
     private SegmentRole effectiveRole(Segment segment) {
-        if (segment.getStoredRole() == null) {
-            return StartingSegments.inferRole(segment.getName(), segment.getGroup() == null ? null : segment.getGroup().getName());
-        }
-        return segment.getStoredRole();
+        return StartingSegments.effectiveRole(segment);
     }
 
     private MonthSummaryResponse summarise(Map<Bucket, BigDecimal> totals) {

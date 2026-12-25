@@ -53,6 +53,7 @@ function SetBudgets() {
   const [plan, setPlan] = useState(null);
   const [drafts, setDrafts] = useState({});
   const [carryOver, setCarryOver] = useState(true);
+  const [carryOverTouched, setCarryOverTouched] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [saveError, setSaveError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -74,6 +75,7 @@ function SetBudgets() {
           )
         );
         setCarryOver(data.carryOverBudgets);
+        setCarryOverTouched(false);
         setPlan(data);
       })
       .catch((err) => {
@@ -102,6 +104,7 @@ function SetBudgets() {
     0
   );
   const available = plan ? Number(plan.availableIncomeAverage) : 0;
+  const overBy = Math.round(total * 100) - Math.round(available * 100);
   const invalid = allLines.find((line) => {
     const amount = drafts[line.segmentId]?.amount ?? "";
     return (
@@ -128,7 +131,7 @@ function SetBudgets() {
     setSaving(true);
     setSaveError("");
     try {
-      await saveBudgetPlan(month, carryOver, budgets);
+      await saveBudgetPlan(month, carryOverTouched ? carryOver : null, budgets);
       navigate("/");
     } catch (err) {
       setSaveError(err.message);
@@ -285,15 +288,13 @@ function SetBudgets() {
             </table>
 
             <p
-              className={`budget-total ${
-                total > available ? "text-danger" : ""
-              }`}
+              className={`budget-total ${overBy > 0 ? "text-danger" : ""}`}
               aria-live="polite"
             >
               <strong>{formatMoney(total)} a month</strong> saved and budgeted,
               from {formatMoney(available)} available
-              {total > available && (
-                <> ({formatMoney(total - available)} more than comes in)</>
+              {overBy > 0 && (
+                <> ({formatMoney(overBy / 100)} more than comes in)</>
               )}
             </p>
             <p className="text-muted small mb-0">
@@ -309,7 +310,10 @@ function SetBudgets() {
               id="carry-over-budgets"
               label="Carry unspent money into the next month"
               checked={carryOver}
-              onChange={(event) => setCarryOver(event.target.checked)}
+              onChange={(event) => {
+                setCarryOver(event.target.checked);
+                setCarryOverTouched(true);
+              }}
               disabled={saving}
             />
             <div className="d-flex gap-2">

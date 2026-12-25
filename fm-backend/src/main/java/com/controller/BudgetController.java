@@ -37,7 +37,8 @@ public class BudgetController {
     @PutMapping
     public ResponseEntity<?> saveBudgets(@RequestBody SaveBudgetsRequest request) {
         try {
-            return new ResponseEntity<>(budgetPlanService.save(request), HttpStatus.OK);
+            budgetPlanService.save(request);
+            return new ResponseEntity<>(HttpStatus.NO_CONTENT);
         } catch (IllegalArgumentException e) {
             return new ResponseEntity<>(e.getMessage(), HttpStatus.BAD_REQUEST);
         }

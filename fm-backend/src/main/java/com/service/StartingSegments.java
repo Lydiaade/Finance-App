@@ -1,5 +1,6 @@
 package com.service;
 
+import com.dto.Segment;
 import com.dto.SegmentRole;
 
 import java.util.LinkedHashMap;
@@ -39,6 +40,15 @@ public final class StartingSegments {
 
     private static List<StartingSegment> spending(String... names) {
         return java.util.Arrays.stream(names).map(name -> new StartingSegment(name, SegmentRole.SPENDING)).toList();
+    }
+
+    // The role used for the totals: the stored role, or for a segment not yet given one (if the
+    // startup step hasn't run or failed), the role its name or group suggests.
+    public static SegmentRole effectiveRole(Segment segment) {
+        if (segment.getStoredRole() != null) {
+            return segment.getStoredRole();
+        }
+        return inferRole(segment.getName(), segment.getGroup() == null ? null : segment.getGroup().getName());
     }
 
     // The role a segment saved before roles existed most likely has, from its name or group.

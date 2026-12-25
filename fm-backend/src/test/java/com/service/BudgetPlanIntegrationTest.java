@@ -148,11 +148,12 @@ class BudgetPlanIntegrationTest {
         spend(earlier, "-100", "Supermarket", TransactionType.SPENDING);
         SegmentBudgetLineResponse before = dashboardLine(earlier, "Supermarket");
 
-        BudgetPlanResponse plan = budgetPlanService.save(new SaveBudgetsRequest(THIS_MONTH, null, List.of(
+        budgetPlanService.save(new SaveBudgetsRequest(THIS_MONTH, null, List.of(
                 entry("Supermarket", "220", BudgetPeriod.MONTH),
                 entry("Transport", "160", null),
                 entry("Holidays", "1000", BudgetPeriod.YEAR),
                 entry("Savings", "500", BudgetPeriod.MONTH))));
+        BudgetPlanResponse plan = budgetPlanService.getPlan(THIS_MONTH);
 
         assertMoney("220", line(plan, "Supermarket").monthlyAmount());
         assertMoney("160", line(plan, "Transport").monthlyAmount());
@@ -178,7 +179,8 @@ class BudgetPlanIntegrationTest {
     @Test
     void savingTheSameMonthAgainReplacesItsBudgets() {
         budgetPlanService.save(new SaveBudgetsRequest(THIS_MONTH, null, List.of(entry("Transport", "1200", BudgetPeriod.YEAR))));
-        BudgetPlanResponse plan = budgetPlanService.save(new SaveBudgetsRequest(THIS_MONTH, null, List.of(entry("Transport", "90", BudgetPeriod.MONTH))));
+        budgetPlanService.save(new SaveBudgetsRequest(THIS_MONTH, null, List.of(entry("Transport", "90", BudgetPeriod.MONTH))));
+        BudgetPlanResponse plan = budgetPlanService.getPlan(THIS_MONTH);
 
         assertMoney("90", line(plan, "Transport").monthlyAmount());
         assertEquals(BudgetPeriod.MONTH, line(plan, "Transport").period());
@@ -189,7 +191,8 @@ class BudgetPlanIntegrationTest {
     void aZeroBudgetStopsBudgetingFromThatMonth() {
         budgetPlanService.save(new SaveBudgetsRequest(THIS_MONTH.minusMonths(1), null, List.of(entry("Transport", "100", null))));
 
-        BudgetPlanResponse plan = budgetPlanService.save(new SaveBudgetsRequest(THIS_MONTH, null, List.of(entry("Transport", "0", null))));
+        budgetPlanService.save(new SaveBudgetsRequest(THIS_MONTH, null, List.of(entry("Transport", "0", null))));
+        BudgetPlanResponse plan = budgetPlanService.getPlan(THIS_MONTH);
 
         assertNull(line(plan, "Transport").monthlyAmount());
         assertMoney("100", line(budgetPlanService.getPlan(THIS_MONTH.minusMonths(1)), "Transport").monthlyAmount());
@@ -225,7 +228,8 @@ class BudgetPlanIntegrationTest {
         budgetPlanService.save(new SaveBudgetsRequest(THIS_MONTH.minusMonths(1), null, List.of(entry("Transport", "100", null))));
         assertMoney("100", dashboardLine(THIS_MONTH, "Transport").carriedOver());
 
-        BudgetPlanResponse plan = budgetPlanService.save(new SaveBudgetsRequest(THIS_MONTH, false, List.of()));
+        budgetPlanService.save(new SaveBudgetsRequest(THIS_MONTH, false, List.of()));
+        BudgetPlanResponse plan = budgetPlanService.getPlan(THIS_MONTH);
 
         assertFalse(plan.carryOverBudgets());
         assertMoney("0", dashboardLine(THIS_MONTH, "Transport").carriedOver());
@@ -235,6 +239,28 @@ class BudgetPlanIntegrationTest {
 
         budgetPlanService.save(new SaveBudgetsRequest(THIS_MONTH, true, List.of()));
         assertMoney("100", dashboardLine(THIS_MONTH, "Transport").carriedOver());
+    }
+
+    @Test
+    void aSavingsSegmentNotYetGivenARoleIsStillTheTarget() {
+        Segment savings = segmentRepository.findByNameIgnoreCase("Savings").orElseThrow();
+        savings.setRole(null);
+        segmentRepository.save(savings);
+
+        BudgetPlanResponse plan = budgetPlanService.getPlan(THIS_MONTH);
+
+        assertEquals("Savings", plan.savingsTarget().segmentName());
+        assertTrue(plan.lines().stream().noneMatch(line -> line.segmentName().equals("Savings")));
+    }
+
+    @Test
+    void budgetsSavedBeforePeriodsExistedReadAsMonthly() throws FileNotFoundException {
+        budgetService.setBudget(id("Transport"), new SetBudgetRequest(new BigDecimal("75"), THIS_MONTH));
+
+        BudgetPlanResponse.Line transport = line(budgetPlanService.getPlan(THIS_MONTH), "Transport");
+
+        assertMoney("75", transport.enteredAmount());
+        assertEquals(BudgetPeriod.MONTH, transport.period());
     }
 
     @Test
