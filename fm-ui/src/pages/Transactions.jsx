@@ -15,6 +15,7 @@ const PAGE_SIZE = 25;
 const UNCATEGORISED = "Undefined";
 const MONTHS_BACK = 24;
 const CARDS_SHOWN_AT_FIRST = 5;
+const MAX_PAGES_KEPT = 4;
 
 function longMonth(isoMonth) {
   const [year, month] = isoMonth.split("-").map(Number);
@@ -121,6 +122,7 @@ function Transactions() {
   const [busyId, setBusyId] = useState(null);
   const [error, setError] = useState("");
   const latestRequest = useRef(0);
+  const pagesShown = useRef(1);
 
   useEffect(() => {
     if (searchText.trim() === search) return undefined;
@@ -144,41 +146,52 @@ function Transactions() {
   const showCards = segment === "" || segment === UNCATEGORISED;
   const showTable = segment !== UNCATEGORISED;
 
-  // Loads the first page again, plus the payments to categorise, for the current filters.
-  const load = useCallback(() => {
-    const request = ++latestRequest.current;
-    const filters = { search, month, accountId };
-    setError("");
-    const listRequest = showTable
-      ? searchTransactions({
-          ...filters,
-          page: 0,
-          size: PAGE_SIZE,
-          segment,
-          uncategorised: segment ? null : false,
+  // Loads the list again, plus the payments to categorise, for the current filters. After a save
+  // it keeps as many pages as were showing (up to the largest page the server allows), so "Show
+  // more" doesn't jump back to the top.
+  const load = useCallback(
+    (keepPages = false) => {
+      const request = ++latestRequest.current;
+      const filters = { search, month, accountId };
+      const pages = keepPages
+        ? Math.min(pagesShown.current, MAX_PAGES_KEPT)
+        : 1;
+      setError("");
+      const listRequest = showTable
+        ? searchTransactions({
+            ...filters,
+            page: 0,
+            size: pages * PAGE_SIZE,
+            segment,
+            uncategorised: segment ? null : false,
+          })
+        : Promise.resolve({ content: [], totalElements: 0 });
+      const cardsRequest = showCards
+        ? searchTransactions({
+            ...filters,
+            page: 0,
+            size: 100,
+            uncategorised: true,
+          })
+        : Promise.resolve({ content: [], totalElements: 0 });
+      Promise.all([listRequest, cardsRequest])
+        .then(([list, cards]) => {
+          if (request !== latestRequest.current) return;
+          setRows(list.content);
+          setTotal(list.totalElements);
+          setPage(pages - 1);
+          pagesShown.current = pages;
+          setToCategorise(cards.content);
+          setToCategoriseTotal(cards.totalElements);
         })
-      : Promise.resolve({ content: [], totalElements: 0 });
-    const cardsRequest = showCards
-      ? searchTransactions({
-          ...filters,
-          page: 0,
-          size: 100,
-          uncategorised: true,
-        })
-      : Promise.resolve({ content: [], totalElements: 0 });
-    Promise.all([listRequest, cardsRequest])
-      .then(([list, cards]) => {
-        if (request !== latestRequest.current) return;
-        setRows(list.content);
-        setTotal(list.totalElements);
-        setPage(0);
-        setToCategorise(cards.content);
-        setToCategoriseTotal(cards.totalElements);
-      })
-      .catch((err) => {
-        if (request === latestRequest.current) setError(err.message);
-      });
-  }, [search, month, accountId, segment, showCards, showTable]);
+        .catch((err) => {
+          if (request === latestRequest.current) setError(err.message);
+        });
+    },
+    [search, month, accountId, segment, showCards, showTable]
+  );
+
+  const refresh = useCallback(() => load(true), [load]);
 
   useEffect(() => {
     setRows(null);
@@ -202,6 +215,7 @@ function Transactions() {
       if (request !== latestRequest.current) return;
       setRows((previous) => [...previous, ...next.content]);
       setPage(page + 1);
+      pagesShown.current = page + 2;
     } catch (err) {
       setError(err.message);
     } finally {
@@ -220,7 +234,7 @@ function Transactions() {
         false,
         remember
       );
-      load();
+      refresh();
     } catch (err) {
       setError(err.message);
     } finally {
@@ -295,7 +309,7 @@ function Transactions() {
       {error && (
         <Alert variant="danger">
           {error}{" "}
-          <Button size="sm" variant="outline-danger" onClick={load}>
+          <Button size="sm" variant="outline-danger" onClick={() => load()}>
             Retry
           </Button>
         </Alert>
@@ -403,7 +417,7 @@ function Transactions() {
                       <td>
                         <TransactionTypeCell
                           transaction={transaction}
-                          onTypeUpdated={load}
+                          onTypeUpdated={refresh}
                         />
                       </td>
                       <td className="text-end transaction-amount">

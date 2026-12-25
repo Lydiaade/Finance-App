@@ -309,3 +309,38 @@ test("a link from an account opens on that account", async () => {
   expect(screen.getByLabelText("Account")).toHaveValue("2");
   expect(searches.every((params) => params.accountId === "2")).toBe(true);
 });
+
+test("saving a segment after Show more keeps both pages showing", async () => {
+  mockFetch({
+    list: (params) =>
+      params.size === "50"
+        ? page(
+            [row(1, "ASDA", "Supermarket"), row(3, "Tesco", "Supermarket")],
+            2
+          )
+        : params.page === "0"
+        ? page([row(1, "ASDA", "Supermarket")], 2)
+        : page([row(3, "Tesco", "Supermarket")], 2),
+    cards: () => page([]),
+  });
+  await renderPage();
+  await screen.findByText("1 of 2");
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+  });
+  await screen.findByText("2 of 2");
+
+  await act(async () => {
+    fireEvent.change(screen.getByLabelText("Segment for Tesco on 20/12/2026"), {
+      target: { value: "Personal care" },
+    });
+  });
+
+  await waitFor(() =>
+    expect(
+      searches.filter((params) => params.uncategorised !== "true").pop()
+    ).toMatchObject({ page: "0", size: "50" })
+  );
+  expect(await screen.findByText("2 of 2")).toBeInTheDocument();
+  expect(screen.getByText("Tesco")).toBeInTheDocument();
+});
