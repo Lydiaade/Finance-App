@@ -94,7 +94,7 @@ Whatever approach is chosen:
 
 ## Current Focus
 
-All 12 tickets in `docs/Finance App build plan.md` are done; it still records the decisions behind each screen, and `docs/design/` holds the mock-ups. Nothing new is planned yet. The likely next pieces of work, in order: moving from `ddl-auto` to Flyway migrations (also needed for unique constraints on the payee rule tables), then authentication (see Auth & Security), then deployment prep (the hardcoded backend URL). Money rules, segment roles, starting segments, accounts, balances and the ISA allowance are in `docs/finance-rules.md`: read it for any task involving money totals. When priority is unclear, infer from the most recent commits/branch or the active Notion ticket, and ask rather than guess if it's genuinely ambiguous.
+Stage 5 of `docs/Finance App build plan.md`: tickets 17, 13, 14, 15 and 16, built in that order (tickets 1 to 12 are done). Each ticket names its screens in `docs/design/`: match their look with the existing React and react-bootstrap components, don't copy the markup. Tickets 15 and 17 get an independent review. Later, separate from the plan: Flyway migrations (also needed for unique constraints on the payee rule tables), authentication (see Auth & Security) and deployment prep (the hardcoded backend URL). Money rules, segment roles, starting segments, accounts, balances and the ISA allowance are in `docs/finance-rules.md`: read it for any task involving money totals. When priority is unclear, infer from the most recent commits/branch or the active Notion ticket, and ask rather than guess if it's genuinely ambiguous.
 
 ## How to Deliver Work
 
