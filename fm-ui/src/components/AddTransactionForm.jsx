@@ -13,6 +13,7 @@ import {
   mergeSegmentByName,
 } from "../helpers/segments";
 import { TRANSACTION_TYPES } from "../helpers/transactionTypes";
+import { createMove, moveCountsAs } from "../helpers/moves";
 
 const BLANK_FORM = {
   date: "",
@@ -20,6 +21,7 @@ const BLANK_FORM = {
   accountId: "",
   paidTo: "",
   direction: "",
+  toAccountId: "",
   segment: "",
   memo: "",
 };
@@ -31,6 +33,7 @@ function AddTransactionForm({ accounts }) {
   const [fieldErrors, setFieldErrors] = useState({});
   const [view, setView] = useState("form"); // "form" | "success" | "error"
   const [savedTransaction, setSavedTransaction] = useState(null);
+  const [savedMove, setSavedMove] = useState(null);
   const [errorMessage, setErrorMessage] = useState("");
   const [showNewSegmentInput, setShowNewSegmentInput] = useState(false);
   const [newSegmentDraft, setNewSegmentDraft] = useState("");
@@ -92,15 +95,26 @@ function AddTransactionForm({ accounts }) {
       errors.amount = "Enter an amount greater than 0.";
     }
 
+    const moved = form.direction === "moved";
+    if (moved) {
+      if (!form.toAccountId) {
+        errors.toAccountId = "Choose the account the money went to.";
+      } else if (form.toAccountId === form.accountId) {
+        errors.toAccountId = "Choose a different account from the one it left.";
+      }
+    }
+
     if (!form.accountId) {
-      errors.accountId = "Select an account.";
+      errors.accountId = moved
+        ? "Choose the account the money left."
+        : "Select an account.";
     } else if (
       !accounts.some((account) => String(account.id) === form.accountId)
     ) {
       errors.accountId = "Select a valid account.";
     }
 
-    if (!form.paidTo.trim()) {
+    if (!moved && !form.paidTo.trim()) {
       errors.paidTo = "Enter who was paid or who paid you.";
     }
 
@@ -108,7 +122,7 @@ function AddTransactionForm({ accounts }) {
       errors.direction = "Choose what happened.";
     }
 
-    if (showNewSegmentInput && !newSegmentDraft.trim()) {
+    if (!moved && showNewSegmentInput && !newSegmentDraft.trim()) {
       errors.segment =
         "Enter a name for the new segment, or choose an existing one from the list.";
     }
@@ -124,7 +138,6 @@ function AddTransactionForm({ accounts }) {
 
   const buildPayload = (segmentOverride) => {
     const magnitude = Math.abs(parseFloat(form.amount));
-    // Money moved between accounts leaves the chosen account, as a transfer.
     const signedAmount = form.direction === "in" ? magnitude : -magnitude;
 
     return {
@@ -135,14 +148,32 @@ function AddTransactionForm({ accounts }) {
         segmentOverride !== undefined ? segmentOverride : form.segment || null,
       paid_to: form.paidTo.trim(),
       memo: form.memo.trim() || null,
-      type: form.direction === "moved" ? "TRANSFER" : null,
+      type: null,
     };
+  };
+
+  // Both sides of a move between your accounts, linked, from the move endpoint.
+  const saveMove = async () => {
+    try {
+      const out = await createMove(
+        parseInt(form.accountId, 10),
+        parseInt(form.toAccountId, 10),
+        Math.abs(parseFloat(form.amount)),
+        form.date
+      );
+      setSavedMove(out);
+      setView("success");
+    } catch (error) {
+      setErrorMessage(error.message);
+      setView("error");
+    }
   };
 
   const resetForm = () => {
     setForm(BLANK_FORM);
     setFieldErrors({});
     setSavedTransaction(null);
+    setSavedMove(null);
     setErrorMessage("");
     setShowNewSegmentInput(false);
     setNewSegmentDraft("");
@@ -153,6 +184,10 @@ function AddTransactionForm({ accounts }) {
     const errors = validate();
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
+      return;
+    }
+    if (form.direction === "moved") {
+      await saveMove();
       return;
     }
 
@@ -204,6 +239,47 @@ function AddTransactionForm({ accounts }) {
       setView("error");
     }
   };
+
+  const moved = form.direction === "moved";
+  const fromAccount = accounts.find(
+    (account) => String(account.id) === form.accountId
+  );
+  const toAccount = accounts.find(
+    (account) => String(account.id) === form.toAccountId
+  );
+  const magnitudeEntered = Math.abs(parseFloat(form.amount)) || 0;
+
+  if (view === "success" && savedMove) {
+    return (
+      <div>
+        <Alert variant="success">
+          <Alert.Heading>Move added</Alert.Heading>
+          <p className="mb-1">
+            {formatMoney(Math.abs(Number(savedMove.amount)))} from{" "}
+            {savedMove.accountName} to {savedMove.transferAccountName}
+          </p>
+          <p className="mb-0">
+            Date: {formatIsoDateForDisplay(savedMove.date)}
+          </p>
+          {savedMove.paid_to &&
+            savedMove.paid_to !== savedMove.transferAccountName && (
+              <p className="mt-2 mb-0">
+                Matched with “{savedMove.paid_to}”, already in{" "}
+                {savedMove.accountName} on{" "}
+                {formatIsoDateForDisplay(savedMove.date)}, so it wasn&apos;t
+                added twice.
+              </p>
+            )}
+        </Alert>
+        <Button variant="primary" className="me-2" onClick={resetForm}>
+          Add another transaction
+        </Button>
+        <Button variant="secondary" onClick={() => navigate("/transactions")}>
+          Back to transactions
+        </Button>
+      </div>
+    );
+  }
 
   if (view === "success" && savedTransaction) {
     const amount = Number(savedTransaction.amount);
@@ -309,7 +385,7 @@ function AddTransactionForm({ accounts }) {
       </Form.Group>
 
       <Form.Group className="mb-3" controlId="formAccount">
-        <Form.Label>Account</Form.Label>
+        <Form.Label>{moved ? "From" : "Account"}</Form.Label>
         <Form.Select
           value={form.accountId}
           onChange={updateField("accountId")}
@@ -327,58 +403,85 @@ function AddTransactionForm({ accounts }) {
         </Form.Control.Feedback>
       </Form.Group>
 
-      <Form.Group className="mb-3" controlId="formPaidTo">
-        <Form.Label>Paid to</Form.Label>
-        <Form.Control
-          type="text"
-          value={form.paidTo}
-          onChange={updateField("paidTo")}
-          isInvalid={!!fieldErrors.paidTo}
-        />
-        <Form.Control.Feedback type="invalid">
-          {fieldErrors.paidTo}
-        </Form.Control.Feedback>
-      </Form.Group>
+      {moved && (
+        <Form.Group className="mb-3" controlId="formToAccount">
+          <Form.Label>To</Form.Label>
+          <Form.Select
+            value={form.toAccountId}
+            onChange={updateField("toAccountId")}
+            isInvalid={!!fieldErrors.toAccountId}
+          >
+            <option value="">Select an account</option>
+            {accounts.map((account) => (
+              <option value={account.id} key={account.id}>
+                {account.name}
+              </option>
+            ))}
+          </Form.Select>
+          <Form.Control.Feedback type="invalid">
+            {fieldErrors.toAccountId}
+          </Form.Control.Feedback>
+        </Form.Group>
+      )}
 
-      <Form.Group className="mb-3" controlId="formSegment">
-        <Form.Label>Segment</Form.Label>
-        {segmentsLoadFailed && (
-          <Alert variant="warning" className="py-1 px-2">
-            Couldn't load segments. You can still add a transaction without
-            selecting one, or type a new segment name below.
-          </Alert>
-        )}
-        <Form.Select
-          value={showNewSegmentInput ? ADD_NEW_SEGMENT_OPTION : form.segment}
-          onChange={handleSegmentChange}
-          isInvalid={!!fieldErrors.segment}
-        >
-          <option value="">No segment</option>
-          {segments.map((segment) => (
-            <option value={segment.name} key={segment.id}>
-              {segment.name}
-            </option>
-          ))}
-          <option value={ADD_NEW_SEGMENT_OPTION}>+ Add new segment</option>
-        </Form.Select>
-        {showNewSegmentInput && (
-          <Form.Control
-            className="mt-2"
-            type="text"
-            placeholder="New segment name"
-            aria-label="New segment name"
-            value={newSegmentDraft}
-            onChange={(event) => {
-              setNewSegmentDraft(event.target.value);
-              clearFieldError("segment");
-            }}
-            isInvalid={!!fieldErrors.segment}
-          />
-        )}
-        <Form.Control.Feedback type="invalid">
-          {fieldErrors.segment}
-        </Form.Control.Feedback>
-      </Form.Group>
+      {!moved && (
+        <>
+          <Form.Group className="mb-3" controlId="formPaidTo">
+            <Form.Label>Paid to</Form.Label>
+            <Form.Control
+              type="text"
+              value={form.paidTo}
+              onChange={updateField("paidTo")}
+              isInvalid={!!fieldErrors.paidTo}
+            />
+            <Form.Control.Feedback type="invalid">
+              {fieldErrors.paidTo}
+            </Form.Control.Feedback>
+          </Form.Group>
+
+          <Form.Group className="mb-3" controlId="formSegment">
+            <Form.Label>Segment</Form.Label>
+            {segmentsLoadFailed && (
+              <Alert variant="warning" className="py-1 px-2">
+                Couldn't load segments. You can still add a transaction without
+                selecting one, or type a new segment name below.
+              </Alert>
+            )}
+            <Form.Select
+              value={
+                showNewSegmentInput ? ADD_NEW_SEGMENT_OPTION : form.segment
+              }
+              onChange={handleSegmentChange}
+              isInvalid={!!fieldErrors.segment}
+            >
+              <option value="">No segment</option>
+              {segments.map((segment) => (
+                <option value={segment.name} key={segment.id}>
+                  {segment.name}
+                </option>
+              ))}
+              <option value={ADD_NEW_SEGMENT_OPTION}>+ Add new segment</option>
+            </Form.Select>
+            {showNewSegmentInput && (
+              <Form.Control
+                className="mt-2"
+                type="text"
+                placeholder="New segment name"
+                aria-label="New segment name"
+                value={newSegmentDraft}
+                onChange={(event) => {
+                  setNewSegmentDraft(event.target.value);
+                  clearFieldError("segment");
+                }}
+                isInvalid={!!fieldErrors.segment}
+              />
+            )}
+            <Form.Control.Feedback type="invalid">
+              {fieldErrors.segment}
+            </Form.Control.Feedback>
+          </Form.Group>
+        </>
+      )}
 
       <Form.Group className="mb-3" controlId="formDate">
         <Form.Label>Date</Form.Label>
@@ -394,15 +497,48 @@ function AddTransactionForm({ accounts }) {
         </Form.Control.Feedback>
       </Form.Group>
 
-      <Form.Group className="mb-3" controlId="formMemo">
-        <Form.Label>Memo</Form.Label>
-        <Form.Control
-          as="textarea"
-          rows={2}
-          value={form.memo}
-          onChange={updateField("memo")}
-        />
-      </Form.Group>
+      {!moved && (
+        <Form.Group className="mb-3" controlId="formMemo">
+          <Form.Label>Memo</Form.Label>
+          <Form.Control
+            as="textarea"
+            rows={2}
+            value={form.memo}
+            onChange={updateField("memo")}
+          />
+        </Form.Group>
+      )}
+
+      {moved && fromAccount && toAccount && magnitudeEntered > 0 && (
+        <section
+          className="move-summary mb-3"
+          aria-labelledby="move-summary-heading"
+        >
+          <h2 id="move-summary-heading" className="h6 fw-bold">
+            What this does
+          </h2>
+          <dl className="mb-2">
+            <div className="d-flex justify-content-between py-1">
+              <dt className="fw-normal">{fromAccount.name}</dt>
+              <dd className="mb-0">{formatMoney(-magnitudeEntered)}</dd>
+            </div>
+            <div className="d-flex justify-content-between py-1">
+              <dt className="fw-normal">{toAccount.name}</dt>
+              <dd className="mb-0">+{formatMoney(magnitudeEntered)}</dd>
+            </div>
+            <div className="d-flex justify-content-between py-1">
+              <dt className="fw-normal">Counts as</dt>
+              <dd className="mb-0 fw-semibold">
+                {moveCountsAs(fromAccount.accountType, toAccount.accountType)}
+              </dd>
+            </div>
+          </dl>
+          <p className="text-muted small mb-0">
+            If either bank file has this payment too, it&apos;s matched and not
+            added twice.
+          </p>
+        </section>
+      )}
 
       <Button variant="primary" type="button" onClick={onSubmit}>
         Add transaction

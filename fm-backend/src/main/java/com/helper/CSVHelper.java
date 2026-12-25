@@ -6,6 +6,7 @@ import com.dto.DateFormatOption;
 import com.dto.ImportPreset;
 import com.dto.PayeeSegmentRule;
 import com.dto.Transaction;
+import com.dto.TransactionType;
 import com.dto.response.SkippedRowResponse;
 import com.exceptions.InvalidCsvFileException;
 import com.exceptions.UnsuccessfulTransactionRetrieval;
@@ -138,8 +139,16 @@ public class CSVHelper {
         }
     }
 
+    // A rule gives the payee a segment, or makes its payments moves to one of your accounts.
     public void applyPayeeRule(Transaction transaction) {
         Optional<PayeeSegmentRule> rule = PayeeRuleMatcher.findSegmentRule(payeeSegmentRuleRepository, transaction.getPaid_to());
+        Optional<BankAccount> moveTo = rule.map(PayeeSegmentRule::getTransferAccount)
+                .filter(account -> transaction.getAccount() == null || account.getId() != transaction.getAccount().getId());
+        if (moveTo.isPresent()) {
+            transaction.setTransferAccount(moveTo.get());
+            transaction.setType(TransactionType.TRANSFER);
+            return;
+        }
         rule.ifPresent(payeeSegmentRule -> transaction.setSegment(payeeSegmentRule.getSegment()));
         rule.flatMap(payeeSegmentRule -> segmentRepository.findAllByNameIgnoreCaseOrderByIdAsc(payeeSegmentRule.getSegment()).stream().findFirst())
                 .ifPresent(segment -> SegmentTypeRule.apply(transaction, null, segment));

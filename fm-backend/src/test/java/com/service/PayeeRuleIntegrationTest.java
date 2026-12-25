@@ -33,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @DataJpaTest
-@Import({PayeeRuleService.class, CSVHelper.class, TransactionService.class, SegmentService.class, BudgetService.class})
+@Import({PayeeRuleService.class, CSVHelper.class, TransactionService.class, SegmentService.class, BudgetService.class, TransferService.class})
 class PayeeRuleIntegrationTest {
 
     private static final String HEADER = "Date,Account,Amount,Memo\n";
@@ -290,5 +290,25 @@ class PayeeRuleIntegrationTest {
         segmentService.renameSegment(supermarketId, "Groceries");
 
         assertEquals("Groceries", payeeRuleService.getRules().get(0).segment());
+    }
+
+    @Test
+    void aRuleCanMoveAPayeesMoneyToAnAccountAndFillInUncategorisedPayments() throws FileNotFoundException {
+        BankAccount savings = new BankAccount("Rainy day", null, null, BigDecimal.ZERO, LocalDate.of(2026, 1, 1));
+        savings.setAccountType(com.dto.BankAccountType.SAVINGS);
+        savings = accountRepository.save(savings);
+        Transaction payment = saveTransaction("RAINY DAY POT", "Undefined");
+
+        NewPayeeRuleResponse response = payeeRuleService.createContainsRule(new NewPayeeRuleRequest("RAINY DAY", null, true, savings.getId()));
+
+        assertEquals(1, response.updatedTransactionCount());
+        assertEquals("Rainy day", response.rule().transferAccountName());
+        Transaction moved = transactionRepository.findById(payment.getId()).orElseThrow();
+        assertEquals(savings.getId(), moved.getTransferAccount().getId());
+        assertEquals(1, payeeRuleService.getRules().get(0).timesUsed());
+
+        PayeeRuleResponse backToSegment = payeeRuleService.updateRule(response.rule().id(), new UpdatePayeeRuleRequest("RAINY DAY", "Supermarket"));
+        assertEquals("Supermarket", backToSegment.segment());
+        assertEquals(null, backToSegment.transferAccountId());
     }
 }

@@ -57,10 +57,29 @@ function response(status, body) {
 let searches;
 let patches;
 
-function mockFetch({ list, cards, failSearch = false }) {
+let moveRequests;
+
+function mockFetch({
+  list,
+  cards,
+  failSearch = false,
+  suggestions = () => [],
+}) {
   searches = [];
   patches = [];
+  moveRequests = [];
   global.fetch = jest.fn((url, options = {}) => {
+    if (url.endsWith("/transactions/moves/suggestions")) {
+      return response(200, suggestions());
+    }
+    if (url.includes("/move") && options.method) {
+      moveRequests.push({
+        method: options.method,
+        path: url.replace(/^https?:\/\/[^/]+/, ""),
+        body: JSON.parse(options.body),
+      });
+      return response(url.endsWith("dismiss") ? 204 : 200, {});
+    }
     if (url.endsWith("/accounts")) return response(200, accounts);
     if (url.endsWith("/segments")) return response(200, segments);
     if (url.includes("/transactions/search?")) {
@@ -343,4 +362,112 @@ test("saving a segment after Show more keeps both pages showing", async () => {
   );
   expect(await screen.findByText("2 of 2")).toBeInTheDocument();
   expect(screen.getByText("Tesco")).toBeInTheDocument();
+});
+
+const suggestion = {
+  out: row(21, "BARCLAYCARD", "Undefined", {
+    amount: -278.45,
+    date: "2026-12-02",
+  }),
+  in: row(22, "PAYMENT RECEIVED", "Undefined", {
+    amount: 278.45,
+    date: "2026-12-03",
+    accountName: "Credit card",
+  }),
+};
+
+test("moves that look alike are suggested, and can be linked or said to be different", async () => {
+  let answered = false;
+  mockFetch({
+    list: () => page([]),
+    cards: () => page([]),
+    suggestions: () => (answered ? [] : [suggestion]),
+  });
+  await renderPage();
+
+  const card = await screen.findByRole("region", {
+    name: "1 looks like a move between your accounts",
+  });
+  expect(
+    within(card).getByText("Everyday account → Credit card")
+  ).toBeInTheDocument();
+  expect(
+    within(card).getByText(
+      "£278.45 out on 2 December, and £278.45 in on 3 December"
+    )
+  ).toBeInTheDocument();
+
+  answered = true;
+  await act(async () => {
+    fireEvent.click(within(card).getByRole("button", { name: "Link them" }));
+  });
+  expect(moveRequests).toEqual([
+    {
+      method: "POST",
+      path: "/transactions/moves/link",
+      body: { outTransactionId: 21, inTransactionId: 22 },
+    },
+  ]);
+  await waitFor(() =>
+    expect(
+      screen.queryByRole("region", { name: /looks like a move/ })
+    ).not.toBeInTheDocument()
+  );
+});
+
+test("Not the same dismisses the suggestion", async () => {
+  mockFetch({
+    list: () => page([]),
+    cards: () => page([]),
+    suggestions: () => [suggestion],
+  });
+  await renderPage();
+
+  await act(async () => {
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Not the same" })
+    );
+  });
+
+  expect(moveRequests[0].path).toBe("/transactions/moves/dismiss");
+});
+
+test("a payment can be marked as moved to another account, and a move shows where it went", async () => {
+  mockFetch({
+    list: () =>
+      page([
+        row(1, "RAINY DAY", "Undefined", {
+          type: "TRANSFER",
+          transferAccountId: 2,
+          transferAccountName: "Credit card",
+        }),
+        row(3, "VANGUARD", "Supermarket"),
+      ]),
+    cards: () => page([]),
+  });
+  await renderPage();
+
+  expect(
+    screen.getByLabelText("Segment for RAINY DAY on 20/12/2026")
+  ).toHaveValue("move:2");
+  expect(
+    screen.getByRole("option", { name: "Moved to Credit card", selected: true })
+  ).toBeInTheDocument();
+
+  await act(async () => {
+    fireEvent.change(
+      screen.getByLabelText("Segment for VANGUARD on 20/12/2026"),
+      {
+        target: { value: "move:2" },
+      }
+    );
+  });
+
+  expect(moveRequests).toEqual([
+    {
+      method: "PUT",
+      path: "/transactions/transaction/3/move",
+      body: { accountId: 2, rememberForPayee: true },
+    },
+  ]);
 });

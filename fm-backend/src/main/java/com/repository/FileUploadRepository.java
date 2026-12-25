@@ -15,6 +15,8 @@ public interface FileUploadRepository extends JpaRepository<FileUpload, Long> {
 
     List<FileUpload> findAllByBankAccount_Id(int accountId);
 
+    boolean existsByBankAccount_Id(int accountId);
+
     // Each account's id with when a file was last imported into it.
     @Query("SELECT f.bankAccount.id, MAX(f.uploadedAt) FROM FileUpload f GROUP BY f.bankAccount.id")
     List<Object[]> findLastImportPerAccount();

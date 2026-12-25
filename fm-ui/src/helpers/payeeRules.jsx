@@ -22,11 +22,18 @@ export async function previewPayeeRule(pattern) {
   return data.matchingUncategorisedCount;
 }
 
-export async function createPayeeRule(pattern, segment, applyToUncategorised) {
+// A choice starting "move:" is one of your accounts, so the payee's payments become moves to it.
+function target(choice) {
+  return choice.startsWith("move:")
+    ? { segment: null, transferAccountId: Number(choice.slice(5)) }
+    : { segment: choice, transferAccountId: null };
+}
+
+export async function createPayeeRule(pattern, choice, applyToUncategorised) {
   const response = await fetch(`${BACKEND_URL}/payee-rules`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ pattern, segment, applyToUncategorised }),
+    body: JSON.stringify({ pattern, ...target(choice), applyToUncategorised }),
   });
   if (!response.ok) {
     throw new Error(
@@ -53,11 +60,11 @@ export async function deletePayeeRule(id) {
   }
 }
 
-export async function updatePayeeRule(id, pattern, segment) {
+export async function updatePayeeRule(id, pattern, choice) {
   const response = await fetch(`${BACKEND_URL}/payee-rules/${id}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ pattern, segment }),
+    body: JSON.stringify({ pattern, ...target(choice) }),
   });
   if (!response.ok) {
     throw new Error(

@@ -25,9 +25,10 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-// The ISA allowance (rule 7): new money paid in during a tax year, 6 April to 5 April. Money counts
-// when it moves out of any account except an ISA in a segment marked as counting towards the ISA
-// allowance, so money from savings or investments counts as new money. Transfers between ISAs
+// The ISA allowance (rule 7): new money paid in during a tax year, 6 April to 5 April. A move into
+// an ISA counts because of the account it went to (MoveRules). Other money counts when it goes out
+// of any account except an ISA in a segment marked as counting towards the ISA allowance, so money
+// from savings or investments counts as new money. Transfers between ISAs
 // leave an ISA, and growth comes into one, so neither counts; money taken back out doesn't give
 // allowance back.
 @Service
@@ -64,15 +65,18 @@ public class IsaService {
                 .toList();
         Set<String> countingKeys = counting.stream().map(name -> name.toLowerCase(Locale.ROOT)).collect(Collectors.toSet());
 
+        // Moves count because of the account they went to; other money by its segment.
         BigDecimal paidIn = BigDecimal.ZERO;
-        if (!countingKeys.isEmpty()) {
-            for (Transaction transaction : transactionRepository.findAll(TransactionSpecifications.dateBetween(start, end))) {
-                boolean fromAnIsa = transaction.getAccount().getAccountType() == BankAccountType.ISA;
-                boolean counts = transaction.getSegment() != null
-                        && countingKeys.contains(transaction.getSegment().toLowerCase(Locale.ROOT));
-                if (!fromAnIsa && counts && transaction.getAmount().signum() < 0) {
-                    paidIn = paidIn.subtract(transaction.getAmount());
-                }
+        for (Transaction transaction : transactionRepository.findAll(TransactionSpecifications.dateBetween(start, end))) {
+            if (transaction.isMove()) {
+                paidIn = paidIn.add(MoveRules.isaPaidIn(transaction));
+                continue;
+            }
+            boolean fromAnIsa = transaction.getAccount().getAccountType() == BankAccountType.ISA;
+            boolean counts = transaction.getSegment() != null
+                    && countingKeys.contains(transaction.getSegment().toLowerCase(Locale.ROOT));
+            if (!fromAnIsa && counts && transaction.getAmount().signum() < 0) {
+                paidIn = paidIn.subtract(transaction.getAmount());
             }
         }
 

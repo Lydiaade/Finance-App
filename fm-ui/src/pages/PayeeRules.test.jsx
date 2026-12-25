@@ -24,6 +24,8 @@ const segments = [
   { id: 4, name: "Old", role: "SPENDING", archived: true },
 ];
 
+const accounts = [{ id: 2, name: "Rainy day savings", accountType: "SAVINGS" }];
+
 const rules = [
   {
     id: 5,
@@ -68,6 +70,7 @@ function mockFetch({
         body: options.body ? JSON.parse(options.body) : undefined,
       });
     if (path === "/segments") return response(200, segments);
+    if (path === "/accounts") return response(200, accounts);
     if (path === "/payee-rules" && method === "GET")
       return response(200, loadedRules);
     if (path.startsWith("/payee-rules/preview"))
@@ -153,7 +156,12 @@ test("adding a rule offers to fill in the matching uncategorised transactions", 
     {
       method: "POST",
       path: "/payee-rules",
-      body: { pattern: "greggs", segment: "Food", applyToUncategorised: true },
+      body: {
+        pattern: "greggs",
+        segment: "Food",
+        transferAccountId: null,
+        applyToUncategorised: true,
+      },
     },
   ]);
   expect(
@@ -202,7 +210,11 @@ test("a rule's pattern and segment can be edited", async () => {
     {
       method: "PATCH",
       path: "/payee-rules/5",
-      body: { pattern: "ASDA STORES", segment: "Transport" },
+      body: {
+        pattern: "ASDA STORES",
+        segment: "Transport",
+        transferAccountId: null,
+      },
     },
   ]);
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -259,4 +271,52 @@ test("a rule can be deleted from its edit dialog", async () => {
   expect(requests).toEqual([
     { method: "DELETE", path: "/payee-rules/5", body: undefined },
   ]);
+});
+
+test("a rule can move a payee's money to one of your accounts", async () => {
+  mockFetch();
+  await renderPage();
+
+  fireEvent.change(screen.getByLabelText("Payee contains"), {
+    target: { value: "RAINY DAY" },
+  });
+  fireEvent.change(screen.getByLabelText("Use this segment"), {
+    target: { value: "move:2" },
+  });
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Add rule" }));
+  });
+
+  expect(requests[0].body).toEqual({
+    pattern: "RAINY DAY",
+    segment: null,
+    transferAccountId: 2,
+    applyToUncategorised: false,
+  });
+});
+
+test("a rule that moves money shows the account it goes to", async () => {
+  mockFetch({
+    loadedRules: [
+      {
+        id: 8,
+        pattern: "RAINY DAY",
+        segment: "Undefined",
+        matchType: "EXACT",
+        timesUsed: 12,
+        transferAccountId: 2,
+        transferAccountName: "Rainy day savings",
+      },
+    ],
+  });
+  render(
+    <MemoryRouter initialEntries={["/payee-rules"]}>
+      <PayeeRules />
+    </MemoryRouter>
+  );
+
+  const table = await screen.findByRole("table");
+  expect(
+    within(table).getByText("Move to Rainy day savings")
+  ).toBeInTheDocument();
 });

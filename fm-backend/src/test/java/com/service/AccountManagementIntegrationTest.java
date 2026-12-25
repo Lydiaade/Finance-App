@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @DataJpaTest
-@Import({AccountService.class, FinanceManagerService.class})
+@Import({AccountService.class, FinanceManagerService.class, TransferService.class})
 class AccountManagementIntegrationTest {
 
     @Autowired

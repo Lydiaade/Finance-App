@@ -15,7 +15,8 @@ import "./PayeeRules.css";
 const MINIMUM_PATTERN_LENGTH = 3;
 const TRANSFER_ROLES = ["SAVINGS", "TRANSFER_ONLY"];
 
-function SegmentSelect({ segments, value, onChange, disabled, id }) {
+// A segment, or "Move to" one of your accounts.
+function SegmentSelect({ segments, accounts, value, onChange, disabled, id }) {
   return (
     <Form.Select id={id} value={value} onChange={onChange} disabled={disabled}>
       <option value="">Choose a segment</option>
@@ -28,11 +29,26 @@ function SegmentSelect({ segments, value, onChange, disabled, id }) {
           ))}
         </optgroup>
       ))}
+      {accounts.length > 0 && (
+        <optgroup label="Moved between your accounts">
+          {accounts.map((account) => (
+            <option key={account.id} value={`move:${account.id}`}>
+              Move to {account.name}
+            </option>
+          ))}
+        </optgroup>
+      )}
     </Form.Select>
   );
 }
 
-function AddRule({ segments, onAdded }) {
+function ruleChoice(rule) {
+  return rule.transferAccountId
+    ? `move:${rule.transferAccountId}`
+    : rule.segment;
+}
+
+function AddRule({ segments, accounts, onAdded }) {
   const [pattern, setPattern] = useState("");
   const [segment, setSegment] = useState("");
   const [matchCount, setMatchCount] = useState(null);
@@ -79,11 +95,13 @@ function AddRule({ segments, onAdded }) {
         apply && matchCount > 0
       );
       const moved = response.updatedTransactionCount;
+      const plural = moved === 1 ? "" : "s";
+      const where = response.rule.transferAccountName
+        ? `are now moves to ${response.rule.transferAccountName}`
+        : `moved to ${response.rule.segment}`;
       setMessage(
         moved > 0
-          ? `Rule saved. ${moved} uncategorised transaction${
-              moved === 1 ? "" : "s"
-            } moved to ${response.rule.segment}.`
+          ? `Rule saved. ${moved} uncategorised transaction${plural} ${where}.`
           : "Rule saved."
       );
       setPattern("");
@@ -122,6 +140,7 @@ function AddRule({ segments, onAdded }) {
           <Form.Group>
             <Form.Label htmlFor="rule-segment">Use this segment</Form.Label>
             <SegmentSelect
+              accounts={accounts}
               id="rule-segment"
               segments={segments}
               value={segment}
@@ -165,9 +184,9 @@ function AddRule({ segments, onAdded }) {
   );
 }
 
-function EditRule({ rule, segments, onClose, onSaved }) {
+function EditRule({ rule, segments, accounts, onClose, onSaved }) {
   const [pattern, setPattern] = useState(rule.pattern);
-  const [segment, setSegment] = useState(rule.segment);
+  const [segment, setSegment] = useState(ruleChoice(rule));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const exact = rule.matchType === "EXACT";
@@ -218,6 +237,7 @@ function EditRule({ rule, segments, onClose, onSaved }) {
               Use this segment
             </Form.Label>
             <SegmentSelect
+              accounts={accounts}
               id="edit-rule-segment"
               segments={segments}
               value={segment}
@@ -267,6 +287,7 @@ function EditRule({ rule, segments, onClose, onSaved }) {
 function PayeeRules() {
   const [rules, setRules] = useState(null);
   const [segments, setSegments] = useState([]);
+  const [accounts, setAccounts] = useState([]);
   const [editing, setEditing] = useState(null);
   const [error, setError] = useState("");
 
@@ -285,10 +306,16 @@ function PayeeRules() {
       .then((response) => response.json())
       .then((data) => setSegments(Array.isArray(data) ? data : []))
       .catch(() => setSegments([]));
+    fetch(`${BACKEND_URL}/accounts`)
+      .then((response) => response.json())
+      .then((data) => setAccounts(Array.isArray(data) ? data : []))
+      .catch(() => setAccounts([]));
   }, [loadRules]);
 
   const pickable = activeSegments(segments);
-  const segmentLabel = (name) => {
+  const segmentLabel = (rule) => {
+    if (rule.transferAccountName) return `Move to ${rule.transferAccountName}`;
+    const name = rule.segment;
     const found = segments.find(
       (segment) => segment.name.toLowerCase() === name.toLowerCase()
     );
@@ -301,7 +328,7 @@ function PayeeRules() {
     <div className="payee-rules-page">
       <h1 className="pageTitle">Settings</h1>
       <SettingsTabs />
-      <AddRule segments={pickable} onAdded={loadRules} />
+      <AddRule segments={pickable} accounts={accounts} onAdded={loadRules} />
 
       <section className="fm-card" aria-labelledby="your-rules-heading">
         <h2 id="your-rules-heading" className="h5 mb-3">
@@ -346,7 +373,7 @@ function PayeeRules() {
                         : "Payee contains"}
                     </div>
                   </th>
-                  <td>{segmentLabel(rule.segment)}</td>
+                  <td>{segmentLabel(rule)}</td>
                   <td className="text-end">{rule.timesUsed}</td>
                   <td className="text-end">
                     <Button
@@ -369,6 +396,7 @@ function PayeeRules() {
         <EditRule
           rule={editing}
           segments={pickable}
+          accounts={accounts}
           onClose={() => setEditing(null)}
           onSaved={loadRules}
         />

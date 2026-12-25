@@ -1,31 +1,33 @@
 package com.controller;
 
 import com.dto.TransactionType;
-import com.dto.response.TransactionRowResponse;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.PageRequest;
-import java.time.YearMonth;
-import java.util.List;
-import com.dto.request.UpdateTransactionTypeRequest;
-import com.dto.response.UpdateTransactionTypeResponse;
-
+import com.dto.request.NewMoveRequest;
 import com.dto.request.NewTransactionRequest;
+import com.dto.request.TransferPairRequest;
 import com.dto.request.UpdateTransactionSegmentRequest;
+import com.dto.request.UpdateTransactionTypeRequest;
 import com.dto.response.AccountSummary;
 import com.dto.response.SegmentPreviewResponse;
 import com.dto.response.TransactionResponse;
+import com.dto.response.TransactionRowResponse;
 import com.dto.response.UpdateTransactionSegmentResponse;
+import com.dto.response.UpdateTransactionTypeResponse;
 import com.service.TransactionService;
+import com.service.TransferService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.io.FileNotFoundException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.YearMonth;
+import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -35,6 +37,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -55,6 +58,9 @@ class TransactionControllerTest {
 
     @MockBean
     private TransactionService transactionService;
+
+    @MockBean
+    private TransferService transferService;
 
     private static final String VALID_JSON = """
             {
@@ -344,5 +350,51 @@ class TransactionControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"segment\": \"Personal care\", \"applyToExisting\": false, \"rememberForPayee\": false}"))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void creatingAMoveReturnsItsFirstSideOr400() throws Exception {
+        TransactionRowResponse out = new TransactionRowResponse(7, LocalDate.of(2026, 12, 15), BigDecimal.valueOf(-500),
+                "Transfer", "Rainy day", "", "Undefined", TransactionType.TRANSFER, "Everyday", 2, "Rainy day", true);
+        when(transferService.createMove(new NewMoveRequest(1, 2, new BigDecimal("500"), LocalDate.of(2026, 12, 15)))).thenReturn(out);
+        when(transferService.createMove(new NewMoveRequest(1, 1, new BigDecimal("500"), LocalDate.of(2026, 12, 15))))
+                .thenThrow(new IllegalArgumentException("Choose two different accounts"));
+
+        mockMvc.perform(post("/transactions/move").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fromAccountId\": 1, \"toAccountId\": 2, \"amount\": 500, \"date\": \"2026-12-15\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.transferAccountName").value("Rainy day"));
+        mockMvc.perform(post("/transactions/move").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fromAccountId\": 1, \"toAccountId\": 1, \"amount\": 500, \"date\": \"2026-12-15\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string("Choose two different accounts"));
+    }
+
+    @Test
+    void settingAMovesAccountReturns200Or404() throws Exception {
+        when(transferService.setTransferAccount(eq(5), any())).thenReturn(new TransactionRowResponse(5, LocalDate.of(2026, 12, 15),
+                BigDecimal.valueOf(-500), "Debit", "RAINY DAY", "", "Undefined", TransactionType.TRANSFER, "Everyday", 2, "Rainy day", false));
+        when(transferService.setTransferAccount(eq(6), any())).thenThrow(new FileNotFoundException("This transaction does not exist"));
+
+        mockMvc.perform(put("/transactions/transaction/5/move").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"accountId\": 2, \"rememberForPayee\": false}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.transferAccountId").value(2));
+        mockMvc.perform(put("/transactions/transaction/6/move").contentType(MediaType.APPLICATION_JSON).content("{\"accountId\": 2}"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void suggestionsCanBeLinkedOrDismissed() throws Exception {
+        when(transferService.getSuggestions()).thenReturn(List.of());
+        when(transferService.linkPair(new TransferPairRequest(1, 2))).thenThrow(new IllegalArgumentException("Both sides are in the same account"));
+
+        mockMvc.perform(get("/transactions/moves/suggestions")).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mockMvc.perform(post("/transactions/moves/link").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"outTransactionId\": 1, \"inTransactionId\": 2}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/transactions/moves/dismiss").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"outTransactionId\": 1, \"inTransactionId\": 2}"))
+                .andExpect(status().isNoContent());
     }
 }

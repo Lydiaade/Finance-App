@@ -5,6 +5,7 @@ import com.dto.PayeeSegmentRule;
 import com.dto.PayeeTypeRule;
 import com.dto.Segment;
 import com.dto.Transaction;
+import com.dto.TransactionType;
 import com.dto.request.NewTransactionRequest;
 import com.dto.request.UpdateTransactionSegmentRequest;
 import com.dto.request.UpdateTransactionTypeRequest;
@@ -50,6 +51,9 @@ public class TransactionService {
 
     @Autowired
     private SegmentService segmentService;
+
+    @Autowired
+    private TransferService transferService;
 
     private static final int MAXIMUM_PAGE_SIZE = 100;
 
@@ -122,12 +126,24 @@ public class TransactionService {
         } else {
             // FM-19 AC-10: no explicit segment supplied - fall back to a payee rule (exact, or a
             // "contains" rule) if one exists, instead of leaving the entity's "Undefined" default.
-            PayeeRuleMatcher.findSegmentRule(payeeSegmentRuleRepository, request.paid_to())
-                    .ifPresent(rule -> transaction.setSegment(rule.getSegment()));
+            PayeeRuleMatcher.findSegmentRule(payeeSegmentRuleRepository, request.paid_to()).ifPresent(rule -> {
+                transaction.setSegment(rule.getSegment());
+                if (rule.getTransferAccount() != null && rule.getTransferAccount().getId() != account.getId()) {
+                    transaction.setTransferAccount(rule.getTransferAccount());
+                }
+            });
         }
         // else (no explicit segment, no matching rule): leave the entity's "Undefined" default in
         // place rather than overwriting it with null.
-        // An explicit type wins; otherwise the segment's role, then the payee's type rule.
+        // An explicit type wins; otherwise the segment's role, then the payee's type rule. A move to
+        // one of your accounts (from a payee rule) is a transfer and is linked to its other side.
+        if (transaction.isMove() && (request.type() == null || request.type() == TransactionType.TRANSFER)) {
+            transaction.setType(TransactionType.TRANSFER);
+            Transaction move = transactionRepository.save(transaction);
+            transferService.connect(move);
+            return TransactionResponse.from(move);
+        }
+        transaction.setTransferAccount(null);
         if (request.type() != null) {
             transaction.setType(request.type());
         } else {
@@ -139,8 +155,12 @@ public class TransactionService {
         return TransactionResponse.from(saved);
     }
 
+    @Transactional
     public void deleteTransaction(int id){
-        transactionRepository.deleteById(id);
+        transactionRepository.findById(id).ifPresent(transaction -> {
+            transferService.beforeDeleting(List.of(transaction));
+            transactionRepository.delete(transaction);
+        });
     }
 
     // FM-19 AC-4: read-only preview - counts OTHER transactions system-wide (all bank accounts)
@@ -170,7 +190,11 @@ public class TransactionService {
         String segmentName = canonicalSegment.getName();
         String paidTo = transaction.getPaid_to();
 
-        // 1. own transaction's segment, with its type following the segment's role.
+        // 1. own transaction's segment, with its type following the segment's role. Choosing a
+        // segment for a move between your accounts makes it an ordinary transaction again.
+        if (transaction.isMove()) {
+            transferService.clearMove(transaction);
+        }
         applyTypeRules(transaction, canonicalSegment);
         transaction.setSegment(segmentName);
         transaction = transactionRepository.save(transaction);
@@ -188,6 +212,9 @@ public class TransactionService {
         if (request.applyToExisting()) {
             List<Transaction> others = transactionRepository.findAllByPaidToExcludingId(paidTo, transactionId);
             for (Transaction other : others) {
+                if (other.isMove()) {
+                    transferService.clearMove(other);
+                }
                 applyTypeRules(other, canonicalSegment);
                 other.setSegment(segmentName);
             }
@@ -217,6 +244,10 @@ public class TransactionService {
         Transaction transaction = getTransactionOrThrow(transactionId);
         String paidTo = transaction.getPaid_to();
 
+        // Calling a move spending or income means it isn't a move between your accounts.
+        if (transaction.isMove() && request.type() != TransactionType.TRANSFER) {
+            transferService.clearMove(transaction);
+        }
         transaction.setType(request.type());
         transaction = transactionRepository.save(transaction);
 

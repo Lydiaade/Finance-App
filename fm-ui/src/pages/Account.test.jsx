@@ -110,9 +110,13 @@ test("lists the account's transactions with their segments", async () => {
         row(2, "Employer", 2500, "Salary"),
         row(3, "Pot", -500, "Savings", "TRANSFER"),
         row(4, "Boots", -3, "Undefined"),
+        {
+          ...row(5, "Rainy day", -500, "Undefined", "TRANSFER"),
+          transferAccountName: "Rainy day savings",
+        },
       ],
     ],
-    total: 4,
+    total: 5,
   });
   await renderPage();
 
@@ -126,6 +130,7 @@ test("lists the account's transactions with their segments", async () => {
     "Employer20 Dec 2025Salary+£2,500.00",
     "Pot20 Dec 2025Savings, transfer-£500.00",
     "Boots20 Dec 2025Uncategorised-£3.00",
+    "Rainy day20 Dec 2025Moved to Rainy day savings-£500.00",
   ]);
   expect(searches[0]).toEqual({ accountId: "1", page: "0", size: "25" });
   expect(

@@ -46,10 +46,12 @@ public class BudgetPlanService {
     public BudgetPlanResponse getPlan(YearMonth startMonth) {
         Map<Integer, BigDecimal> actualTotals = new HashMap<>();
         BigDecimal availableTotal = BigDecimal.ZERO;
+        BigDecimal savedTotal = BigDecimal.ZERO;
         YearMonth thisMonth = YearMonth.now();
         for (int i = 1; i <= AVERAGE_MONTHS; i++) {
             MonthlyDashboardResponse month = dashboardService.getMonth(thisMonth.minusMonths(i));
             availableTotal = availableTotal.add(month.summary().availableIncome());
+            savedTotal = savedTotal.add(month.summary().saved());
             month.groups().stream()
                     .flatMap(group -> group.segments().stream())
                     .filter(line -> line.segmentId() != null)
@@ -68,8 +70,14 @@ public class BudgetPlanService {
                         .thenComparing(Segment::getName, String.CASE_INSENSITIVE_ORDER))
                 .map(segment -> line(segment, actualTotals, budgetsBySegment, startMonth))
                 .toList();
+        // The savings target is set against everything saved, including moves between accounts.
+        Map<Integer, BigDecimal> savedByTarget = new HashMap<>();
+        BigDecimal saved = savedTotal;
         BudgetPlanResponse.Line savingsTarget = savingsTargetSegment(active)
-                .map(segment -> line(segment, actualTotals, budgetsBySegment, startMonth))
+                .map(segment -> {
+                    savedByTarget.put(segment.getId(), saved);
+                    return line(segment, savedByTarget, budgetsBySegment, startMonth);
+                })
                 .orElse(null);
 
         return new BudgetPlanResponse(startMonth, average(availableTotal),

@@ -81,6 +81,9 @@ function UploadResult({ uploadId, duplicates, skippedRows, onImported }) {
                     {formatIsoDateForDisplay(row.date)},{" "}
                     {formatMoney(row.amount)}
                   </div>
+                  {row.reason && (
+                    <div className="text-muted small">{row.reason}.</div>
+                  )}
                 </div>
                 <div>{renderAction(row)}</div>
               </li>

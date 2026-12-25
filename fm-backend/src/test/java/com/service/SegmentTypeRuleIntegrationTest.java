@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @DataJpaTest
-@Import({TransactionService.class, SegmentService.class, BudgetService.class, CSVHelper.class, PayeeRuleService.class})
+@Import({TransactionService.class, SegmentService.class, BudgetService.class, CSVHelper.class, PayeeRuleService.class, TransferService.class})
 class SegmentTypeRuleIntegrationTest {
 
     @Autowired
