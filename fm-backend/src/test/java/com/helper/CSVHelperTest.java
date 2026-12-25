@@ -330,4 +330,52 @@ public class CSVHelperTest {
         assertEquals(List.of("Date", "Description", "Amount"), layout.columns());
         assertEquals("PRET", layout.examples().get("Description"));
     }
+
+    @Test
+    public void monthNamesAreReadInAnyCaseIncludingSeptember() throws Exception {
+        lenient().when(payeeSegmentRuleRepository.findByPaidTo(anyString())).thenReturn(Optional.empty());
+        BankAccount account = new BankAccount("Card", null, null, BigDecimal.ZERO, LocalDate.now());
+
+        CsvParseResult result = csvHelper.parseTransactions("When,Who,How much\n05 Sep 2024,A,-1\n05 SEP 2024,B,-1\n05 jan 2024,C,-1\n",
+                account, simpleMatch(DateFormatOption.DAY_MONTH_NAME_YEAR));
+
+        assertEquals(List.of(LocalDate.of(2024, 9, 5), LocalDate.of(2024, 9, 5), LocalDate.of(2024, 1, 5)),
+                result.rows().stream().map(row -> row.transaction().getDate()).toList());
+    }
+
+    @Test
+    public void bracketsDrCrAndTheMinusSignAreReadAsSigns() throws Exception {
+        lenient().when(payeeSegmentRuleRepository.findByPaidTo(anyString())).thenReturn(Optional.empty());
+        BankAccount account = new BankAccount("Card", null, null, BigDecimal.ZERO, LocalDate.now());
+
+        CsvParseResult result = csvHelper.parseTransactions("When,Who,How much\n"
+                + "2024-01-05T10:00,A,(12.00)\n2024-01-05,B,12.00 DR\n2024-01-05,C,12.00 CR\n2024-01-05,D,\u221212.00\n",
+                account, simpleMatch(DateFormatOption.YEAR_MONTH_DAY));
+
+        assertEquals(List.of("-12.00", "-12.00", "12.00", "-12.00"),
+                result.rows().stream().map(row -> row.transaction().getAmount().toPlainString()).toList());
+    }
+
+    @Test
+    public void maskedNumbersApostrophesAndLeadingZerosStillMatchTheAccount() throws Exception {
+        lenient().when(payeeSegmentRuleRepository.findByPaidTo(anyString())).thenReturn(Optional.empty());
+        BankAccount account = new BankAccount("Card", null, "01234567", BigDecimal.ZERO, LocalDate.now());
+        ColumnMatch match = simpleMatch(DateFormatOption.DAY_MONTH_YEAR);
+        match.setAccountColumn("Acc");
+
+        assertEquals(3, csvHelper.parseTransactions("When,Who,How much,Acc\n"
+                + "18/12/2026,A,-1,XXXX-4567\n18/12/2026,B,-1,'01234567\n18/12/2026,C,-1,1234567\n", account, match).rows().size());
+        assertThrows(IllegalArgumentException.class, () -> csvHelper.parseTransactions("When,Who,How much,Acc\n"
+                + "18/12/2026,A,-1,XXXX-9999\n", account, match));
+    }
+
+    @Test
+    public void aFileWithoutTheAccountColumnIsntChecked() throws Exception {
+        lenient().when(payeeSegmentRuleRepository.findByPaidTo(anyString())).thenReturn(Optional.empty());
+        BankAccount account = new BankAccount("Card", null, "12345678", BigDecimal.ZERO, LocalDate.now());
+        ColumnMatch match = simpleMatch(DateFormatOption.DAY_MONTH_YEAR);
+        match.setAccountColumn("Acc");
+
+        assertEquals(1, csvHelper.parseTransactions("When,Who,How much\n18/12/2026,A,-1\n", account, match).rows().size());
+    }
 }

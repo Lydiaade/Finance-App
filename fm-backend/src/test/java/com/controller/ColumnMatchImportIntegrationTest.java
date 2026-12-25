@@ -168,7 +168,7 @@ class ColumnMatchImportIntegrationTest {
     @Test
     void aFileMissingTheSavedMatchsColumnsAsksAgainStartingFromAGuess() throws Exception {
         BankAccount card = account("Card", BankAccountType.CREDIT_CARD, null, null);
-        upload(card, BARCLAYS_FILE.replace("11-22-33 12345678", "")).andExpect(status().isAccepted());
+        upload(card, BARCLAYS_FILE).andExpect(status().isAccepted());
 
         upload(card, CARD_FILE)
                 .andExpect(status().isConflict())
@@ -203,5 +203,36 @@ class ColumnMatchImportIntegrationTest {
                 .andExpect(status().isBadRequest()).andExpect(content().string("'Date' is chosen for two things"));
         saveMatch(card, "{\"dateColumn\": \"Date\", \"payeeColumn\": \"Description\", \"amountColumn\": \"Amount\"}")
                 .andExpect(status().isBadRequest()).andExpect(content().string("Choose how dates are written"));
+    }
+
+    @Test
+    void savingTheBarclaysPresetBackKeepsItsRules() throws Exception {
+        BankAccount barclays = account("Everyday", BankAccountType.CURRENT, "11-22-33", "12345678");
+
+        saveMatch(barclays, "{\"preset\": \"BARCLAYS\"}").andExpect(status().isOk());
+        upload(barclays, BARCLAYS_FILE).andExpect(status().isAccepted());
+
+        assertEquals(ImportPreset.BARCLAYS, columnMatchRepository.findByAccount_Id(barclays.getId()).orElseThrow().getPreset());
+        assertEquals("ON 01 APR", transactions(barclays).get(0).getMemo());
+    }
+
+    @Test
+    void anotherBanksFileWithBarclaysColumnNamesIsntTreatedAsBarclays() throws Exception {
+        BankAccount account = account("Other bank", BankAccountType.CURRENT, null, null);
+
+        upload(account, "Date,Account,Amount,Memo\n01/04/2022,12345678,-3.20,COFFEE SHOP\n")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.suggestedMatch.preset").doesNotExist());
+        assertTrue(columnMatchRepository.findByAccount_Id(account.getId()).isEmpty());
+    }
+
+    @Test
+    void aBarclaysFileThatFailsToImportSavesNoMatch() throws Exception {
+        BankAccount barclays = account("Everyday", BankAccountType.CURRENT, "99-99-99", "99999999");
+
+        upload(barclays, BARCLAYS_FILE).andExpect(status().isUnprocessableEntity());
+
+        assertTrue(columnMatchRepository.findByAccount_Id(barclays.getId()).isEmpty());
+        assertTrue(transactions(barclays).isEmpty());
     }
 }

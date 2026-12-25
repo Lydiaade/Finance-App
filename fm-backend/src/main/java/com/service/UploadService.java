@@ -45,18 +45,18 @@ public class UploadService {
     @Autowired
     private TransactionRepository transactionRepository;
 
-    // A row is a likely duplicate when the account already has a transaction with the same date,
-    // amount, payee and memo. Matching is by count, so two identical rows in one file are both
-    // saved the first time, and re-importing the file saves neither.
-    @Transactional
-    // A file in a layout the account has no match for isn't imported: the caller gets its layout
-    // so the columns can be matched first.
     public FileLayoutResponse describeFile(MultipartFile file, int bankAccountId) throws IOException, InvalidCsvFileException {
         BankAccount bankAccount = accountRepository.findById(bankAccountId)
                 .orElseThrow(() -> new FileNotFoundException("This bank account does not exist"));
         return columnMatchService.describe(bankAccount, csvHelper.readLayout(new String(file.getBytes(), StandardCharsets.UTF_8)));
     }
 
+    // A file in a layout the account has no match for isn't imported: the caller gets its layout
+    // so the columns can be matched first.
+    // A row is a likely duplicate when the account already has a transaction with the same date,
+    // amount, payee and memo. Matching is by count, so two identical rows in one file are both
+    // saved the first time, and re-importing the file saves neither.
+    @Transactional
     public UploadResultResponse saveFile(MultipartFile file, int bankAccountId) throws IOException, InvalidCsvFileException, ColumnMatchNeededException {
         BankAccount bankAccount = accountRepository.findById(bankAccountId)
                 .orElseThrow(() -> new FileNotFoundException("This bank account does not exist"));
@@ -89,6 +89,7 @@ public class UploadService {
         fileUpload.setTransactions(newTransactions);
         fileUpload.setFailedTransactions(parsed.skippedRows().size() + duplicates.size());
         fileUploadRepository.save(fileUpload);
+        columnMatchService.saveIfNew(match);
 
         return new UploadResultResponse(fileUpload.fileInfoResponseMapper(), duplicates, parsed.skippedRows());
     }

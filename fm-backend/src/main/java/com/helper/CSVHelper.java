@@ -115,7 +115,9 @@ public class CSVHelper {
     // The columns a file must have for this match. Note and kind of payment are optional.
     public static List<String> requiredColumns(ColumnMatch match) {
         List<String> required = new ArrayList<>();
-        for (String column : Arrays.asList(match.getDateColumn(), match.getAccountColumn(), match.getAmountColumn(),
+        // Only Barclays files must have their account column; other files are checked when they have one.
+        String accountColumn = match.getPreset() == ImportPreset.BARCLAYS ? match.getAccountColumn() : null;
+        for (String column : Arrays.asList(match.getDateColumn(), accountColumn, match.getAmountColumn(),
                 match.getMoneyInColumn(), match.getMoneyOutColumn(), match.getPayeeColumn())) {
             if (column != null && !column.isBlank()) {
                 required.add(column);
@@ -220,7 +222,7 @@ public class CSVHelper {
         String cleaned = date;
         if (format.isNumeric()) {
             // A time after the date is ignored, and -, . or / can separate the parts.
-            cleaned = date.split("\\s+")[0].replaceAll("[-.]", "/");
+            cleaned = date.split("[\\sT]")[0].replaceAll("[-.]", "/");
         }
         try {
             return LocalDate.parse(cleaned, format.formatter());
@@ -229,27 +231,45 @@ public class CSVHelper {
         }
     }
 
-    // Pound signs, commas and spaces are ignored, so "£1,234.50" reads as 1234.50.
+    // Pound signs, commas and spaces are ignored, so "£1,234.50" reads as 1234.50. "(12.00)",
+    // "12.00 DR" and "−12.00" are negative; "12.00 CR" is positive.
     private BigDecimal parseAmount(String amount) throws UnsuccessfulTransactionRetrieval {
         if (amount.isEmpty()) {
             throw new UnsuccessfulTransactionRetrieval("Missing amount");
         }
+        String cleaned = amount.replaceAll("[£,\\s]", "").replace('\u2212', '-').toUpperCase(Locale.ROOT);
+        boolean negative = false;
+        if (cleaned.startsWith("(") && cleaned.endsWith(")")) {
+            cleaned = cleaned.substring(1, cleaned.length() - 1);
+            negative = true;
+        } else if (cleaned.endsWith("DR")) {
+            cleaned = cleaned.substring(0, cleaned.length() - 2);
+            negative = true;
+        } else if (cleaned.endsWith("CR")) {
+            cleaned = cleaned.substring(0, cleaned.length() - 2);
+        }
         try {
-            return new BigDecimal(amount.replaceAll("[£,\\s]", ""));
+            BigDecimal value = new BigDecimal(cleaned);
+            return negative ? value.abs().negate() : value;
         } catch (NumberFormatException e) {
             throw new UnsuccessfulTransactionRetrieval("Invalid amount '" + amount + "'");
         }
     }
 
     // Other layouts: the account number is checked only when the file's row and the account both
-    // have one. The row matches if any part of the cell is the account number.
+    // have one. The row matches if any part of the cell has the account number's digits, or for a
+    // masked number such as XXXX1234, its last four or more digits.
     private void verifyAccountNumber(String accountCell, BankAccount bankAccount, int rowNumber) {
-        String accountNumber = normalise(bankAccount.getAccountNumber());
+        String accountNumber = digits(bankAccount.getAccountNumber());
         if (accountCell.isEmpty() || accountNumber.isEmpty()) {
             return;
         }
+        String allDigits = bankAccount.getAccountNumber().replaceAll("\\D", "");
         for (String part : accountCell.split("\\s+")) {
-            if (normalise(part).equals(accountNumber)) {
+            boolean masked = part.matches(".*[Xx*•].*");
+            String shownDigits = part.replaceAll("\\D", "");
+            if (digits(part).equals(accountNumber)
+                    || (masked && shownDigits.length() >= 4 && allDigits.endsWith(shownDigits))) {
                 return;
             }
         }
@@ -300,6 +320,11 @@ public class CSVHelper {
             }
         }
         return true;
+    }
+
+    // Digits only, without leading zeros.
+    private String digits(String value) {
+        return value == null ? "" : value.replaceAll("\\D", "").replaceFirst("^0+(?=\\d)", "");
     }
 
     private String normalise(String value) {

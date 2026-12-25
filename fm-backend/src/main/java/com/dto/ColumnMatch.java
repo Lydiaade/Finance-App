@@ -15,8 +15,8 @@ public class ColumnMatch {
     private int id;
 
     @JsonIgnore
-    @ManyToOne
-    @JoinColumn(name = "account_id", nullable = false)
+    @OneToOne
+    @JoinColumn(name = "account_id", nullable = false, unique = true)
     private BankAccount account;
 
     private String dateColumn;

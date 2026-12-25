@@ -1,7 +1,9 @@
 package com.dto;
 
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeFormatterBuilder;
 import java.time.format.ResolverStyle;
+import java.util.Locale;
 
 // How dates are written in a bank file. Numeric dates may use /, - or . between the parts.
 public enum DateFormatOption {
@@ -14,7 +16,9 @@ public enum DateFormatOption {
     private final String example;
 
     DateFormatOption(String pattern, String example) {
-        this.formatter = DateTimeFormatter.ofPattern(pattern, java.util.Locale.UK).withResolverStyle(ResolverStyle.STRICT);
+        // English month names in any case ("Sep", "SEP"), whatever the server's language.
+        this.formatter = new DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern(pattern)
+                .toFormatter(Locale.ENGLISH).withResolverStyle(ResolverStyle.STRICT);
         this.example = example;
     }
 

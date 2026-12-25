@@ -4,6 +4,7 @@ import com.dto.BankAccount;
 import com.dto.BankAccountType;
 import com.dto.ColumnMatch;
 import com.dto.DateFormatOption;
+import com.dto.ImportPreset;
 import com.dto.request.ColumnMatchRequest;
 import com.dto.response.FileLayoutResponse;
 import com.helper.CSVHelper;
@@ -42,17 +43,23 @@ public class ColumnMatchService {
     }
 
     // The match to import this file with: the account's saved one if the file has its columns.
-    // An account with no match that gets a Barclays file is given the Barclays layout.
-    @Transactional
+    // An account with no match that gets a Barclays file is offered the Barclays layout, which
+    // the caller saves once the file has imported.
     public Optional<ColumnMatch> matchFor(BankAccount account, FileLayout layout) {
         Optional<ColumnMatch> saved = getMatch(account.getId());
         if (saved.isPresent()) {
             return fits(saved.get(), layout) ? saved : Optional.empty();
         }
-        if (hasAll(layout, BARCLAYS_COLUMNS)) {
-            return Optional.of(columnMatchRepository.save(ColumnMatch.barclays(account)));
+        if (looksLikeBarclays(layout)) {
+            return Optional.of(ColumnMatch.barclays(account));
         }
         return Optional.empty();
+    }
+
+    public void saveIfNew(ColumnMatch match) {
+        if (match.getId() == 0) {
+            columnMatchRepository.save(match);
+        }
     }
 
     public FileLayoutResponse describe(BankAccount account, FileLayout layout) {
@@ -62,8 +69,15 @@ public class ColumnMatchService {
         return new FileLayoutResponse(layout.columns(), layout.examples(), suggestion, savedFits);
     }
 
+    // Sending the Barclays preset back unchanged keeps the Barclays layout and its rules.
     @Transactional
     public ColumnMatch saveMatch(BankAccount account, ColumnMatchRequest request) {
+        if (request.preset() == ImportPreset.BARCLAYS) {
+            ColumnMatch barclays = ColumnMatch.barclays(account);
+            getMatch(account.getId()).ifPresent(existing -> columnMatchRepository.delete(existing));
+            columnMatchRepository.flush();
+            return columnMatchRepository.save(barclays);
+        }
         String date = required(request.dateColumn(), "Choose the date column");
         String payee = required(request.payeeColumn(), "Choose the column with who was paid");
         String amount = optional(request.amountColumn());
@@ -105,6 +119,18 @@ public class ColumnMatchService {
         return columnMatchRepository.save(match);
     }
 
+    // Barclays's columns, with the sort code and account number together in the Account column.
+    private boolean looksLikeBarclays(FileLayout layout) {
+        if (!hasAll(layout, BARCLAYS_COLUMNS)) {
+            return false;
+        }
+        String accountCell = layout.examples().entrySet().stream()
+                .filter(entry -> entry.getKey().equalsIgnoreCase("account"))
+                .map(entry -> entry.getValue().trim())
+                .findFirst().orElse("");
+        return accountCell.split("\\s+").length == 2;
+    }
+
     private boolean fits(ColumnMatch match, FileLayout layout) {
         return hasAll(layout, CSVHelper.requiredColumns(match).stream()
                 .map(column -> column.trim().toLowerCase(Locale.ROOT)).toList());
@@ -118,7 +144,7 @@ public class ColumnMatchService {
 
     // A first guess from the column names and the first row, for the matching screen to start from.
     private ColumnMatch guess(BankAccount account, FileLayout layout) {
-        if (hasAll(layout, BARCLAYS_COLUMNS)) {
+        if (looksLikeBarclays(layout)) {
             return ColumnMatch.barclays(account);
         }
         List<String> unused = new ArrayList<>(layout.columns());
