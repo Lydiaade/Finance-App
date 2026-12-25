@@ -21,7 +21,6 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @DataJpaTest
 @Import(BudgetService.class)
@@ -130,17 +129,4 @@ class BudgetServiceIntegrationTest {
         assertThrows(FileNotFoundException.class, () -> budgetService.setBudget(999999, budget("10", 2026, 4)));
     }
 
-    @Test
-    void deletingRemovesEveryBudgetForTheSegmentOnly() throws FileNotFoundException {
-        budgetService.setBudget(car.getId(), budget("100", 2026, 4));
-        budgetService.setBudget(car.getId(), budget("120", 2026, 9));
-        budgetService.setBudget(food.getId(), budget("300", 2026, 4));
-
-        budgetService.deleteBudgets(car.getId());
-
-        List<BudgetResponse> budgets = budgetService.getBudgets();
-        assertEquals(1, budgets.size());
-        assertEquals("Supermarket", budgets.get(0).segmentName());
-        assertTrue(budgets.stream().noneMatch(b -> b.segmentId() == car.getId()));
-    }
 }

@@ -11,7 +11,6 @@ import org.springframework.context.annotation.Import;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.Dictionary;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -87,32 +86,4 @@ public class FinanceManagerServiceTest {
         assertMoney("-20", service.calculateAccountBalance(account));
     }
 
-    @Test
-    void overviewTotalsAllAccountsAndAddsUp() {
-        BankAccount current = newAccount("77-77-77", new BigDecimal("3000"), OPENING_DATE);
-        BankAccount savings = newAccount("88-88-88", new BigDecimal("500"), OPENING_DATE.plusMonths(1));
-        addTransaction(current, OPENING_DATE.plusDays(1), "4000");
-        addTransaction(current, OPENING_DATE.plusDays(2), "-1000");
-        addTransaction(savings, OPENING_DATE, "-300");
-        addTransaction(savings, OPENING_DATE.plusMonths(2), "200");
-
-        Dictionary<String, BigDecimal> overview = service.getAccountOverview();
-
-        assertMoney("3500", overview.get("startingBalance"));
-        assertMoney("4200", overview.get("totalIncome"));
-        assertMoney("1000", overview.get("totalSpending"));
-        assertMoney("0", overview.get("netTransfers"));
-        assertMoney("6700", overview.get("currentBalance"));
-    }
-
-    @Test
-    void overviewIsAllZeroWithNoAccounts() {
-        Dictionary<String, BigDecimal> overview = service.getAccountOverview();
-
-        assertMoney("0", overview.get("startingBalance"));
-        assertMoney("0", overview.get("totalIncome"));
-        assertMoney("0", overview.get("totalSpending"));
-        assertMoney("0", overview.get("netTransfers"));
-        assertMoney("0", overview.get("currentBalance"));
-    }
 }

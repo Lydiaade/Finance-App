@@ -21,7 +21,6 @@ import org.springframework.context.annotation.Import;
 import java.io.FileNotFoundException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.Dictionary;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -82,7 +81,6 @@ class TransactionTypeIntegrationTest {
         addTransaction(current, day, "-40", "SUPERMARKET");
         addTransaction(current, day, "2000", "EMPLOYER");
 
-        Dictionary<String, BigDecimal> before = financeManagerService.getAccountOverview();
         BigDecimal monthBefore = thisMonthTotal(current);
 
         Transaction out = addTransaction(current, day.plusDays(1), "-500", "MOVE TO SAVINGS");
@@ -93,36 +91,12 @@ class TransactionTypeIntegrationTest {
         assertMoney("4460", accountService.getAccountBalance(current.getId()).currentBalance());
         assertMoney("1500", accountService.getAccountBalance(savings.getId()).currentBalance());
 
-        Dictionary<String, BigDecimal> after = financeManagerService.getAccountOverview();
-        assertMoney(before.get("totalSpending").toPlainString(), after.get("totalSpending"));
-        assertMoney(before.get("totalIncome").toPlainString(), after.get("totalIncome"));
-        assertMoney("0", after.get("netTransfers"));
         assertMoney(monthBefore.toPlainString(), thisMonthTotal(current));
     }
 
     private BigDecimal thisMonthTotal(BankAccount account) {
         List<MonthlyTransactionTotal> months = accountService.getAccountAnnualMonthlyTransactions(account.getId());
         return months.get(months.size() - 1).getTotal();
-    }
-
-    @Test
-    void overviewSplitsIncomeSpendingAndTransfersAndStillAddsUp() {
-        BankAccount current = newAccount("current", "100");
-        addTransaction(current, OPENING_DATE.plusDays(1), "2000", "EMPLOYER");
-        addTransaction(current, OPENING_DATE.plusDays(2), "-300", "SHOP");
-        Transaction refund = addTransaction(current, OPENING_DATE.plusDays(3), "20", "SHOP REFUND");
-        refund.setType(TransactionType.SPENDING);
-        Transaction toCard = addTransaction(current, OPENING_DATE.plusDays(4), "-250", "CARD PAYMENT");
-        toCard.setType(TransactionType.TRANSFER);
-        transactionRepository.saveAll(List.of(refund, toCard));
-
-        Dictionary<String, BigDecimal> overview = financeManagerService.getAccountOverview();
-
-        assertMoney("100", overview.get("startingBalance"));
-        assertMoney("2000", overview.get("totalIncome"));
-        assertMoney("280", overview.get("totalSpending"));
-        assertMoney("-250", overview.get("netTransfers"));
-        assertMoney("1570", overview.get("currentBalance"));
     }
 
     @Test

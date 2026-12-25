@@ -1,6 +1,8 @@
 package com.service;
 
 import com.dto.BankAccount;
+import com.dto.BudgetPeriod;
+import com.dto.SegmentBudget;
 import com.dto.BankAccountType;
 import com.dto.Segment;
 import com.dto.SegmentRole;
@@ -13,6 +15,7 @@ import com.dto.response.MonthSummaryResponse;
 import com.dto.response.MonthlyDashboardResponse;
 import com.dto.response.SegmentBudgetLineResponse;
 import com.repository.AccountRepository;
+import com.repository.SegmentBudgetRepository;
 import com.repository.SegmentRepository;
 import com.repository.TransactionRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -49,6 +52,9 @@ class DashboardServiceIntegrationTest {
 
     @Autowired
     private SegmentRepository segmentRepository;
+
+    @Autowired
+    private SegmentBudgetRepository segmentBudgetRepository;
 
     @Autowired
     private AccountRepository accountRepository;
@@ -471,5 +477,24 @@ class DashboardServiceIntegrationTest {
         assertEquals("Ungrouped", ungrouped.groupName());
         assertNull(ungrouped.groupId());
         assertMoney("60", line(dashboard, "Dog").actual());
+    }
+
+    @Test
+    void aYearlyBudgetsTwelveMonthsAddUpToTheYearlyAmountExactly() {
+        Segment holidays = segmentRepository.findByNameIgnoreCase("Holidays").orElseThrow();
+        SegmentBudget yearly = new SegmentBudget(holidays, new BigDecimal("83.33"), LocalDate.of(2026, 1, 1));
+        yearly.setAmount(new BigDecimal("83.33"), new BigDecimal("1000.00"), BudgetPeriod.YEAR);
+        segmentBudgetRepository.save(yearly);
+
+        BigDecimal year = BigDecimal.ZERO;
+        for (int month = 1; month <= 12; month++) {
+            BigDecimal budget = line(dashboardService.getMonth(YearMonth.of(2026, month)), "Holidays").budget();
+            assertTrue(budget.compareTo(new BigDecimal("83.33")) == 0 || budget.compareTo(new BigDecimal("83.34")) == 0);
+            year = year.add(budget);
+        }
+
+        assertMoney("1000.00", year);
+        assertMoney(line(dashboardService.getMonth(YearMonth.of(2026, 1)), "Holidays").budget().toPlainString(),
+                line(dashboardService.getMonth(YearMonth.of(2027, 1)), "Holidays").budget());
     }
 }
