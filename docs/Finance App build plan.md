@@ -19,7 +19,7 @@
 | 9 | Accounts screens | Both | Medium | Done (#54) |
 | 10 | Column matching | Both | Large | Done (#55) |
 | 11 | Dated balances and net worth | Both | Medium | Done (#56) |
-| 12 | ISA allowance | Both | Small | In review |
+| 12 | ISA allowance | Both | Small | In review (#57) |
 
 Tickets 5 and 6 are done: the totals use segment roles, so segments can be renamed and merged safely. Your segments were tidied to 17 in six groups (Income, Giving, Essentials, Lifestyle, Other, Savings); the screens below use made-up names, so build them from the real ones.
 
