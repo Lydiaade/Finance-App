@@ -13,6 +13,7 @@ import com.dto.response.TransactionRowResponse;
 import com.dto.response.MonthSummaryResponse;
 import com.dto.response.MonthlyDashboardResponse;
 import com.dto.response.SegmentBudgetLineResponse;
+import com.repository.FileUploadRepository;
 import com.repository.SegmentBudgetRepository;
 import com.repository.SegmentGroupRepository;
 import com.repository.SegmentRepository;
@@ -24,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
@@ -55,6 +57,9 @@ public class DashboardService {
 
     @Autowired
     private SettingsService settingsService;
+
+    @Autowired
+    private FileUploadRepository fileUploadRepository;
 
     @Transactional(readOnly = true)
     public MonthlyDashboardResponse getMonth(YearMonth month) {
@@ -120,7 +125,8 @@ public class DashboardService {
                 summarise(totals),
                 withCarryOverSetting(buildGroups(month, segments, budgetsBySegment, budgetedActuals, displayNames)),
                 uncategorised.stream().map(TransactionRowResponse::from).toList(),
-                typeChecks.stream().map(TransactionRowResponse::from).toList());
+                typeChecks.stream().map(TransactionRowResponse::from).toList(),
+                fileUploadRepository.findLatestUploadedAt().map(LocalDateTime::toLocalDate).orElse(null));
     }
 
     // Moves to savings and card payments only work out right as transfers; typed as spending or
@@ -141,9 +147,67 @@ public class DashboardService {
         return groups.stream()
                 .map(group -> new BudgetGroupResponse(group.groupId(), group.groupName(), group.segments().stream()
                         .map(line -> new SegmentBudgetLineResponse(line.segmentId(), line.segmentName(), line.role(),
-                                line.actual(), line.budget(), BigDecimal.ZERO))
+                                line.actual(), line.budget(), BigDecimal.ZERO, line.setAside()))
                         .toList()))
                 .toList();
+    }
+
+    // Spending per segment between two dates, as the month screen counts it: refunds and money paid
+    // back reduce it. Segments are named as they're saved; "Uncategorised" for none.
+    @Transactional(readOnly = true)
+    public Map<String, BigDecimal> spendingBySegment(LocalDate from, LocalDate to) {
+        Map<String, Segment> segmentsByName = segmentsByName();
+        Map<String, BigDecimal> spending = new LinkedHashMap<>();
+        for (Transaction transaction : transactionRepository.findAllWithAccountByDateBetween(from, to)) {
+            spendingOf(transaction, segmentsByName)
+                    .ifPresent(amount -> spending.merge(displayName(transaction, segmentsByName), amount, BigDecimal::add));
+        }
+        return spending;
+    }
+
+    // Who a segment's spending went to between two dates, largest first.
+    @Transactional(readOnly = true)
+    public Map<String, BigDecimal> spendingByPayee(LocalDate from, LocalDate to, String segmentName) {
+        Map<String, Segment> segmentsByName = segmentsByName();
+        Map<String, BigDecimal> payees = new HashMap<>();
+        for (Transaction transaction : transactionRepository.findAllWithAccountByDateBetween(from, to)) {
+            if (displayName(transaction, segmentsByName).equalsIgnoreCase(segmentName)) {
+                spendingOf(transaction, segmentsByName).ifPresent(amount -> payees.merge(
+                        Objects.toString(transaction.getPaid_to(), "Unknown payee"), amount, BigDecimal::add));
+            }
+        }
+        Map<String, BigDecimal> sorted = new LinkedHashMap<>();
+        payees.entrySet().stream()
+                .sorted(Map.Entry.<String, BigDecimal>comparingByValue().reversed())
+                .forEach(entry -> sorted.put(entry.getKey(), entry.getValue()));
+        return sorted;
+    }
+
+    private Optional<BigDecimal> spendingOf(Transaction transaction, Map<String, Segment> segmentsByName) {
+        if (transaction.isMove()) {
+            return Optional.empty();
+        }
+        return classify(transaction, segmentsByName)
+                .filter(contribution -> contribution.bucket() == Bucket.SPENDING)
+                .map(Contribution::amount);
+    }
+
+    private String displayName(Transaction transaction, Map<String, Segment> segmentsByName) {
+        if (UNDEFINED_SEGMENT_NAME.equalsIgnoreCase(transaction.getSegment())) {
+            return UNCATEGORISED_LINE_NAME;
+        }
+        Segment segment = segmentsByName.get(key(transaction.getSegment()));
+        return segment != null ? segment.getName() : Objects.toString(transaction.getSegment(), UNCATEGORISED_LINE_NAME);
+    }
+
+    private Map<String, Segment> segmentsByName() {
+        List<Segment> segments = segmentRepository.findAll();
+        segments.sort(Comparator.comparingInt(Segment::getId));
+        Map<String, Segment> segmentsByName = new HashMap<>();
+        for (Segment segment : segments) {
+            segmentsByName.putIfAbsent(key(segment.getName()), segment);
+        }
+        return segmentsByName;
     }
 
     // Tithe is kept apart from spending (rule 1). Money others pay back reduces spending (rule 2).
@@ -260,7 +324,8 @@ public class DashboardService {
                 continue;
             }
             BigDecimal carriedOver = budget == null ? BigDecimal.ZERO : carriedOver(budgets, budgetedActuals, segment.getName(), month);
-            lines.add(new SegmentBudgetLineResponse(segment.getId(), segment.getName(), role, actual, budget, carriedOver));
+            lines.add(new SegmentBudgetLineResponse(segment.getId(), segment.getName(), role, actual, budget, carriedOver,
+                    segment.isSetAside()));
         }
         lines.sort(Comparator.comparing(SegmentBudgetLineResponse::segmentName, String.CASE_INSENSITIVE_ORDER));
         return lines;

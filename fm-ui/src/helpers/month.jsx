@@ -86,3 +86,48 @@ export function budgetTotal(lines) {
 export function hasBudgets(lines) {
   return lines.some((line) => line.budget !== null);
 }
+
+// Left to spend: the Left column added up without the set aside budgets, minus spending that has no
+// budget. Spread over the days left after the latest import (or the whole month if nothing's been
+// imported this month).
+export function leftToSpend(lines, month, latestImportDate) {
+  const budgeted = lines.filter((line) => line.budget !== null);
+  const unbudgetedSpending = lines
+    .filter((line) => line.budget === null)
+    .reduce((sum, line) => sum + Math.round(Number(line.actual) * 100), 0);
+  const spreadLeft = budgeted
+    .filter((line) => !line.setAside)
+    .reduce((sum, line) => sum + Math.round(leftOf(line) * 100), 0);
+  const setAside = budgeted
+    .filter((line) => line.setAside && leftOf(line) !== 0)
+    .map((line) => ({ name: line.segmentName, left: leftOf(line) }));
+  const total = (spreadLeft - unbudgetedSpending) / 100;
+  const inBudgets =
+    total +
+    setAside.reduce((sum, line) => sum + Math.round(line.left * 100), 0) / 100;
+
+  const [year, monthNumber] = month.split("-").map(Number);
+  const daysInMonth = new Date(year, monthNumber, 0).getDate();
+  const importedThisMonth =
+    latestImportDate && latestImportDate.startsWith(month);
+  const fromDay = importedThisMonth ? Number(latestImportDate.slice(8, 10)) : 0;
+  const daysLeft = daysInMonth - fromDay;
+  return {
+    total,
+    inBudgets,
+    setAside,
+    daysLeft,
+    perDay: daysLeft > 0 ? total / daysLeft : null,
+  };
+}
+
+// For a budget spread through the month: how much it's on course to go over by, from spending so
+// far ÷ days gone × days in the month. Null when it isn't, or for set aside budgets.
+export function onCourseOver(line, dayOfMonth, daysInMonth) {
+  const available = availableBudget(line);
+  if (available === null || line.setAside || !dayOfMonth || leftOf(line) < 0)
+    return null;
+  const projected = (Number(line.actual) / dayOfMonth) * daysInMonth;
+  const over = projected - available;
+  return over >= 1 ? over : null;
+}

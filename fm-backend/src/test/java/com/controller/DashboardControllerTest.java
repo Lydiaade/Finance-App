@@ -1,8 +1,12 @@
 package com.controller;
 
+import com.dto.response.SegmentDifferenceResponse;
+import com.dto.response.PayeeSpendingResponse;
+import com.dto.response.MonthDifferencesResponse;
 import com.dto.response.MonthSummaryResponse;
 import com.dto.response.MonthlyDashboardResponse;
 import com.service.DashboardService;
+import com.service.MonthInsightsService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -26,6 +30,9 @@ class DashboardControllerTest {
 
     @MockBean
     private DashboardService dashboardService;
+
+    @MockBean
+    private MonthInsightsService monthInsightsService;
 
     private MonthlyDashboardResponse emptyMonth(YearMonth month) {
         BigDecimal zero = BigDecimal.ZERO;
@@ -56,6 +63,27 @@ class DashboardControllerTest {
     @Test
     void rejectsAMonthInTheWrongFormat() throws Exception {
         mockMvc.perform(get("/dashboard").param("month", "March"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void returnsWhatsDifferentAndASegmentsPayees() throws Exception {
+        when(monthInsightsService.getDifferences(YearMonth.of(2026, 12))).thenReturn(new MonthDifferencesResponse(
+                YearMonth.of(2026, 12), 20, false, List.of(new SegmentDifferenceResponse("Food",
+                new BigDecimal("186.40"), new BigDecimal("148.20"), new BigDecimal("38.20")))));
+        when(monthInsightsService.getPayees(YearMonth.of(2026, 12), "Food"))
+                .thenReturn(List.of(new PayeeSpendingResponse("ASDA", new BigDecimal("62.00"))));
+        when(monthInsightsService.getPayees(YearMonth.of(2026, 12), " "))
+                .thenThrow(new IllegalArgumentException("Choose a segment"));
+
+        mockMvc.perform(get("/dashboard/differences").param("month", "2026-12"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.throughDay").value(20))
+                .andExpect(jsonPath("$.segments[0].difference").value(38.20));
+        mockMvc.perform(get("/dashboard/payees").param("month", "2026-12").param("segment", "Food"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].payee").value("ASDA"));
+        mockMvc.perform(get("/dashboard/payees").param("month", "2026-12").param("segment", " "))
                 .andExpect(status().isBadRequest());
     }
 }

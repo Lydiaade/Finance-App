@@ -65,7 +65,7 @@ test("the budget includes carry-over and says so", () => {
 test("shows how much is left to spend across all budgets", () => {
   renderBudgets({ spending: 200 });
 
-  expect(screen.getByText("£60.00 left to spend")).toBeInTheDocument();
+  expect(screen.getByText("£60.00 left in total")).toBeInTheDocument();
 });
 
 test("shows how far over budget the month is when spending is more than all budgets", () => {
@@ -93,4 +93,67 @@ test("a month with no spending says so", () => {
   expect(
     screen.getByText("No spending or budgets this month yet.")
   ).toBeInTheDocument();
+});
+
+const today = { day: 20, daysInMonth: 31, label: "20 December" };
+
+test("this month marks today on spread budgets and warns when one is on course to go over", () => {
+  render(
+    <MemoryRouter>
+      <MonthBudgets
+        lines={[
+          {
+            segmentId: 1,
+            segmentName: "Transport",
+            actual: 142.1,
+            budget: 160,
+            carriedOver: 0,
+            setAside: false,
+          },
+          {
+            segmentId: 2,
+            segmentName: "Holidays",
+            actual: 0,
+            budget: 100,
+            carriedOver: 0,
+            setAside: true,
+          },
+        ]}
+        spending={142.1}
+        today={today}
+      />
+    </MemoryRouter>
+  );
+
+  expect(
+    screen.getByText("The line on each bar is today, 20 December")
+  ).toBeInTheDocument();
+  expect(
+    screen.getAllByText("On course to be £60 over").length
+  ).toBeGreaterThan(0);
+  const table = document.querySelector(".month-budget-table");
+  expect(table.querySelectorAll(".budget-today")).toHaveLength(1);
+});
+
+test("a finished month has no today markers or warnings", () => {
+  render(
+    <MemoryRouter>
+      <MonthBudgets
+        lines={[
+          {
+            segmentId: 1,
+            segmentName: "Transport",
+            actual: 142.1,
+            budget: 160,
+            carriedOver: 0,
+            setAside: false,
+          },
+        ]}
+        spending={142.1}
+      />
+    </MemoryRouter>
+  );
+
+  expect(document.querySelectorAll(".budget-today")).toHaveLength(0);
+  expect(screen.queryByText(/On course/)).not.toBeInTheDocument();
 });

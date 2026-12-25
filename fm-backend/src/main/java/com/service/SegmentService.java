@@ -288,12 +288,24 @@ public class SegmentService {
 
         budgetService.mergeBudgets(source, target);
         // The merged transactions still count towards the ISA allowance if they did before.
+        // A set aside budget stays set aside.
         if (source.isCountsTowardsIsa() && !target.isCountsTowardsIsa()) {
             target.setCountsTowardsIsa(true);
             segmentRepository.save(target);
         }
+        if (source.isSetAside() && !target.isSetAside()) {
+            target.setSetAside(true);
+            segmentRepository.save(target);
+        }
         segmentRepository.delete(source);
         return new MergeSegmentResponse(target, transactions.size(), rules.size());
+    }
+
+    @Transactional
+    public Segment setSetAside(int segmentId, boolean setAside) throws FileNotFoundException {
+        Segment segment = getSegmentOrThrow(segmentId);
+        segment.setSetAside(setAside);
+        return segmentRepository.save(segment);
     }
 
     @Transactional

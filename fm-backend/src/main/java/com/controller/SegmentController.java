@@ -12,6 +12,7 @@ import com.dto.request.RenameSegmentRequest;
 import com.dto.request.SegmentGroupRequest;
 import com.dto.request.SetSegmentGroupRequest;
 import com.dto.request.SegmentIsaRequest;
+import com.dto.request.SegmentSetAsideRequest;
 import com.dto.request.SetSegmentRoleRequest;
 import com.dto.response.RenameSegmentResponse;
 import com.dto.response.SegmentTransactionCountResponse;
@@ -135,6 +136,11 @@ public class SegmentController {
     @PostMapping("/segment/{id}/merge")
     public ResponseEntity<?> mergeSegment(@PathVariable("id") int id, @RequestBody MergeSegmentRequest request) {
         return respond(() -> segmentService.mergeSegment(id, request.targetSegmentId()));
+    }
+
+    @PatchMapping("/segment/{id}/set-aside")
+    public ResponseEntity<?> setSetAside(@PathVariable("id") int id, @RequestBody SegmentSetAsideRequest request) {
+        return respond(() -> segmentService.setSetAside(id, request.setAside()));
     }
 
     @PatchMapping("/segment/{id}/isa")

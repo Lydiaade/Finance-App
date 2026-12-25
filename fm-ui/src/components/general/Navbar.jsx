@@ -2,7 +2,7 @@ import { Link, useLocation } from "react-router-dom";
 
 const SECTIONS = [
   {
-    label: "Month",
+    label: "Overview",
     to: "/",
     matches: (path) => path === "/" || path === "/month" || path === "/budgets",
   },

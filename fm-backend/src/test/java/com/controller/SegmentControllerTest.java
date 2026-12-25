@@ -329,4 +329,15 @@ class SegmentControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.countsTowardsIsa").value(true));
     }
+
+    @Test
+    void aSegmentCanBeSetAside() throws Exception {
+        Segment bills = new Segment("Bills");
+        bills.setSetAside(true);
+        when(segmentService.setSetAside(4, true)).thenReturn(bills);
+
+        mockMvc.perform(patch("/segments/segment/4/set-aside").contentType(MediaType.APPLICATION_JSON).content("{\"setAside\": true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.setAside").value(true));
+    }
 }

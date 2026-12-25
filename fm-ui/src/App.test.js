@@ -40,7 +40,7 @@ test("the home page is the month screen, with the main menu", async () => {
   });
 
   expect(screen.getByRole("navigation", { name: "Main" })).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Month" })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: "Overview" })).toHaveAttribute(
     "aria-current",
     "page"
   );

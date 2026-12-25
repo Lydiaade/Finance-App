@@ -4,9 +4,16 @@ import { Link } from "react-router-dom";
 import MoneyBar from "../components/MoneyBar";
 import MonthBudgets from "../components/MonthBudgets";
 import CategorisePanel from "../components/CategorisePanel";
+import LeftToSpend from "../components/LeftToSpend";
+import MonthDifferences from "../components/MonthDifferences";
 import { fetchDashboard, shiftMonth } from "../helpers/dashboard";
 import { thisMonthIso } from "../helpers/budgets";
-import { budgetTotal, hasBudgets, spendingLines } from "../helpers/month";
+import {
+  budgetTotal,
+  hasBudgets,
+  leftToSpend,
+  spendingLines,
+} from "../helpers/month";
 import "./MonthlyDashboard.css";
 
 function monthTitle(isoMonth) {
@@ -41,6 +48,35 @@ function MonthlyDashboard() {
   }, [load]);
 
   const lines = dashboard ? spendingLines(dashboard.groups) : [];
+  // This month leads with what's left to spend and marks today on the budgets; a finished month
+  // leads with what was left over and what was different.
+  const now = new Date();
+  const isThisMonth = month === thisMonthIso();
+  const [year, monthNumber] = month.split("-").map(Number);
+  const today = isThisMonth
+    ? {
+        day: now.getDate(),
+        daysInMonth: new Date(year, monthNumber, 0).getDate(),
+        label: now.toLocaleDateString("en-GB", {
+          day: "numeric",
+          month: "long",
+        }),
+      }
+    : null;
+  const budgets = (
+    <div className="month-columns">
+      <MonthBudgets
+        lines={lines}
+        spending={dashboard?.summary.spending ?? 0}
+        today={today}
+      />
+      <CategorisePanel
+        uncategorised={dashboard?.uncategorised ?? []}
+        typeChecks={dashboard?.typeChecks ?? []}
+        onChanged={load}
+      />
+    </div>
+  );
 
   return (
     <div className="month-page">
@@ -64,10 +100,7 @@ function MonthlyDashboard() {
             ›
           </Button>
         </div>
-        <Link
-          to="/import"
-          className="btn btn-primary d-none d-md-inline-block"
-        >
+        <Link to="/import" className="btn btn-primary d-none d-md-inline-block">
           Import transactions
         </Link>
       </header>
@@ -86,18 +119,28 @@ function MonthlyDashboard() {
 
       {dashboard && (
         <>
+          {isThisMonth && hasBudgets(lines) && (
+            <LeftToSpend
+              month={month}
+              left={leftToSpend(lines, month, dashboard.latestImportDate)}
+            />
+          )}
           <MoneyBar
             summary={dashboard.summary}
             spendingBudget={hasBudgets(lines) ? budgetTotal(lines) : null}
+            lead={!(isThisMonth && hasBudgets(lines))}
           />
-          <div className="month-columns">
-            <MonthBudgets lines={lines} spending={dashboard.summary.spending} />
-            <CategorisePanel
-              uncategorised={dashboard.uncategorised}
-              typeChecks={dashboard.typeChecks}
-              onChanged={load}
-            />
-          </div>
+          {isThisMonth ? (
+            <>
+              {budgets}
+              <MonthDifferences month={month} />
+            </>
+          ) : (
+            <>
+              <MonthDifferences month={month} />
+              {budgets}
+            </>
+          )}
         </>
       )}
     </div>

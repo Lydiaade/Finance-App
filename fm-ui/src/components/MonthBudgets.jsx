@@ -5,6 +5,7 @@ import {
   budgetTotal,
   hasBudgets,
   leftOf,
+  onCourseOver,
   sortLines,
 } from "../helpers/month";
 import { formatMoney } from "../helpers/utils";
@@ -21,18 +22,36 @@ function leftText(line) {
   return left < 0 ? `${formatMoney(-left)} over` : `${formatMoney(left)} left`;
 }
 
-function Bar({ line }) {
+// The line on a spread budget's bar is today, so spending can be judged against the month so far.
+function Bar({ line, today }) {
   const left = leftOf(line);
   const used = percentUsed(line);
   if (used === null) return null;
+  const over = today ? onCourseOver(line, today.day, today.daysInMonth) : null;
+  const variant = left < 0 ? "danger" : over ? "warning" : "success";
   return (
-    <ProgressBar
-      now={left < 0 ? 100 : used}
-      variant={left < 0 ? "danger" : "success"}
-      aria-label={`${line.segmentName}: ${
-        left < 0 ? "over budget" : `${Math.round(used)}% of budget used`
-      }`}
-    />
+    <div className="budget-bar">
+      <ProgressBar
+        now={left < 0 ? 100 : used}
+        variant={variant}
+        aria-label={`${line.segmentName}: ${
+          left < 0 ? "over budget" : `${Math.round(used)}% of budget used`
+        }`}
+      />
+      {today && !line.setAside && (
+        <span
+          className="budget-today"
+          style={{ left: `${(today.day / today.daysInMonth) * 100}%` }}
+          aria-hidden="true"
+        />
+      )}
+      {over && (
+        <div className="small budget-on-course">
+          On course to be {formatMoney(Math.round(over)).replace(".00", "")}{" "}
+          over
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -45,8 +64,9 @@ function CarriedOver({ line }) {
   );
 }
 
-// Spending against budget for every spending segment in one list, overspent first.
-function MonthBudgets({ lines, spending }) {
+// Spending against budget for every spending segment in one list, overspent first. today is set
+// for the current month ({ day, daysInMonth, label }) to mark the bars.
+function MonthBudgets({ lines, spending, today = null }) {
   const sorted = sortLines(lines);
   const budgeted = hasBudgets(lines);
   const leftToSpend = budgetTotal(lines) - Number(spending);
@@ -69,7 +89,12 @@ function MonthBudgets({ lines, spending }) {
             >
               {leftToSpend < 0
                 ? `${formatMoney(-leftToSpend)} over budget`
-                : `${formatMoney(leftToSpend)} left to spend`}
+                : `${formatMoney(leftToSpend)} left in total`}
+            </p>
+          )}
+          {budgeted && today && (
+            <p className="mb-0 text-muted small">
+              The line on each bar is today, {today.label}
             </p>
           )}
         </div>
@@ -106,7 +131,7 @@ function MonthBudgets({ lines, spending }) {
                   <tr key={line.segmentId ?? line.segmentName}>
                     <th scope="row" className="fw-normal">
                       {line.segmentName}
-                      <Bar line={line} />
+                      <Bar line={line} today={today} />
                     </th>
                     <td className="text-end">{formatMoney(line.actual)}</td>
                     <td className="text-end">
@@ -158,7 +183,7 @@ function MonthBudgets({ lines, spending }) {
                           availableBudget(line)
                         )}`}
                   </div>
-                  <Bar line={line} />
+                  <Bar line={line} today={today} />
                 </li>
               );
             })}

@@ -406,3 +406,24 @@ test("a segment can be marked as counting towards the ISA allowance, and unmarke
     },
   ]);
 });
+
+test("a segment can be set aside or spread through the month", async () => {
+  await renderPage();
+  openGroup("No group");
+
+  fireEvent.click(screen.getByRole("button", { name: "Options for Gifts" }));
+  const setAside = await screen.findByRole("button", {
+    name: "Set aside each month",
+  });
+  await act(async () => {
+    fireEvent.click(setAside);
+  });
+
+  expect(writes()).toEqual([
+    {
+      method: "PATCH",
+      path: "/segments/segment/13/set-aside",
+      body: { setAside: true },
+    },
+  ]);
+});

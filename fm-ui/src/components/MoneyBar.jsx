@@ -6,7 +6,8 @@ function percentOf(amount, total) {
 }
 
 // The four amounts that share out the money that came in, and the bar that shows them.
-function MoneyBar({ summary, spendingBudget }) {
+// lead shows "Left over this month" above the bar; this month leads with left to spend instead.
+function MoneyBar({ summary, spendingBudget, lead = true }) {
   const income = moneyIn(summary);
   const leftOver = Number(summary.leftOver);
   const overspent = leftOver < 0;
@@ -35,10 +36,14 @@ function MoneyBar({ summary, spendingBudget }) {
 
   return (
     <section aria-label="Where the money went" className="month-money">
-      <p className="month-money-label">Left over this month</p>
-      <p className={`month-money-total ${overspent ? "text-danger" : ""}`}>
-        {formatMoney(leftOver)}
-      </p>
+      {lead && (
+        <>
+          <p className="month-money-label">Left over this month</p>
+          <p className={`month-money-total ${overspent ? "text-danger" : ""}`}>
+            {formatMoney(leftOver)}
+          </p>
+        </>
+      )}
       <div className="money-bar" aria-hidden="true">
         {parts
           .filter((part) => part.percent > 0)
