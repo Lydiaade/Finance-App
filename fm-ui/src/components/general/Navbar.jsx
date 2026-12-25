@@ -5,7 +5,7 @@ const SECTIONS = [
   {
     label: "Month",
     to: "/",
-    matches: (path) => path === "/month" || path === "/",
+    matches: (path) => path === "/" || path === "/month" || path === "/budgets",
   },
   {
     label: "Transactions",

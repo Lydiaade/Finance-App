@@ -14,6 +14,7 @@ import UploadHistory from "./pages/UploadHistory";
 import ViewUpload from "./pages/ViewUpload";
 import AddTransaction from "./pages/AddTransaction";
 import MonthlyDashboard from "./pages/MonthlyDashboard";
+import SetBudgets from "./pages/SetBudgets";
 
 class App extends Component {
   state = {};
@@ -39,6 +40,7 @@ class App extends Component {
             <Route path="/account" element={<CreateNewAccount />} />
             <Route path="/segments" element={<Segments />} />
             <Route path="/month" element={<MonthlyDashboard />} />
+            <Route path="/budgets" element={<SetBudgets />} />
             <Route path="/:id/edit" element={<EditAccount />} />
           </Routes>
         </main>

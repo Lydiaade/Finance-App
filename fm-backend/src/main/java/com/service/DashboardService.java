@@ -51,6 +51,9 @@ public class DashboardService {
     @Autowired
     private SegmentBudgetRepository segmentBudgetRepository;
 
+    @Autowired
+    private SettingsService settingsService;
+
     @Transactional(readOnly = true)
     public MonthlyDashboardResponse getMonth(YearMonth month) {
         List<Segment> segments = segmentRepository.findAll();
@@ -104,7 +107,7 @@ public class DashboardService {
         return new MonthlyDashboardResponse(
                 month,
                 summarise(totals),
-                buildGroups(month, segments, budgetsBySegment, budgetedActuals, displayNames),
+                withCarryOverSetting(buildGroups(month, segments, budgetsBySegment, budgetedActuals, displayNames)),
                 uncategorised.stream().map(DashboardTransactionResponse::from).toList(),
                 typeChecks.stream().map(DashboardTransactionResponse::from).toList());
     }
@@ -117,6 +120,19 @@ public class DashboardService {
         }
         SegmentRole role = roleOf(transaction, segmentsByName);
         return role == SegmentRole.SAVINGS || role == SegmentRole.TRANSFER_ONLY;
+    }
+
+    // With carry-over turned off in the settings, each month's budget stands on its own.
+    private List<BudgetGroupResponse> withCarryOverSetting(List<BudgetGroupResponse> groups) {
+        if (settingsService.getSettings().isCarryOverBudgets()) {
+            return groups;
+        }
+        return groups.stream()
+                .map(group -> new BudgetGroupResponse(group.groupId(), group.groupName(), group.segments().stream()
+                        .map(line -> new SegmentBudgetLineResponse(line.segmentId(), line.segmentName(), line.role(),
+                                line.actual(), line.budget(), BigDecimal.ZERO))
+                        .toList()))
+                .toList();
     }
 
     // Tithe is kept apart from spending (rule 1). Money others pay back reduces spending (rule 2).
@@ -156,10 +172,7 @@ public class DashboardService {
     }
 
     private SegmentRole effectiveRole(Segment segment) {
-        if (segment.getStoredRole() == null) {
-            return StartingSegments.inferRole(segment.getName(), segment.getGroup() == null ? null : segment.getGroup().getName());
-        }
-        return segment.getStoredRole();
+        return StartingSegments.effectiveRole(segment);
     }
 
     private MonthSummaryResponse summarise(Map<Bucket, BigDecimal> totals) {

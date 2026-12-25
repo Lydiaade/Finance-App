@@ -73,7 +73,7 @@ function MonthBudgets({ lines, spending }) {
             </p>
           )}
         </div>
-        <Link to="/segments" className="btn btn-outline-primary">
+        <Link to="/budgets" className="btn btn-outline-primary">
           Edit budgets
         </Link>
       </div>

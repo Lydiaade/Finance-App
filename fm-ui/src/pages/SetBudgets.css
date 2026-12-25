@@ -1,0 +1,106 @@
+.set-budgets {
+  max-width: 980px;
+}
+
+.budget-card {
+  margin-bottom: 20px;
+  padding: 24px;
+  border-radius: var(--fm-radius-card);
+  background: var(--fm-surface);
+}
+
+.budget-target,
+.budget-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+.budget-start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.budget-start .form-select {
+  min-width: 14rem;
+}
+
+.budget-amount {
+  max-width: 12rem;
+}
+
+.budget-table td,
+.budget-table th {
+  vertical-align: middle;
+}
+
+.budget-table .form-select {
+  min-width: 8rem;
+}
+
+.budget-total {
+  margin: 16px 0 4px;
+}
+
+@media (max-width: 767.98px) {
+  .budget-card {
+    padding: 16px;
+  }
+
+  .budget-table thead {
+    display: none;
+  }
+
+  .budget-table,
+  .budget-table tbody,
+  .budget-table tr {
+    display: block;
+  }
+
+  .budget-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+    padding: 14px 0;
+    border-top: 1px solid var(--fm-border);
+  }
+
+  .budget-table td,
+  .budget-table th {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+
+  .budget-table th[scope="row"] {
+    grid-column: 1 / -1;
+    font-weight: 600 !important;
+  }
+
+  .budget-table .budget-average {
+    grid-column: 1 / -1;
+    text-align: left !important;
+    color: var(--fm-text-muted);
+  }
+
+  .budget-table .budget-average::before {
+    content: attr(data-label) ": ";
+  }
+
+  .budget-amount {
+    max-width: none;
+  }
+
+  .budget-table .form-select {
+    min-width: 0;
+  }
+}
+
+.budget-target span {
+  white-space: nowrap;
+}
