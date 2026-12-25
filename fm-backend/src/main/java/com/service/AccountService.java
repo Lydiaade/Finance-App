@@ -96,17 +96,22 @@ public class AccountService {
             throw new IllegalArgumentException("Both currentBalance and currentBalanceDate are required");
         }
         BankAccount account = getAccount(id);
+        // A recorded balance on or after this date would still win, so the change would do nothing.
+        List<AccountBalance> recorded = accountBalanceRepository.findAllByAccount_IdOrderByBalanceDateDescIdDesc(id);
+        if (!recorded.isEmpty() && !recorded.get(0).getBalanceDate().isBefore(currentBalanceDate)) {
+            throw new IllegalArgumentException("A balance has been recorded on or after this date. Use Update balance instead.");
+        }
         account.setCurrentBalance(currentBalance);
         account.setCurrentBalanceDate(currentBalanceDate);
         return accountRepository.save(account);
     }
 
+    // The balance it's worked out from (opening or recorded) and the worked-out balance.
     public AccountBalanceResponse getAccountBalance(int id) throws FileNotFoundException {
         BankAccount account = getAccount(id);
-        return new AccountBalanceResponse(
-                account.getCurrentBalance(),
-                account.getCurrentBalanceDate(),
-                financeManagerService.calculateAccountBalance(account));
+        BalanceAnchor anchor = financeManagerService.anchorFor(account);
+        return new AccountBalanceResponse(anchor.amount(), anchor.date(),
+                financeManagerService.calculateAccountBalance(account, anchor));
     }
 
     public List<Transaction> getAccountTransactions(int id) {
@@ -143,7 +148,7 @@ public class AccountService {
                     account.getBankName(),
                     account.getAccountType(),
                     account.isMainBankAccount(),
-                    asOwed(account, financeManagerService.calculateAccountBalance(account)),
+                    financeManagerService.calculateAccountBalance(account, anchor),
                     anchor.amount(),
                     anchor.date(),
                     lastImports.get(account.getId())));
@@ -160,11 +165,6 @@ public class AccountService {
             total = total.add(summary.balance());
         }
         return new NetWorthResponse(total, summaries.size());
-    }
-
-    // A loan is always money owed, so it counts as negative even if entered without the minus.
-    private BigDecimal asOwed(BankAccount account, BigDecimal balance) {
-        return account.getAccountType() == BankAccountType.LOAN ? balance.abs().negate() : balance;
     }
 
     public List<AccountBalance> getBalanceHistory(int id) throws FileNotFoundException {

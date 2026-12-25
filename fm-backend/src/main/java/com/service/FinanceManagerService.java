@@ -2,6 +2,7 @@ package com.service;
 
 import com.dto.AccountBalance;
 import com.dto.BankAccount;
+import com.dto.BankAccountType;
 import com.dto.Transaction;
 import com.dto.TransactionType;
 import com.repository.AccountBalanceRepository;
@@ -58,13 +59,26 @@ public class FinanceManagerService {
     }
 
     public BigDecimal calculateAccountBalance(BankAccount account) {
-        BalanceAnchor anchor = anchorFor(account);
+        return calculateAccountBalance(account, anchorFor(account));
+    }
+
+    public BigDecimal calculateAccountBalance(BankAccount account, BalanceAnchor anchor) {
         return anchor.amount().add(getTotalAmount(transactionsSince(account, anchor)));
     }
 
     // The latest of the opening balance (entered with the account) and any balance recorded since.
-    // On the same date, a recorded balance wins over the opening one.
+    // On the same date, a recorded balance wins over the opening one. A balance on a date is the
+    // balance at the end of that day. A loan's balance is always owed, so it counts as negative
+    // even if entered without the minus; repayments after it then reduce what's owed.
     public BalanceAnchor anchorFor(BankAccount account) {
+        BalanceAnchor anchor = latestAnchor(account);
+        if (account.getAccountType() == BankAccountType.LOAN) {
+            return new BalanceAnchor(anchor.amount().abs().negate(), anchor.date());
+        }
+        return anchor;
+    }
+
+    private BalanceAnchor latestAnchor(BankAccount account) {
         BalanceAnchor opening = new BalanceAnchor(
                 account.getCurrentBalance() == null ? BigDecimal.ZERO : account.getCurrentBalance(),
                 account.getCurrentBalanceDate());

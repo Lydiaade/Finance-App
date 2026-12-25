@@ -157,4 +157,35 @@ class BalanceHistoryIntegrationTest {
 
         assertTrue(accountBalanceRepository.findAll().isEmpty());
     }
+
+    @Test
+    void aLoanEnteredWithoutTheMinusIsOwedAndRepaymentsReduceIt() throws FileNotFoundException {
+        BankAccount loan = account("Student loan", BankAccountType.LOAN, "24100.00", LocalDate.of(2026, 1, 1));
+        transactionRepository.save(new Transaction(LocalDate.of(2026, 2, 1), loan, new BigDecimal("200.00"), "Payment", "REPAYMENT", ""));
+
+        assertMoney("-23900.00", financeManagerService.calculateAccountBalance(loan));
+        assertMoney("-23900.00", accountService.getNetWorth().netWorth());
+        assertMoney("-23900.00", accountService.getAccountBalance(loan.getId()).currentBalance());
+    }
+
+    @Test
+    void theBalanceEndpointReportsTheBalanceItsWorkedOutFrom() throws FileNotFoundException {
+        BankAccount pot = account("Pot", BankAccountType.SAVINGS, "100.00", LocalDate.of(2026, 1, 1));
+        record(pot, "450.00", "2026-06-01");
+
+        assertMoney("450.00", accountService.getAccountBalance(pot.getId()).openingBalance());
+        assertEquals(LocalDate.of(2026, 6, 1), accountService.getAccountBalance(pot.getId()).openingBalanceDate());
+    }
+
+    @Test
+    void changingTheOpeningBalanceIsRefusedWhenANewerBalanceWouldHideIt() throws FileNotFoundException {
+        BankAccount pot = account("Pot", BankAccountType.SAVINGS, "100.00", LocalDate.of(2026, 1, 1));
+        record(pot, "450.00", "2026-06-01");
+
+        assertThrows(IllegalArgumentException.class,
+                () -> accountService.updateAccountBalance(pot.getId(), new BigDecimal("500.00"), LocalDate.of(2026, 6, 1)));
+        accountService.updateAccountBalance(pot.getId(), new BigDecimal("500.00"), LocalDate.of(2026, 7, 1));
+
+        assertMoney("500.00", financeManagerService.calculateAccountBalance(pot));
+    }
 }
