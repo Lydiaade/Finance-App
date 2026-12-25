@@ -598,34 +598,117 @@ test("money in or out sends no type, so the payee rule or amount decides", async
   expect(await screen.findByText(/Type:\s*Income/)).toBeInTheDocument();
 });
 
-test("money moved between accounts leaves the chosen account as a transfer", async () => {
-  let lastBody = null;
-  setupFetchMock({
-    onSubmit: (options) => {
-      lastBody = JSON.parse(options.body);
-      return jsonResponse(201, {
-        id: 1,
-        date: "2020-01-15",
-        account: { id: 1, name: "Current Account" },
-        amount: -25.5,
-        segment: null,
-        paid_to: "Tesco",
-        memo: null,
-        type: "TRANSFER",
-      });
-    },
-  });
-  render(<AddTransactionForm accounts={accounts} />);
-  await waitFor(() => screen.getByRole("option", { name: "Groceries" }));
+function moveResponse(status, body) {
+  return jsonResponse(status, body);
+}
 
-  await fillValidForm();
+async function fillMove({ from = "1", to = "2", amount = "500" } = {}) {
   await userEvent.click(screen.getByLabelText("Moved between my accounts"));
+  await userEvent.type(screen.getByLabelText("Amount"), amount);
+  await userEvent.selectOptions(screen.getByLabelText("From"), from);
+  await userEvent.selectOptions(screen.getByLabelText("To"), to);
+  await userEvent.type(screen.getByLabelText("Date"), "2020-01-15");
+}
+
+const typedAccounts = [
+  { id: 1, name: "Current Account", accountType: "CURRENT" },
+  { id: 2, name: "Savings Account", accountType: "SAVINGS" },
+  { id: 3, name: "Credit card", accountType: "CREDIT_CARD" },
+];
+
+test("moving money asks for From and To instead of a payee and segment, and says how it counts", async () => {
+  setupFetchMock();
+  render(<AddTransactionForm accounts={typedAccounts} />);
+
+  await fillMove();
+
+  expect(screen.queryByLabelText("Paid to")).not.toBeInTheDocument();
+  expect(screen.queryByLabelText("Segment")).not.toBeInTheDocument();
+  const summary = screen.getByRole("region", { name: "What this does" });
+  expect(summary).toHaveTextContent("Current Account-£500.00");
+  expect(summary).toHaveTextContent("Savings Account+£500.00");
+  expect(summary).toHaveTextContent("Counts asSaved");
+
+  await userEvent.selectOptions(screen.getByLabelText("To"), "3");
+  expect(summary).toHaveTextContent("Counts asPaying off what you owe");
+});
+
+test("a move is saved as both sides through the move endpoint", async () => {
+  let body = null;
+  global.fetch = jest.fn((url, options) => {
+    if (url.endsWith("/transactions/move")) {
+      body = JSON.parse(options.body);
+      return moveResponse(201, {
+        id: 7,
+        date: "2020-01-15",
+        amount: -500,
+        accountName: "Current Account",
+        transferAccountName: "Savings Account",
+      });
+    }
+    return jsonResponse(200, url.endsWith("/segments") ? segments : []);
+  });
+  render(<AddTransactionForm accounts={typedAccounts} />);
+
+  await fillMove();
   await userEvent.click(
     screen.getByRole("button", { name: "Add transaction" })
   );
 
-  await waitFor(() => expect(lastBody).not.toBeNull());
-  expect(lastBody.amount).toBe(-25.5);
-  expect(lastBody.type).toBe("TRANSFER");
-  expect(await screen.findByText(/Type:\s*Transfer/)).toBeInTheDocument();
+  expect(body).toEqual({
+    fromAccountId: 1,
+    toAccountId: 2,
+    amount: 500,
+    date: "2020-01-15",
+  });
+  expect(await screen.findByText("Move added")).toBeInTheDocument();
+  expect(
+    screen.getByText("£500.00 from Current Account to Savings Account")
+  ).toBeInTheDocument();
+});
+
+test("a move needs two different accounts", async () => {
+  setupFetchMock();
+  render(<AddTransactionForm accounts={typedAccounts} />);
+
+  await fillMove({ to: "1" });
+  await userEvent.click(
+    screen.getByRole("button", { name: "Add transaction" })
+  );
+
+  expect(
+    screen.getByText("Choose a different account from the one it left.")
+  ).toBeInTheDocument();
+  expect(global.fetch).not.toHaveBeenCalledWith(
+    expect.stringMatching(/\/transactions\/move$/),
+    expect.anything()
+  );
+});
+
+test("a move that matched a payment already imported says so", async () => {
+  global.fetch = jest.fn((url) => {
+    if (url.endsWith("/transactions/move")) {
+      return jsonResponse(201, {
+        id: 7,
+        date: "2020-01-13",
+        amount: -500,
+        paid_to: "A J SAVER",
+        accountName: "Current Account",
+        transferAccountName: "Savings Account",
+      });
+    }
+    return jsonResponse(200, url.endsWith("/segments") ? segments : []);
+  });
+  render(<AddTransactionForm accounts={typedAccounts} />);
+
+  await fillMove();
+  await userEvent.click(
+    screen.getByRole("button", { name: "Add transaction" })
+  );
+
+  expect(
+    await screen.findByText(
+      /Matched with “A J SAVER”, already in Current Account on 13\/01\/2020/
+    )
+  ).toBeInTheDocument();
 });

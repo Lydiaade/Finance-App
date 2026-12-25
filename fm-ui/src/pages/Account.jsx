@@ -5,6 +5,7 @@ import BalanceHistory from "../components/BalanceHistory";
 import { fetchAccountMonth, fetchAccountSummaries } from "../helpers/accounts";
 import { thisMonthIso } from "../helpers/budgets";
 import { searchTransactions } from "../helpers/transactions";
+import { moveLabel } from "../helpers/moves";
 import { formatMoney } from "../helpers/utils";
 import "./Accounts.css";
 
@@ -200,12 +201,13 @@ function Account() {
                           </td>
                           <td>
                             <span className="segment-pill">
-                              {transaction.segment === UNCATEGORISED
-                                ? "Uncategorised"
-                                : transaction.segment}
-                              {transaction.type === "TRANSFER"
-                                ? ", transfer"
-                                : ""}
+                              {moveLabel(transaction) ??
+                                (transaction.segment === UNCATEGORISED
+                                  ? "Uncategorised"
+                                  : transaction.segment) +
+                                  (transaction.type === "TRANSFER"
+                                    ? ", transfer"
+                                    : "")}
                             </span>
                           </td>
                           <td

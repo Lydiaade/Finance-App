@@ -351,3 +351,10 @@ h5 {
     padding: 16px;
   }
 }
+
+/* "What this does" beside a move between accounts. */
+.move-summary {
+  padding: 20px 24px;
+  border-radius: var(--fm-radius-card);
+  background: var(--fm-green-tint);
+}

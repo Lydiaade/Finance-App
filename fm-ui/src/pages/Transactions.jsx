@@ -8,6 +8,12 @@ import { shiftMonth } from "../helpers/dashboard";
 import { activeSegments, segmentGroups } from "../helpers/segments";
 import { updateTransactionSegment } from "../helpers/transactionSegments";
 import { searchTransactions } from "../helpers/transactions";
+import {
+  dismissMove,
+  fetchMoveSuggestions,
+  linkMove,
+  setTransferAccount,
+} from "../helpers/moves";
 import { formatIsoDateForDisplay, formatMoney } from "../helpers/utils";
 import "./Transactions.css";
 
@@ -40,6 +46,40 @@ function signedMoney(amount) {
   return Number(amount) > 0 ? `+${formatMoney(amount)}` : formatMoney(amount);
 }
 
+const MOVE_PREFIX = "move:";
+
+function dayMonth(isoDate) {
+  const [year, month, day] = isoDate.split("-").map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+  });
+}
+
+// "Moved to" (money out) or "Moved from" (money in) each of your other accounts.
+function MoveOptions({ accounts, transaction }) {
+  const others = accounts.filter(
+    (account) => account.name !== transaction.accountName
+  );
+  if (others.length === 0) return null;
+  const word = Number(transaction.amount) < 0 ? "to" : "from";
+  return (
+    <optgroup label="Moved between your accounts">
+      {others.map((account) => (
+        <option key={account.id} value={`${MOVE_PREFIX}${account.id}`}>
+          Moved {word} {account.name}
+        </option>
+      ))}
+    </optgroup>
+  );
+}
+
+function choiceFor(transaction) {
+  if (transaction.transferAccountId)
+    return `${MOVE_PREFIX}${transaction.transferAccountId}`;
+  return transaction.segment === UNCATEGORISED ? "" : transaction.segment;
+}
+
 function SegmentOptions({ segments, current }) {
   const groups = segmentGroups(segments);
   const known = segments.some((segment) => segment.name === current);
@@ -63,7 +103,7 @@ function SegmentOptions({ segments, current }) {
 
 // A payment to categorise: choosing a segment saves it, and remembers it for the payee unless
 // "Always use this" is unticked.
-function CategoriseCard({ transaction, segments, onSave, busy }) {
+function CategoriseCard({ transaction, segments, accounts, onSave, busy }) {
   const [remember, setRemember] = useState(true);
   return (
     <li className="categorise-card">
@@ -88,6 +128,7 @@ function CategoriseCard({ transaction, segments, onSave, busy }) {
       >
         <option value="">Choose a segment</option>
         <SegmentOptions segments={segments} />
+        <MoveOptions accounts={accounts} transaction={transaction} />
       </Form.Select>
       <Form.Check
         className="mt-2"
@@ -117,6 +158,7 @@ function Transactions() {
   const [page, setPage] = useState(0);
   const [toCategorise, setToCategorise] = useState([]);
   const [toCategoriseTotal, setToCategoriseTotal] = useState(0);
+  const [suggestions, setSuggestions] = useState([]);
   const [loadingMore, setLoadingMore] = useState(false);
   const [showAllCards, setShowAllCards] = useState(false);
   const [busyId, setBusyId] = useState(null);
@@ -174,8 +216,9 @@ function Transactions() {
             uncategorised: true,
           })
         : Promise.resolve({ content: [], totalElements: 0 });
-      Promise.all([listRequest, cardsRequest])
-        .then(([list, cards]) => {
+      const suggestionsRequest = fetchMoveSuggestions().catch(() => []);
+      Promise.all([listRequest, cardsRequest, suggestionsRequest])
+        .then(([list, cards, moves]) => {
           if (request !== latestRequest.current) return;
           setRows(list.content);
           setTotal(list.totalElements);
@@ -183,6 +226,7 @@ function Transactions() {
           pagesShown.current = pages;
           setToCategorise(cards.content);
           setToCategoriseTotal(cards.totalElements);
+          setSuggestions(moves);
         })
         .catch((err) => {
           if (request === latestRequest.current) setError(err.message);
@@ -223,17 +267,38 @@ function Transactions() {
     }
   };
 
-  const saveSegment = async (transaction, segmentName, remember) => {
-    if (!segmentName || segmentName === transaction.segment) return;
+  // A segment, or "Moved to/from" one of your accounts.
+  const saveSegment = async (transaction, choice, remember) => {
+    if (!choice || choice === choiceFor(transaction)) return;
     setBusyId(transaction.id);
     setError("");
     try {
-      await updateTransactionSegment(
-        transaction.id,
-        segmentName,
-        false,
-        remember
-      );
+      if (choice.startsWith(MOVE_PREFIX)) {
+        await setTransferAccount(
+          transaction.id,
+          Number(choice.slice(MOVE_PREFIX.length)),
+          remember
+        );
+      } else {
+        await updateTransactionSegment(transaction.id, choice, false, remember);
+      }
+      refresh();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const answerSuggestion = async (suggestion, link) => {
+    setBusyId(suggestion.out.id);
+    setError("");
+    try {
+      if (link) {
+        await linkMove(suggestion.out.id, suggestion.in.id);
+      } else {
+        await dismissMove(suggestion.out.id, suggestion.in.id);
+      }
       refresh();
     } catch (err) {
       setError(err.message);
@@ -322,6 +387,56 @@ function Transactions() {
         />
       )}
 
+      {rows !== null && suggestions.length > 0 && (
+        <section
+          className="move-suggestions fm-card mb-4"
+          aria-labelledby="move-suggestions-heading"
+        >
+          <h2 id="move-suggestions-heading" className="h5">
+            {suggestions.length === 1
+              ? "1 looks like a move between your accounts"
+              : `${suggestions.length} look like moves between your accounts`}
+          </h2>
+          <ul className="move-suggestion-list">
+            {suggestions.map((suggestion) => (
+              <li key={`${suggestion.out.id}-${suggestion.in.id}`}>
+                <div>
+                  <div className="fw-semibold">
+                    {suggestion.out.accountName} → {suggestion.in.accountName}
+                  </div>
+                  <div className="text-muted small">
+                    {formatMoney(Math.abs(Number(suggestion.out.amount)))} out
+                    on {dayMonth(suggestion.out.date)}, and{" "}
+                    {formatMoney(Number(suggestion.in.amount))} in on{" "}
+                    {dayMonth(suggestion.in.date)}
+                  </div>
+                </div>
+                <div className="d-flex gap-2">
+                  <Button
+                    size="sm"
+                    onClick={() => answerSuggestion(suggestion, true)}
+                    disabled={busyId === suggestion.out.id}
+                  >
+                    Link them
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline-secondary"
+                    onClick={() => answerSuggestion(suggestion, false)}
+                    disabled={busyId === suggestion.out.id}
+                  >
+                    Not the same
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <p className="text-muted small mb-0">
+            Linking keeps it out of your income and spending.
+          </p>
+        </section>
+      )}
+
       {rows !== null && showCards && toCategorise.length > 0 && (
         <section
           className="to-categorise"
@@ -336,6 +451,7 @@ function Transactions() {
                 key={transaction.id}
                 transaction={transaction}
                 segments={segments}
+                accounts={accounts}
                 onSave={saveSegment}
                 busy={busyId === transaction.id}
               />
@@ -395,22 +511,26 @@ function Transactions() {
                           aria-label={`Segment for ${
                             transaction.paid_to
                           } on ${formatIsoDateForDisplay(transaction.date)}`}
-                          value={
-                            transaction.segment === UNCATEGORISED
-                              ? ""
-                              : transaction.segment
-                          }
+                          value={choiceFor(transaction)}
                           disabled={busyId === transaction.id}
                           onChange={(event) =>
                             saveSegment(transaction, event.target.value, true)
                           }
                         >
-                          {transaction.segment === UNCATEGORISED && (
+                          {choiceFor(transaction) === "" && (
                             <option value="">Choose a segment</option>
                           )}
                           <SegmentOptions
                             segments={segments}
-                            current={transaction.segment}
+                            current={
+                              transaction.transferAccountId
+                                ? null
+                                : transaction.segment
+                            }
+                          />
+                          <MoveOptions
+                            accounts={accounts}
+                            transaction={transaction}
                           />
                         </Form.Select>
                       </td>
