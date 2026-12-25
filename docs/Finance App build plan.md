@@ -20,8 +20,8 @@
 | 10 | Column matching | Both | Large | Done (#55) |
 | 11 | Dated balances and net worth | Both | Medium | Done (#56) |
 | 12 | ISA allowance | Both | Small | Done (#57) |
-| 17 | Linked transfers | Both, with a separate review | Medium | In review (#60) |
-| 13 | Overview tabs and month insights | Both | Medium | Not started |
+| 17 | Linked transfers | Both, with a separate review | Medium | Done (#60) |
+| 13 | Overview tabs and month insights | Both | Medium | In review |
 | 14 | Year view | Both | Medium | Not started |
 | 15 | Payslips and tax rates | Both, with a separate review | Large | Later |
 | 16 | Tax view | Both | Medium | Later |
@@ -237,16 +237,18 @@ Built: a transaction is made a move by choosing “Moved to” or “Moved from�
 
 Design: [desktop](https://claude.ai/artifact/GWn4i29AF2UHisRi29ZEGu#artboard-MixDesktop) and [phone](https://claude.ai/artifact/GWn4i29AF2UHisRi29ZEGu#artboard-MixPhone)
 
-- [ ] Rename Month to Overview in the menu, and add Month and Year tabs at the top of the page
-- [ ] Add a setting to each segment: spread through the month (food), or set aside (bills, holidays). Save it like the ISA setting: in the segment’s menu, and kept when segments merge
-- [ ] Show what’s left to spend: all budgets left, including money carried over, minus the set aside ones and any spending without a budget. Divide it by the days left, counting from the latest import
-- [ ] Mark today’s date on the spread budgets, and say when one is on course to go over: spent so far ÷ days gone × days in the month
-- [ ] Show what’s different: each segment against its average by the same day over the last 3 months, biggest change first
-- [ ] Open a segment to see its top payees
-- [ ] For a finished month, lead with what’s left over and what was different. Hide left to spend and today’s markers
-- [ ] Update the tithe, spent and saved colours in `theme.css` to `#6478BE`, `#D07A35` and `#2F9E80`, which are easier to tell apart
+- [x] Rename Month to Overview in the menu, and add Month and Year tabs at the top of the page
+- [x] Add a setting to each segment: spread through the month (food), or set aside (bills, holidays). Save it like the ISA setting: in the segment’s menu, and kept when segments merge
+- [x] Show what’s left to spend: all budgets left, including money carried over, minus the set aside ones and any spending without a budget. Divide it by the days left, counting from the latest import
+- [x] Mark today’s date on the spread budgets, and say when one is on course to go over: spent so far ÷ days gone × days in the month
+- [x] Show what’s different: each segment against its average by the same day over the last 3 months, biggest change first
+- [x] Open a segment to see its top payees
+- [x] For a finished month, lead with what’s left over and what was different. Hide left to spend and today’s markers
+- [x] Update the tithe, spent and saved colours in `theme.css` to `#6478BE`, `#D07A35` and `#2F9E80`, which are easier to tell apart
 
 Decided: the Tax tab stays hidden until ticket 16. New segments are “spread through the month” until marked “set aside”.
+
+Built: the Year tab, like the Tax tab, appears when its ticket (14) is built, so there are no tabs yet. Left to spend and the today markers show for this month once it has budgets; days left count from the day after the latest import. “On course to be over” shows for spread budgets not yet over. What’s different compares spending so far with the same days of the 3 months before (a finished month whole), and opening a segment shows its top two payees and the rest added up.
 
 **Done when:** left to spend equals the Left column added up without the set aside budgets, minus any spending without a budget.
 
