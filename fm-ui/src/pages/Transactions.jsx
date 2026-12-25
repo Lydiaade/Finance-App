@@ -112,6 +112,8 @@ function Transactions() {
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(0);
   const [toCategorise, setToCategorise] = useState([]);
+  const [toCategoriseTotal, setToCategoriseTotal] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [showAllCards, setShowAllCards] = useState(false);
   const [busyId, setBusyId] = useState(null);
   const [error, setError] = useState("");
@@ -160,7 +162,7 @@ function Transactions() {
           size: 100,
           uncategorised: true,
         })
-      : Promise.resolve({ content: [] });
+      : Promise.resolve({ content: [], totalElements: 0 });
     Promise.all([listRequest, cardsRequest])
       .then(([list, cards]) => {
         if (request !== latestRequest.current) return;
@@ -168,6 +170,7 @@ function Transactions() {
         setTotal(list.totalElements);
         setPage(0);
         setToCategorise(cards.content);
+        setToCategoriseTotal(cards.totalElements);
       })
       .catch((err) => {
         if (request === latestRequest.current) setError(err.message);
@@ -180,7 +183,9 @@ function Transactions() {
   }, [load]);
 
   const showMore = async () => {
+    if (loadingMore) return;
     const request = latestRequest.current;
+    setLoadingMore(true);
     try {
       const next = await searchTransactions({
         search,
@@ -196,6 +201,8 @@ function Transactions() {
       setPage(page + 1);
     } catch (err) {
       setError(err.message);
+    } finally {
+      setLoadingMore(false);
     }
   };
 
@@ -304,7 +311,7 @@ function Transactions() {
           aria-labelledby="to-categorise-heading"
         >
           <h2 id="to-categorise-heading" className="h5">
-            {toCategorise.length} to categorise
+            {toCategoriseTotal} to categorise
           </h2>
           <ul className="categorise-cards">
             {cards.map((transaction) => (
@@ -408,7 +415,11 @@ function Transactions() {
                   {rows.length} of {total}
                 </span>
                 {rows.length < total && (
-                  <Button variant="outline-primary" onClick={showMore}>
+                  <Button
+                    variant="outline-primary"
+                    onClick={showMore}
+                    disabled={loadingMore}
+                  >
                     Show more
                   </Button>
                 )}

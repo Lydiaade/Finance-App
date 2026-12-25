@@ -1,6 +1,7 @@
 package com.repository;
 
 import com.dto.Transaction;
+import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.util.StringUtils;
 
@@ -15,7 +16,7 @@ import java.util.Locale;
 // countQuery string to keep in sync (AC-1).
 public class TransactionSpecifications {
 
-    private static final String UNDEFINED_SEGMENT_NAME = "Undefined";
+    private static final String UNDEFINED_SEGMENT_NAME = "undefined";
 
     private TransactionSpecifications() {
     }
@@ -48,9 +49,12 @@ public class TransactionSpecifications {
         if (uncategorised == null) {
             return null;
         }
-        return (root, query, criteriaBuilder) -> uncategorised
-                ? criteriaBuilder.equal(root.get("segment"), UNDEFINED_SEGMENT_NAME)
-                : criteriaBuilder.notEqual(root.get("segment"), UNDEFINED_SEGMENT_NAME);
+        return (root, query, criteriaBuilder) -> {
+            Predicate isUncategorised = criteriaBuilder.or(
+                    criteriaBuilder.isNull(root.get("segment")),
+                    criteriaBuilder.equal(criteriaBuilder.lower(root.get("segment")), UNDEFINED_SEGMENT_NAME));
+            return uncategorised ? isUncategorised : criteriaBuilder.not(isUncategorised);
+        };
     }
 
     // AC-3: both bounds inclusive. Callers are expected to pass either both dates or neither -

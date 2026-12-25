@@ -5,6 +5,7 @@ import { BACKEND_URL } from "../config";
 import { readErrorMessage } from "../helpers/api";
 
 function importedOn(dateTime) {
+  if (!dateTime) return "";
   return new Date(dateTime).toLocaleDateString("en-GB", {
     day: "numeric",
     month: "short",
@@ -30,7 +31,9 @@ function PastImports({ refreshKey }) {
       .then((data) => {
         if (!ignore)
           setUploads(
-            [...data].sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt))
+            [...data].sort((a, b) =>
+              (b.uploadedAt ?? "").localeCompare(a.uploadedAt ?? "")
+            )
           );
       })
       .catch((err) => {

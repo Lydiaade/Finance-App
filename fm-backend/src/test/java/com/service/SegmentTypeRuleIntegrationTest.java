@@ -112,6 +112,27 @@ class SegmentTypeRuleIntegrationTest {
     }
 
     @Test
+    void thePayeesTypeRuleStillWinsWhenTheSegmentChanges() throws FileNotFoundException {
+        payeeTypeRuleRepository.save(new PayeeTypeRule("VANGUARD", TransactionType.SPENDING));
+        Transaction investment = saved("VANGUARD", "-550");
+
+        transactionService.updateTransactionSegment(investment.getId(), new UpdateTransactionSegmentRequest("Investments", false));
+
+        assertEquals(TransactionType.SPENDING, reload(investment).getType());
+    }
+
+    @Test
+    void aPayeeTypedAsATransferStaysOneWhenMovedOutOfSavings() throws FileNotFoundException {
+        payeeTypeRuleRepository.save(new PayeeTypeRule("MY MONZO", TransactionType.TRANSFER));
+        Transaction move = saved("MY MONZO", "-100");
+        transactionService.updateTransactionSegment(move.getId(), new UpdateTransactionSegmentRequest("Savings", false));
+
+        transactionService.updateTransactionSegment(move.getId(), new UpdateTransactionSegmentRequest("Other", false));
+
+        assertEquals(TransactionType.TRANSFER, reload(move).getType());
+    }
+
+    @Test
     void untickingAlwaysUseThisSavesNoPayeeRule() throws FileNotFoundException {
         Transaction boots = saved("Boots", "-12.40");
 

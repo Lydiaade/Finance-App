@@ -171,7 +171,7 @@ public class TransactionService {
         String paidTo = transaction.getPaid_to();
 
         // 1. own transaction's segment, with its type following the segment's role.
-        SegmentTypeRule.apply(transaction, segmentService.findByName(transaction.getSegment()).orElse(null), canonicalSegment);
+        applyTypeRules(transaction, canonicalSegment);
         transaction.setSegment(segmentName);
         transaction = transactionRepository.save(transaction);
 
@@ -188,7 +188,7 @@ public class TransactionService {
         if (request.applyToExisting()) {
             List<Transaction> others = transactionRepository.findAllByPaidToExcludingId(paidTo, transactionId);
             for (Transaction other : others) {
-                SegmentTypeRule.apply(other, segmentService.findByName(other.getSegment()).orElse(null), canonicalSegment);
+                applyTypeRules(other, canonicalSegment);
                 other.setSegment(segmentName);
             }
             transactionRepository.saveAll(others);
@@ -196,6 +196,13 @@ public class TransactionService {
         }
 
         return new UpdateTransactionSegmentResponse(TransactionResponse.from(transaction), updatedCount);
+    }
+
+    // The same order as adding and importing: the segment's role, then the payee's type rule.
+    private void applyTypeRules(Transaction transaction, Segment next) {
+        SegmentTypeRule.apply(transaction, segmentService.findByName(transaction.getSegment()).orElse(null), next);
+        payeeTypeRuleRepository.findByPaidTo(transaction.getPaid_to())
+                .ifPresent(rule -> transaction.setType(rule.getType()));
     }
 
     public SegmentPreviewResponse previewTypeChange(int transactionId) throws FileNotFoundException {

@@ -291,3 +291,13 @@ test("money in has a plus, and dates from another year show the year", async () 
   expect(await screen.findByText("+£2,500.00")).toBeInTheDocument();
   expect(screen.getByText("27 Jan 2025")).toBeInTheDocument();
 });
+
+test("the count to categorise is the full total, not just the cards loaded", async () => {
+  mockFetch({
+    list: () => page([]),
+    cards: () => page([row(2, "Boots", "Undefined")], 140),
+  });
+  await renderPage();
+
+  expect(await screen.findByText("140 to categorise")).toBeInTheDocument();
+});

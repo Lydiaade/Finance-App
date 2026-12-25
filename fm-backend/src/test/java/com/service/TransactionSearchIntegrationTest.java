@@ -88,6 +88,15 @@ class TransactionSearchIntegrationTest {
     }
 
     @Test
+    void aMissingOrDifferentlyCasedUndefinedSegmentStillCountsAsUncategorised() {
+        add(everyday, "2026-12-11", "-3.00", "Corner shop", "", "undefined");
+        add(everyday, "2026-12-12", "-4.00", "Market stall", "", null);
+
+        assertEquals(List.of("Market stall", "Corner shop", "Boots"), payees(search(null, DECEMBER, null, null, true)));
+        assertEquals(4, search(null, DECEMBER, null, null, false).getTotalElements());
+    }
+
+    @Test
     void resultsAreNewestFirstWithTheAccountNameAndArePaged() {
         Page<TransactionRowResponse> first = transactionService.searchTransactions(0, 2, null, null, null, null, null);
         Page<TransactionRowResponse> second = transactionService.searchTransactions(1, 2, null, null, null, null, null);

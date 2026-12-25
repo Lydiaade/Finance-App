@@ -128,3 +128,14 @@ test("a failed Undo keeps the import and shows why", async () => {
   ).toBeInTheDocument();
   expect(screen.getByText("december.csv")).toBeInTheDocument();
 });
+
+test("an import without a date still lists, after the dated ones", async () => {
+  mockFetch({ uploads: [{ ...older, uploadedAt: null }, newer] });
+  renderPastImports();
+
+  const links = await screen.findAllByRole("link");
+  expect(links.map((link) => link.textContent)).toEqual([
+    "december.csv",
+    "november.csv",
+  ]);
+});
