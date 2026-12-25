@@ -1,27 +1,51 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import App from "./App";
+import { thisMonthIso } from "./helpers/budgets";
+
+const emptyMonth = {
+  month: thisMonthIso(),
+  summary: {
+    takeHomePay: 0,
+    otherIncome: 0,
+    tithe: 0,
+    availableIncome: 0,
+    spending: 0,
+    saved: 0,
+    leftOver: 0,
+    savingsRate: null,
+  },
+  groups: [],
+  uncategorised: [],
+  typeChecks: [],
+};
 
 beforeEach(() => {
-  global.fetch = jest.fn(() =>
+  global.fetch = jest.fn((url) =>
     Promise.resolve({
       ok: true,
       status: 200,
-      text: () => Promise.resolve("Finance Manager is running"),
-      json: () => Promise.resolve([]),
+      json: () => Promise.resolve(url.includes("/dashboard") ? emptyMonth : []),
     })
   );
 });
 
-test("renders the home page inside a router", async () => {
-  render(
-    <MemoryRouter initialEntries={["/"]}>
-      <App />
-    </MemoryRouter>
+test("the home page is the month screen, with the main menu", async () => {
+  await act(async () => {
+    render(
+      <MemoryRouter initialEntries={["/"]}>
+        <App />
+      </MemoryRouter>
+    );
+  });
+
+  expect(screen.getByRole("navigation", { name: "Main" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Month" })).toHaveAttribute(
+    "aria-current",
+    "page"
   );
-  expect(
-    screen.getByRole("heading", { name: /Finance Manager/i, level: 1 })
-  ).toBeInTheDocument();
-  expect(await screen.findByText("Finance Manager is running")).toBeInTheDocument();
-  await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2));
+  expect(screen.getByText("Left over this month")).toBeInTheDocument();
+  expect(global.fetch).toHaveBeenCalledWith(
+    `http://localhost:8080/dashboard?month=${thisMonthIso()}`
+  );
 });

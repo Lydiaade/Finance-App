@@ -4,7 +4,6 @@ import NavigationBar from "./components/general/Navbar";
 import "bootstrap/dist/css/bootstrap.min.css";
 import "./theme.css";
 import { Route, Routes } from "react-router-dom";
-import HomePage from "./pages/Home";
 import UploadTransactionPage from "./pages/UploadTransactions";
 import AccountsPage from "./pages/Accounts";
 import AccountInformation from "./pages/AccountInformation";
@@ -27,7 +26,7 @@ class App extends Component {
         <NavigationBar />
         <main className="app-main">
           <Routes>
-            <Route path="/" element={<HomePage />} />
+            <Route path="/" element={<MonthlyDashboard />} />
             <Route path="/:id/transactions" element={<AccountInformation />} />
             <Route
               path="/uploadTransactions"
