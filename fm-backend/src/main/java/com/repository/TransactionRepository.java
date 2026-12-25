@@ -54,5 +54,9 @@ public interface TransactionRepository extends JpaRepository<Transaction, Intege
     // Segment names match ignoring case everywhere segments are managed, as on the dashboard.
     long countBySegmentIgnoreCase(String segment);
 
+    // Each segment name (lower case) with its number of transactions.
+    @Query("SELECT LOWER(t.segment), COUNT(t) FROM Transaction t GROUP BY LOWER(t.segment)")
+    List<Object[]> countBySegmentName();
+
     List<Transaction> findAllBySegmentIgnoreCase(String segment);
 }

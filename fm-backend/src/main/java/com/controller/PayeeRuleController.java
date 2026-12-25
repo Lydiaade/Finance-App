@@ -1,6 +1,7 @@
 package com.controller;
 
 import com.dto.request.NewPayeeRuleRequest;
+import com.dto.request.UpdatePayeeRuleRequest;
 import com.dto.response.PayeeRuleResponse;
 import com.service.PayeeRuleService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,8 +21,8 @@ public class PayeeRuleController {
     private PayeeRuleService payeeRuleService;
 
     @GetMapping
-    public ResponseEntity<List<PayeeRuleResponse>> getContainsRules() {
-        return new ResponseEntity<>(payeeRuleService.getContainsRules(), HttpStatus.OK);
+    public ResponseEntity<List<PayeeRuleResponse>> getRules() {
+        return new ResponseEntity<>(payeeRuleService.getRules(), HttpStatus.OK);
     }
 
     @GetMapping("/preview")
@@ -42,10 +43,21 @@ public class PayeeRuleController {
         }
     }
 
-    @DeleteMapping("/{id}")
-    public ResponseEntity<?> deleteContainsRule(@PathVariable("id") int id) {
+    @PatchMapping("/{id}")
+    public ResponseEntity<?> updateRule(@PathVariable("id") int id, @RequestBody UpdatePayeeRuleRequest request) {
         try {
-            payeeRuleService.deleteContainsRule(id);
+            return new ResponseEntity<>(payeeRuleService.updateRule(id, request), HttpStatus.OK);
+        } catch (IllegalArgumentException e) {
+            return new ResponseEntity<>(e.getMessage(), HttpStatus.BAD_REQUEST);
+        } catch (FileNotFoundException e) {
+            return new ResponseEntity<>(e.getMessage(), HttpStatus.NOT_FOUND);
+        }
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<?> deleteRule(@PathVariable("id") int id) {
+        try {
+            payeeRuleService.deleteRule(id);
             return new ResponseEntity<>(HttpStatus.NO_CONTENT);
         } catch (FileNotFoundException e) {
             return new ResponseEntity<>(e.getMessage(), HttpStatus.NOT_FOUND);

@@ -6,6 +6,8 @@ import com.dto.PayeeSegmentRule;
 import com.dto.Segment;
 import com.dto.Transaction;
 import com.dto.request.NewPayeeRuleRequest;
+import com.dto.request.UpdatePayeeRuleRequest;
+import com.dto.response.PayeeRuleResponse;
 import com.dto.request.NewTransactionRequest;
 import com.dto.request.UpdateTransactionSegmentRequest;
 import com.dto.response.NewPayeeRuleResponse;
@@ -68,6 +70,9 @@ class PayeeRuleIntegrationTest {
         segmentRepository.save(new Segment("Supermarket"));
         segmentRepository.save(new Segment("Car"));
         segmentRepository.save(new Segment("Eating out"));
+        segmentRepository.save(new Segment("Transport"));
+        segmentRepository.save(new Segment("Shopping"));
+        segmentRepository.save(new Segment("Personal care"));
     }
 
     private String importedSegment(String payee) throws Exception {
@@ -175,8 +180,8 @@ class PayeeRuleIntegrationTest {
         payeeRuleService.createContainsRule(rule("ASDA", "Supermarket", false));
         payeeRuleService.createContainsRule(rule("asda", "Car", false));
 
-        assertEquals(1, payeeRuleService.getContainsRules().size());
-        assertEquals("Car", payeeRuleService.getContainsRules().get(0).segment());
+        assertEquals(1, payeeRuleService.getRules().size());
+        assertEquals("Car", payeeRuleService.getRules().get(0).segment());
     }
 
     @Test
@@ -197,15 +202,84 @@ class PayeeRuleIntegrationTest {
     }
 
     @Test
-    void containsRulesCanBeDeletedButExactRulesCannotBeDeletedHere() throws FileNotFoundException {
+    void anyRuleCanBeDeleted() throws FileNotFoundException {
         int containsId = payeeRuleService.createContainsRule(rule("ASDA", "Supermarket", false)).rule().id();
         PayeeSegmentRule exact = payeeSegmentRuleRepository.save(new PayeeSegmentRule("TESCO", "Supermarket"));
 
-        payeeRuleService.deleteContainsRule(containsId);
+        payeeRuleService.deleteRule(containsId);
+        payeeRuleService.deleteRule(exact.getId());
 
-        assertTrue(payeeRuleService.getContainsRules().isEmpty());
-        assertThrows(FileNotFoundException.class, () -> payeeRuleService.deleteContainsRule(exact.getId()));
-        assertTrue(payeeSegmentRuleRepository.findById(exact.getId()).isPresent());
+        assertTrue(payeeRuleService.getRules().isEmpty());
+        assertThrows(FileNotFoundException.class, () -> payeeRuleService.deleteRule(exact.getId()));
+    }
+
+    @Test
+    void theListHasExactAndContainsRulesWithHowOftenEachIsUsed() {
+        payeeRuleService.createContainsRule(rule("ASDA", "Supermarket", false));
+        payeeRuleService.createContainsRule(rule("ASDA PETROL", "Transport", false));
+        payeeSegmentRuleRepository.save(new PayeeSegmentRule("Boots", "Personal care"));
+        saveTransaction("ASDA STORES 1", "Supermarket");
+        saveTransaction("ASDA STORES 2", "Supermarket");
+        saveTransaction("ASDA STORES 3", "Shopping");
+        saveTransaction("ASDA PETROL 4", "Transport");
+        saveTransaction("Boots", "Personal care");
+        saveTransaction("Boots Online", "Personal care");
+
+        List<PayeeRuleResponse> rules = payeeRuleService.getRules();
+
+        assertEquals(List.of("ASDA", "ASDA PETROL", "Boots"), rules.stream().map(PayeeRuleResponse::pattern).toList());
+        assertEquals(List.of(2, 1, 1), rules.stream().map(PayeeRuleResponse::timesUsed).toList());
+        assertEquals(List.of(PayeeMatchType.CONTAINS, PayeeMatchType.CONTAINS, PayeeMatchType.EXACT),
+                rules.stream().map(PayeeRuleResponse::matchType).toList());
+    }
+
+    @Test
+    void aRulesPatternAndSegmentCanBeEditedWithoutChangingTransactions() throws FileNotFoundException {
+        int id = payeeRuleService.createContainsRule(rule("ASDA", "Supermarket", false)).rule().id();
+        Transaction earlier = saveTransaction("ASDA STORES 1", "Supermarket");
+        saveTransaction("TESCO EXTRA", "Shopping");
+
+        PayeeRuleResponse updated = payeeRuleService.updateRule(id, new UpdatePayeeRuleRequest(" TESCO ", "Shopping"));
+
+        assertEquals("TESCO", updated.pattern());
+        assertEquals("Shopping", updated.segment());
+        assertEquals(1, updated.timesUsed());
+        assertEquals("Supermarket", transactionRepository.findById(earlier.getId()).orElseThrow().getSegment());
+    }
+
+    @Test
+    void anExactRuleKeepsItsTypeAndCanBeShorterThanThreeCharacters() throws FileNotFoundException {
+        PayeeSegmentRule exact = payeeSegmentRuleRepository.save(new PayeeSegmentRule("Boots", "Personal care"));
+
+        PayeeRuleResponse updated = payeeRuleService.updateRule(exact.getId(), new UpdatePayeeRuleRequest("EE", "Supermarket"));
+
+        assertEquals(PayeeMatchType.EXACT, updated.matchType());
+        assertEquals("EE", updated.pattern());
+    }
+
+    @Test
+    void anEditCantCopyAnotherRulesPattern() {
+        payeeRuleService.createContainsRule(rule("ASDA", "Supermarket", false));
+        int tesco = payeeRuleService.createContainsRule(rule("TESCO", "Supermarket", false)).rule().id();
+        payeeSegmentRuleRepository.save(new PayeeSegmentRule("Boots", "Personal care"));
+        PayeeSegmentRule superdrug = payeeSegmentRuleRepository.save(new PayeeSegmentRule("Superdrug", "Personal care"));
+
+        IllegalArgumentException contains = assertThrows(IllegalArgumentException.class,
+                () -> payeeRuleService.updateRule(tesco, new UpdatePayeeRuleRequest("asda", "Supermarket")));
+        IllegalArgumentException exact = assertThrows(IllegalArgumentException.class,
+                () -> payeeRuleService.updateRule(superdrug.getId(), new UpdatePayeeRuleRequest("Boots", "Personal care")));
+
+        assertEquals("There's already a rule for asda", contains.getMessage());
+        assertEquals("There's already a rule for Boots", exact.getMessage());
+    }
+
+    @Test
+    void editingChecksThePatternSegmentAndRule() {
+        int id = payeeRuleService.createContainsRule(rule("ASDA", "Supermarket", false)).rule().id();
+
+        assertThrows(IllegalArgumentException.class, () -> payeeRuleService.updateRule(id, new UpdatePayeeRuleRequest("AS", "Supermarket")));
+        assertThrows(IllegalArgumentException.class, () -> payeeRuleService.updateRule(id, new UpdatePayeeRuleRequest("ASDA", "Nowhere")));
+        assertThrows(FileNotFoundException.class, () -> payeeRuleService.updateRule(9999, new UpdatePayeeRuleRequest("ASDA", "Supermarket")));
     }
 
     @Test
@@ -215,6 +289,6 @@ class PayeeRuleIntegrationTest {
 
         segmentService.renameSegment(supermarketId, "Groceries");
 
-        assertEquals("Groceries", payeeRuleService.getContainsRules().get(0).segment());
+        assertEquals("Groceries", payeeRuleService.getRules().get(0).segment());
     }
 }
