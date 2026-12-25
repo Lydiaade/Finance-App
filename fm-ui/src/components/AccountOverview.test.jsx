@@ -23,8 +23,8 @@ test("shows the calculated balance and the opening balance it started from", asy
   render(<AccountOverview account={account} />);
 
   expect(screen.getByText("Current Balance: loading…")).toBeInTheDocument();
-  expect(await screen.findByText("Current Balance: £6000")).toBeInTheDocument();
-  expect(screen.getByText("Opening balance: £3000 on 01/01/2026")).toBeInTheDocument();
+  expect(await screen.findByText("Current Balance: £6,000.00")).toBeInTheDocument();
+  expect(screen.getByText("Opening balance: £3,000.00 on 01/01/2026")).toBeInTheDocument();
   expect(global.fetch).toHaveBeenCalledWith("http://localhost:8080/accounts/account/7/balance");
 });
 

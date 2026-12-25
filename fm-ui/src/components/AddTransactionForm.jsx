@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Alert, Button, Form } from "react-bootstrap";
 import { BACKEND_URL } from "../config";
-import { formatIsoDateForDisplay, getTodayIsoDate } from "../helpers/utils";
+import { formatIsoDateForDisplay, getTodayIsoDate, formatMoney } from "../helpers/utils";
 import { ADD_NEW_SEGMENT_OPTION, activeSegments, mergeSegmentByName } from "../helpers/segments";
 import { TRANSACTION_TYPES } from "../helpers/transactionTypes";
 
@@ -205,7 +205,7 @@ function AddTransactionForm({ accounts }) {
           <Alert.Heading>Transaction added</Alert.Heading>
           <p className="mb-1">
             Amount: {sign}
-            {amount.toFixed(2)}
+            {formatMoney(amount)}
           </p>
           <p className="mb-1">Account: {accountName}</p>
           <p className="mb-1">Paid to: {savedTransaction.paid_to}</p>

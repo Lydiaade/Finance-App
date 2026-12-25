@@ -15,7 +15,7 @@ test("shows a loading message, then one card per account with its calculated bal
   render(<AccountsPage />);
 
   expect(screen.getByText("Loading accounts…")).toBeInTheDocument();
-  expect(await screen.findByText("Current Balance: £25")).toBeInTheDocument();
+  expect(await screen.findByText("Current Balance: £25.00")).toBeInTheDocument();
   expect(global.fetch).toHaveBeenCalledWith("http://localhost:8080/accounts/account/3/balance");
   expect(global.fetch).not.toHaveBeenCalledWith(expect.stringContaining("undefined"));
 });

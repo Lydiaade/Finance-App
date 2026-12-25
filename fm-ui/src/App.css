@@ -1,17 +1,15 @@
 .pageTitle {
-    margin: 2rem;
-    text-align: center;
+    margin: 0 0 1.5rem;
+    font-size: 1.75rem;
 }
 
 .transaction-header {
-    border-bottom: 3px solid black;
+    border-bottom: 1px solid var(--fm-border);
 }
 
 .transactionList {
-    background-color: whitesmoke;
-    align-self: center;
-    margin-inline: 20%;
-    border-radius: 1%;
+    background-color: var(--fm-surface);
+    border-radius: var(--fm-radius-card);
 }
 
 .accounts {
@@ -23,8 +21,8 @@
 }
 
 div .add-account {
-    border-radius: 1rem;
-    background: RGB(240, 240, 240);
+    border-radius: var(--fm-radius-card);
+    background: var(--fm-surface);
     display: grid;
     align-items: center;
     justify-content: center;
@@ -33,10 +31,6 @@ div .add-account {
 a.hide-link {
     text-decoration: none;
     text-decoration-color: black;
-}
-
-.btn {
-    width: 10rem;
 }
 
 .edit-account {
@@ -50,6 +44,5 @@ a.hide-link {
     }
     .pageTitle {
         margin-left: 0rem;
-        text-align: left;
     }
 }

@@ -19,11 +19,11 @@ test("shows totals from the backend instead of placeholder figures", async () =>
   render(<CurrentAccountOverview />);
 
   expect(screen.getByText("Loading balances…")).toBeInTheDocument();
-  expect(await screen.findByText("Current Balance: £5500")).toBeInTheDocument();
-  expect(screen.getByText("Opening Balances: £3000")).toBeInTheDocument();
-  expect(screen.getByText("Income: £4000")).toBeInTheDocument();
-  expect(screen.getByText("Spending: £1000")).toBeInTheDocument();
-  expect(screen.getByText("Transfers (net): -£500")).toBeInTheDocument();
+  expect(await screen.findByText("Current Balance: £5,500.00")).toBeInTheDocument();
+  expect(screen.getByText("Opening Balances: £3,000.00")).toBeInTheDocument();
+  expect(screen.getByText("Income: £4,000.00")).toBeInTheDocument();
+  expect(screen.getByText("Spending: £1,000.00")).toBeInTheDocument();
+  expect(screen.getByText("Transfers (net): -£500.00")).toBeInTheDocument();
 });
 
 test("shows an error message when the overview cannot be loaded", async () => {

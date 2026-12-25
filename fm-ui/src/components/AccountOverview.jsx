@@ -2,7 +2,7 @@ import {Component} from "react";
 import {Col, Row} from "react-bootstrap";
 import "./AccountOverview.css"
 import {BACKEND_URL} from "../config";
-import {formatIsoDateForDisplay} from "../helpers/utils";
+import {formatIsoDateForDisplay, formatMoney} from "../helpers/utils";
 
 class AccountOverview extends Component {
     state = {
@@ -36,8 +36,8 @@ class AccountOverview extends Component {
         }
         return (
             <>
-                <h1 className="accountCurrentBalance">Current Balance: £{balance.currentBalance}</h1>
-                <p>Opening balance: £{balance.openingBalance} on {formatIsoDateForDisplay(balance.openingBalanceDate)}</p>
+                <h1 className="accountCurrentBalance">Current Balance: {formatMoney(balance.currentBalance)}</h1>
+                <p>Opening balance: {formatMoney(balance.openingBalance)} on {formatIsoDateForDisplay(balance.openingBalanceDate)}</p>
             </>
         );
     }
@@ -54,7 +54,7 @@ class AccountOverview extends Component {
                     <h6 className="accountType">Account Type: {accountType}</h6>
                 </Col>
                 <Col lg={2} className="account-buttons">
-                    <a role="button" className="btn btn-warning" href={`/${id}/edit`}>Edit Account</a>
+                    <a role="button" className="btn btn-outline-primary" href={`/${id}/edit`}>Edit Account</a>
                     <a role="button" className="btn btn-primary" href={`/${id}/transactions`}>View Account</a>
                 </Col>
             </Row>

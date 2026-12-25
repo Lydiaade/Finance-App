@@ -6,6 +6,7 @@ import {
   updateTransactionSegment,
 } from "../helpers/transactionSegments";
 import TransactionTypeCell from "./TransactionTypeCell";
+import { formatMoney } from "../helpers/utils";
 
 // FM-19: converted from a class component to a function component. The
 // segment cell needs local editing/loading/error state (inline edit +
@@ -234,7 +235,7 @@ function Transaction({
     <tr className="transaction">
       <td className="transactionDate">{date}</td>
       <td className="transactionAmount">
-        {amount < 0 ? `- £${amount * -1}` : `£${amount}`}
+        {formatMoney(amount)}
       </td>
       <td className="transactionType">
         <TransactionTypeCell transaction={transaction} onTypeUpdated={onTypeUpdated} />

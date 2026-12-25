@@ -3,13 +3,13 @@
     align-items: center;
     justify-content: center;
     align-content: space-between;
+    gap: 0.5rem;
 }
 
 .account {
-    /*border: 0.1rem solid black;*/
-    border-radius: 1rem;
+    border-radius: var(--fm-radius-card);
     padding: 1rem;
-    background: RGB(240,240,240);
+    background: var(--fm-surface);
 }
 
 .accountInfo {

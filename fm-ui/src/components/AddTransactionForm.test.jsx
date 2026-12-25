@@ -216,7 +216,7 @@ test("successful submit shows the success view with correct details and both act
   await waitFor(() => expect(screen.getByText("Transaction added")).toBeInTheDocument());
   expect(lastBody).not.toBeNull();
   expect(lastBody.amount).toBe(25.5);
-  expect(screen.getByText(/Amount: \+25.50/)).toBeInTheDocument();
+  expect(screen.getByText(/Amount: \+£25.50/)).toBeInTheDocument();
   expect(screen.getByText(/Account: Current Account/)).toBeInTheDocument();
   expect(screen.getByText(/Paid to: Tesco/)).toBeInTheDocument();
   expect(screen.getByText(/Segment: Groceries/)).toBeInTheDocument();
