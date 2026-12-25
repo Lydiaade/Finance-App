@@ -124,7 +124,7 @@ test("selecting an existing segment with 0 other matches saves directly, no popu
   await userEvent.selectOptions(segmentSelect(), "Groceries");
 
   await waitFor(() => expect(onSegmentUpdated).toHaveBeenCalledWith(1, "Groceries"));
-  expect(updateBody).toEqual({ segment: "Groceries", applyToExisting: false });
+  expect(updateBody).toEqual({ segment: "Groceries", applyToExisting: false, rememberForPayee: true });
   expect(screen.queryByText(/will also be updated/)).not.toBeInTheDocument();
 });
 
@@ -163,7 +163,7 @@ test("confirming the popup calls update with applyToExisting true and updates th
   await userEvent.click(screen.getByRole("button", { name: "Confirm" }));
 
   await waitFor(() => expect(onSegmentUpdated).toHaveBeenCalledWith(1, "Groceries"));
-  expect(updateBody).toEqual({ segment: "Groceries", applyToExisting: true });
+  expect(updateBody).toEqual({ segment: "Groceries", applyToExisting: true, rememberForPayee: true });
 });
 
 test("declining the popup calls update with applyToExisting false and still saves the edited row's own change", async () => {
@@ -182,7 +182,7 @@ test("declining the popup calls update with applyToExisting false and still save
   await userEvent.click(screen.getByRole("button", { name: "Decline" }));
 
   await waitFor(() => expect(onSegmentUpdated).toHaveBeenCalledWith(1, "Groceries"));
-  expect(updateBody).toEqual({ segment: "Groceries", applyToExisting: false });
+  expect(updateBody).toEqual({ segment: "Groceries", applyToExisting: false, rememberForPayee: true });
 });
 
 test("dismissing the popup without an explicit click (Escape) is treated as decline (AC-17)", async () => {
@@ -204,7 +204,7 @@ test("dismissing the popup without an explicit click (Escape) is treated as decl
   fireEvent.keyDown(document, { key: "Escape", code: "Escape", keyCode: 27, which: 27 });
 
   await waitFor(() => expect(onSegmentUpdated).toHaveBeenCalledWith(1, "Groceries"));
-  expect(updateBody).toEqual({ segment: "Groceries", applyToExisting: false });
+  expect(updateBody).toEqual({ segment: "Groceries", applyToExisting: false, rememberForPayee: true });
 });
 
 test("typing a brand-new segment name saves it via the update call (no separate segment-creation call) and it's usable immediately", async () => {
@@ -230,7 +230,7 @@ test("typing a brand-new segment name saves it via the update call (no separate 
   await userEvent.click(screen.getByRole("button", { name: "Add" }));
 
   await waitFor(() => expect(onSegmentUpdated).toHaveBeenCalledWith(1, "Entertainment"));
-  expect(updateBody).toEqual({ segment: "Entertainment", applyToExisting: false });
+  expect(updateBody).toEqual({ segment: "Entertainment", applyToExisting: false, rememberForPayee: true });
   expect(segmentCreationCalled).toBe(false);
   // The canonical name from the response is merged into the local segment
   // list so it's immediately selectable elsewhere, without a page reload.
@@ -262,7 +262,7 @@ test("typing an existing segment name in a different case reuses it (server-side
   await userEvent.click(screen.getByRole("button", { name: "Add" }));
 
   await waitFor(() => expect(onSegmentUpdated).toHaveBeenCalledWith(1, "Groceries"));
-  expect(updateBody).toEqual({ segment: "groceries", applyToExisting: false });
+  expect(updateBody).toEqual({ segment: "groceries", applyToExisting: false, rememberForPayee: true });
   expect(segmentCreationCalled).toBe(false);
 });
 
@@ -380,7 +380,7 @@ test("picking a new segment in the Change Segment modal with 0 other matches sav
   await userEvent.selectOptions(segmentSelect(), "Groceries");
 
   await waitFor(() => expect(onSegmentUpdated).toHaveBeenCalledWith(1, "Groceries"));
-  expect(updateBody).toEqual({ segment: "Groceries", applyToExisting: false });
+  expect(updateBody).toEqual({ segment: "Groceries", applyToExisting: false, rememberForPayee: true });
   expect(screen.queryByText("Change Segment")).not.toBeInTheDocument();
   expect(screen.queryByText(/will also be updated/)).not.toBeInTheDocument();
 });
@@ -409,7 +409,7 @@ test("picking a new segment in the Change Segment modal with >0 other matches sh
   await userEvent.click(screen.getByRole("button", { name: "Confirm" }));
 
   await waitFor(() => expect(onSegmentUpdated).toHaveBeenCalledWith(1, "Groceries"));
-  expect(updateBody).toEqual({ segment: "Groceries", applyToExisting: true });
+  expect(updateBody).toEqual({ segment: "Groceries", applyToExisting: true, rememberForPayee: true });
   expect(screen.queryByText("Change Segment")).not.toBeInTheDocument();
   expect(screen.queryByText(/will also be updated/)).not.toBeInTheDocument();
 });

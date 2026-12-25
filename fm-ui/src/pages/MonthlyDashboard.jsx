@@ -65,7 +65,7 @@ function MonthlyDashboard() {
           </Button>
         </div>
         <Link
-          to="/uploadTransactions"
+          to="/import"
           className="btn btn-primary d-none d-md-inline-block"
         >
           Import transactions

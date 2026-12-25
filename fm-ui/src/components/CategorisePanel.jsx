@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button, Form } from "react-bootstrap";
 import { BACKEND_URL } from "../config";
-import { activeSegments } from "../helpers/segments";
+import { activeSegments, segmentGroups } from "../helpers/segments";
 import { updateTransactionSegment } from "../helpers/transactionSegments";
 import { updateTransactionType } from "../helpers/transactionTypes";
 import { formatIsoDateForDisplay, formatMoney } from "../helpers/utils";
@@ -12,22 +12,6 @@ function shortDate(isoDate) {
     day: "numeric",
     month: "short",
   });
-}
-
-function segmentGroups(segments) {
-  const groups = new Map();
-  for (const segment of segments) {
-    const name = segment.group?.name ?? "Other segments";
-    const position = segment.group?.position ?? Number.MAX_SAFE_INTEGER;
-    if (!groups.has(name)) groups.set(name, { name, position, segments: [] });
-    groups.get(name).segments.push(segment);
-  }
-  return [...groups.values()]
-    .sort((a, b) => a.position - b.position)
-    .map((group) => ({
-      ...group,
-      segments: group.segments.sort((a, b) => a.name.localeCompare(b.name)),
-    }));
 }
 
 function Payment({ transaction, children }) {

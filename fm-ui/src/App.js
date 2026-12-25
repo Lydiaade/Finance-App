@@ -3,18 +3,18 @@ import "./App.css";
 import NavigationBar from "./components/general/Navbar";
 import "bootstrap/dist/css/bootstrap.min.css";
 import "./theme.css";
-import { Route, Routes } from "react-router-dom";
-import UploadTransactionPage from "./pages/UploadTransactions";
+import { Navigate, Route, Routes } from "react-router-dom";
 import AccountsPage from "./pages/Accounts";
 import AccountInformation from "./pages/AccountInformation";
 import CreateNewAccount from "./components/CreateNewBankAccount";
 import Segments from "./pages/Segments";
 import EditAccount from "./pages/EditAccount";
-import UploadHistory from "./pages/UploadHistory";
 import ViewUpload from "./pages/ViewUpload";
 import AddTransaction from "./pages/AddTransaction";
 import MonthlyDashboard from "./pages/MonthlyDashboard";
 import SetBudgets from "./pages/SetBudgets";
+import Transactions from "./pages/Transactions";
+import Import from "./pages/Import";
 
 class App extends Component {
   state = {};
@@ -31,9 +31,14 @@ class App extends Component {
             <Route path="/:id/transactions" element={<AccountInformation />} />
             <Route
               path="/uploadTransactions"
-              element={<UploadTransactionPage />}
+              element={<Navigate to="/import" replace />}
             />
-            <Route path="/uploadHistory" element={<UploadHistory />} />
+            <Route
+              path="/uploadHistory"
+              element={<Navigate to="/import" replace />}
+            />
+            <Route path="/transactions" element={<Transactions />} />
+            <Route path="/import" element={<Import />} />
             <Route path="/uploadHistory/:id" element={<ViewUpload />} />
             <Route path="/addTransaction" element={<AddTransaction />} />
             <Route path="/accounts" element={<AccountsPage />} />

@@ -117,7 +117,7 @@ test("choosing a segment saves it for that payment only and refreshes the month"
   expect(patches).toEqual([
     {
       url: "http://localhost:8080/transactions/transaction/7/segment",
-      body: { segment: "Personal care", applyToExisting: false },
+      body: { segment: "Personal care", applyToExisting: false, rememberForPayee: true },
     },
   ]);
   expect(onChanged).toHaveBeenCalled();

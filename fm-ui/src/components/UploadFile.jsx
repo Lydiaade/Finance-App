@@ -1,7 +1,6 @@
 import { Component } from "react";
 import { BACKEND_URL } from "../config";
 import { Button, Form } from "react-bootstrap";
-import { convertDateTime } from "../helpers/utils";
 import UploadResult from "./UploadResult";
 
 class UploadFile extends Component {
@@ -12,6 +11,7 @@ class UploadFile extends Component {
     alert: null,
     fieldErrors: {},
     result: null,
+    summary: null,
   };
 
   componentDidMount() {
@@ -39,31 +39,19 @@ class UploadFile extends Component {
     this.clearFieldError("bankAccount");
   };
 
-  buildUploadSummary = (info, skippedCount) => {
-    return [
-      `${info.fileName} — ${info.bankAccount?.name ?? "Unknown account"}`,
-      `Uploaded: ${convertDateTime(info.uploadedAt)}`,
-      `Imported: ${info.successfulTransactions}`,
-      `Likely duplicates not imported: ${info.failedTransactions - skippedCount}`,
-      `Skipped rows: ${skippedCount}`,
-    ].join("\n");
-  };
-
-  buildUploadAlert = (info, skippedCount) => {
-    const partial = info.failedTransactions > 0;
-    return {
-      type: partial ? "warning" : "success",
-      title: partial
-        ? "Upload Partially Successful"
-        : "Successfully Uploaded File!",
-      body: this.buildUploadSummary(info, skippedCount),
-    };
-  };
+  // The import's counts: added, already in the account (likely duplicates) and skipped rows.
+  summaryOf = (info, skippedCount) => ({
+    fileName: info.fileName,
+    added: info.successfulTransactions,
+    alreadyThere: info.failedTransactions - skippedCount,
+    skipped: skippedCount,
+  });
 
   handleDuplicateImported = (upload) => {
     this.setState((previous) => ({
-      alert: this.buildUploadAlert(upload, previous.result.skippedRows.length),
+      summary: this.summaryOf(upload, previous.result.skippedRows.length),
     }));
+    this.props.onUploaded?.();
   };
 
   readErrorMessage = async (response) => {
@@ -117,15 +105,14 @@ class UploadFile extends Component {
       if (response.status === 202) {
         const result = await response.json();
         this.setState({
-          alert: this.buildUploadAlert(
-            result.upload,
-            result.skippedRows.length,
-          ),
+          alert: null,
+          summary: this.summaryOf(result.upload, result.skippedRows.length),
           result,
           bankAccount: "",
           selectedFile: null,
           fieldErrors: {},
         });
+        this.props.onUploaded?.();
         return;
       }
 
@@ -133,58 +120,41 @@ class UploadFile extends Component {
       this.setState({
         alert: {
           type: "danger",
-          title: "Failed to Upload File",
+          title: "Couldn't import this file",
           body: message,
         },
         result: null,
+        summary: null,
       });
     } catch (error) {
       this.setState({
         alert: {
           type: "danger",
-          title: "Failed to Upload File",
+          title: "Couldn't import this file",
           body: "An error occurred while uploading. Please try again.",
         },
         result: null,
+        summary: null,
       });
     }
   };
 
   render() {
-    const { alert, bankAccount, bankAccounts, fieldErrors, result } =
+    const { alert, bankAccount, bankAccounts, fieldErrors, result, summary } =
       this.state;
 
     return (
       <div>
-        {alert && (
-          <div className={`alert alert-${alert.type}`} role="alert">
-            <h4 className="alert-heading">{alert.title}</h4>
-            <p style={{ whiteSpace: "pre-line", marginBottom: 0 }}>
-              {alert.body}
-            </p>
-          </div>
-        )}
-        {result && (
-          <UploadResult
-            key={result.upload.id}
-            uploadId={result.upload.id}
-            duplicates={result.duplicates}
-            skippedRows={result.skippedRows}
-            onImported={this.handleDuplicateImported}
-          />
-        )}
-        <Form>
+        <Form className="import-form">
           <Form.Group className="mb-3" controlId="formBankAccount">
-            <Form.Label column sm={4}>
-              Bank Account:
-            </Form.Label>
+            <Form.Label>Account</Form.Label>
             <Form.Select
               value={bankAccount}
               onChange={this.handleBankAccountChange}
               isInvalid={!!fieldErrors.bankAccount}
               required
             >
-              <option value="">Select Bank Account</option>
+              <option value="">Choose an account</option>
               {bankAccounts.map((account) => (
                 <option value={account.id} key={account.id}>
                   {account.name}
@@ -196,7 +166,7 @@ class UploadFile extends Component {
             </Form.Control.Feedback>
           </Form.Group>
           <Form.Group controlId="formFile" className="mb-3">
-            <Form.Label>Upload transactions csv file</Form.Label>
+            <Form.Label>Bank file (.csv)</Form.Label>
             <Form.Control
               type="file"
               accept=".csv"
@@ -209,9 +179,50 @@ class UploadFile extends Component {
             </Form.Control.Feedback>
           </Form.Group>
           <Button variant="primary" type="button" onClick={this.onSubmit}>
-            Submit
+            Import file
           </Button>
         </Form>
+
+        {alert && (
+          <div className={`alert alert-${alert.type} mt-3`} role="alert">
+            <h2 className="h5 alert-heading">{alert.title}</h2>
+            <p style={{ whiteSpace: "pre-line", marginBottom: 0 }}>
+              {alert.body}
+            </p>
+          </div>
+        )}
+
+        {summary && (
+          <section
+            className="import-summary"
+            aria-label={`Imported ${summary.fileName}`}
+          >
+            <h2 className="h5">{summary.fileName}</h2>
+            <dl className="import-counts">
+              <div>
+                <dd>{summary.added}</dd>
+                <dt>added</dt>
+              </div>
+              <div>
+                <dd>{summary.alreadyThere}</dd>
+                <dt>already in your account</dt>
+              </div>
+              <div>
+                <dd>{summary.skipped}</dd>
+                <dt>skipped</dt>
+              </div>
+            </dl>
+          </section>
+        )}
+        {result && (
+          <UploadResult
+            key={result.upload.id}
+            uploadId={result.upload.id}
+            duplicates={result.duplicates}
+            skippedRows={result.skippedRows}
+            onImported={this.handleDuplicateImported}
+          />
+        )}
       </div>
     );
   }

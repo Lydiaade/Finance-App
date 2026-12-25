@@ -44,7 +44,10 @@ function setupFetchMock({ onSubmit, onCreateSegment } = {}) {
     if (url.endsWith("/segments/segment") && options?.method === "POST") {
       return onCreateSegment ? onCreateSegment(options) : jsonResponse(201, {});
     }
-    if (url.endsWith("/transactions/transaction") && options?.method === "POST") {
+    if (
+      url.endsWith("/transactions/transaction") &&
+      options?.method === "POST"
+    ) {
       return onSubmit ? onSubmit(options) : jsonResponse(201, {});
     }
     return jsonResponse(200, []);
@@ -69,14 +72,22 @@ test("populates account dropdown from props and segment dropdown from GET /segme
   setupFetchMock();
   render(<AddTransactionForm accounts={accounts} />);
 
-  expect(screen.getByRole("option", { name: "Current Account" })).toBeInTheDocument();
-  expect(screen.getByRole("option", { name: "Savings Account" })).toBeInTheDocument();
+  expect(
+    screen.getByRole("option", { name: "Current Account" })
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("option", { name: "Savings Account" })
+  ).toBeInTheDocument();
 
   await waitFor(() =>
-    expect(screen.getByRole("option", { name: "Groceries" })).toBeInTheDocument()
+    expect(
+      screen.getByRole("option", { name: "Groceries" })
+    ).toBeInTheDocument()
   );
   expect(screen.getByRole("option", { name: "Bills" })).toBeInTheDocument();
-  expect(screen.getByRole("option", { name: "No segment" })).toBeInTheDocument();
+  expect(
+    screen.getByRole("option", { name: "No segment" })
+  ).toBeInTheDocument();
 });
 
 test("a failed GET /segments surfaces a visible warning, distinct from a genuine empty-segments state", async () => {
@@ -93,7 +104,9 @@ test("a failed GET /segments surfaces a visible warning, distinct from a genuine
   );
   // The dropdown itself is still usable - "No segment" and "+ Add new
   // segment" are still present even though no real segments loaded.
-  expect(screen.getByRole("option", { name: "No segment" })).toBeInTheDocument();
+  expect(
+    screen.getByRole("option", { name: "No segment" })
+  ).toBeInTheDocument();
   expect(
     screen.getByRole("option", { name: "+ Add new segment" })
   ).toBeInTheDocument();
@@ -104,18 +117,22 @@ test("submitting with each required field missing shows inline validation only f
   render(<AddTransactionForm accounts={accounts} />);
   await waitFor(() => screen.getByRole("option", { name: "Groceries" }));
 
-  await userEvent.click(screen.getByRole("button", { name: "Add transaction" }));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Add transaction" })
+  );
 
   expect(screen.getByText("Enter an amount.")).toBeInTheDocument();
-  expect(
-    screen.getByText("Select whether money came in or went out.")
-  ).toBeInTheDocument();
+  expect(screen.getByText("Choose what happened.")).toBeInTheDocument();
   expect(screen.getByText("Select an account.")).toBeInTheDocument();
-  expect(screen.getByText("Enter who was paid or who paid you.")).toBeInTheDocument();
+  expect(
+    screen.getByText("Enter who was paid or who paid you.")
+  ).toBeInTheDocument();
   expect(screen.getByText("Enter a date.")).toBeInTheDocument();
 
   // Must not have swapped to the dedicated error view.
-  expect(screen.queryByText("Couldn't save transaction")).not.toBeInTheDocument();
+  expect(
+    screen.queryByText("Couldn't save transaction")
+  ).not.toBeInTheDocument();
   expect(global.fetch).not.toHaveBeenCalledWith(
     expect.stringContaining("/transactions/transaction"),
     expect.anything()
@@ -133,13 +150,21 @@ test("zero or negative amount is blocked with inline validation before submit", 
   await waitFor(() => screen.getByRole("option", { name: "Groceries" }));
 
   await userEvent.type(screen.getByLabelText("Amount"), "0");
-  await userEvent.click(screen.getByRole("button", { name: "Add transaction" }));
-  expect(screen.getByText("Enter an amount greater than 0.")).toBeInTheDocument();
+  await userEvent.click(
+    screen.getByRole("button", { name: "Add transaction" })
+  );
+  expect(
+    screen.getByText("Enter an amount greater than 0.")
+  ).toBeInTheDocument();
 
   await userEvent.clear(screen.getByLabelText("Amount"));
   await userEvent.type(screen.getByLabelText("Amount"), "-5");
-  await userEvent.click(screen.getByRole("button", { name: "Add transaction" }));
-  expect(screen.getByText("Enter an amount greater than 0.")).toBeInTheDocument();
+  await userEvent.click(
+    screen.getByRole("button", { name: "Add transaction" })
+  );
+  expect(
+    screen.getByText("Enter an amount greater than 0.")
+  ).toBeInTheDocument();
 
   expect(global.fetch).not.toHaveBeenCalledWith(
     expect.stringContaining("/transactions/transaction"),
@@ -154,7 +179,9 @@ test("future date is blocked with inline validation before submit", async () => 
 
   const futureYear = new Date().getFullYear() + 1;
   await userEvent.type(screen.getByLabelText("Date"), `${futureYear}-01-01`);
-  await userEvent.click(screen.getByRole("button", { name: "Add transaction" }));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Add transaction" })
+  );
 
   expect(screen.getByText("Date cannot be in the future.")).toBeInTheDocument();
   expect(global.fetch).not.toHaveBeenCalledWith(
@@ -183,7 +210,9 @@ test("selecting money out sends a negative amount; money in sends a positive amo
   await waitFor(() => screen.getByRole("option", { name: "Groceries" }));
 
   await fillValidForm({ direction: "out", amount: "25.50" });
-  await userEvent.click(screen.getByRole("button", { name: "Add transaction" }));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Add transaction" })
+  );
 
   await waitFor(() => expect(lastBody).not.toBeNull());
   expect(lastBody.amount).toBe(-25.5);
@@ -211,9 +240,13 @@ test("successful submit shows the success view with correct details and both act
   await fillValidForm({ direction: "in", amount: "25.50" });
   await userEvent.selectOptions(screen.getByLabelText("Segment"), "Groceries");
   await userEvent.type(screen.getByLabelText("Memo"), "Weekly shop");
-  await userEvent.click(screen.getByRole("button", { name: "Add transaction" }));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Add transaction" })
+  );
 
-  await waitFor(() => expect(screen.getByText("Transaction added")).toBeInTheDocument());
+  await waitFor(() =>
+    expect(screen.getByText("Transaction added")).toBeInTheDocument()
+  );
   expect(lastBody).not.toBeNull();
   expect(lastBody.amount).toBe(25.5);
   expect(screen.getByText(/Amount: \+£25.50/)).toBeInTheDocument();
@@ -224,7 +257,9 @@ test("successful submit shows the success view with correct details and both act
   expect(screen.getByText(/Memo: Weekly shop/)).toBeInTheDocument();
 
   // "Return to dashboard" navigates home.
-  await userEvent.click(screen.getByRole("button", { name: "Return to dashboard" }));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Return to dashboard" })
+  );
   expect(mockNavigate).toHaveBeenCalledWith("/");
 });
 
@@ -245,10 +280,16 @@ test("'Add another transaction' resets to a blank form on the same page", async 
   await waitFor(() => screen.getByRole("option", { name: "Groceries" }));
 
   await fillValidForm();
-  await userEvent.click(screen.getByRole("button", { name: "Add transaction" }));
-  await waitFor(() => expect(screen.getByText("Transaction added")).toBeInTheDocument());
+  await userEvent.click(
+    screen.getByRole("button", { name: "Add transaction" })
+  );
+  await waitFor(() =>
+    expect(screen.getByText("Transaction added")).toBeInTheDocument()
+  );
 
-  await userEvent.click(screen.getByRole("button", { name: "Add another transaction" }));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Add another transaction" })
+  );
 
   expect(screen.getByLabelText("Amount")).toHaveValue(null);
   expect(screen.getByLabelText("Paid to")).toHaveValue("");
@@ -261,12 +302,16 @@ test("backend 400 shows the dedicated error view, distinct from inline field val
   await waitFor(() => screen.getByRole("option", { name: "Groceries" }));
 
   await fillValidForm();
-  await userEvent.click(screen.getByRole("button", { name: "Add transaction" }));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Add transaction" })
+  );
 
   await waitFor(() =>
     expect(screen.getByText("Couldn't save transaction")).toBeInTheDocument()
   );
-  expect(screen.getByRole("button", { name: "Back to form" })).toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "Back to form" })
+  ).toBeInTheDocument();
 });
 
 test("backend 400 with a specific reason surfaces that reason instead of the generic message", async () => {
@@ -283,7 +328,9 @@ test("backend 400 with a specific reason surfaces that reason instead of the gen
   await waitFor(() => screen.getByRole("option", { name: "Groceries" }));
 
   await fillValidForm();
-  await userEvent.click(screen.getByRole("button", { name: "Add transaction" }));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Add transaction" })
+  );
 
   await waitFor(() =>
     expect(screen.getByText("Couldn't save transaction")).toBeInTheDocument()
@@ -297,7 +344,9 @@ test("network failure on submit shows the dedicated error view", async () => {
   await waitFor(() => screen.getByRole("option", { name: "Groceries" }));
 
   await fillValidForm();
-  await userEvent.click(screen.getByRole("button", { name: "Add transaction" }));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Add transaction" })
+  );
 
   await waitFor(() =>
     expect(screen.getByText("Couldn't save transaction")).toBeInTheDocument()
@@ -321,17 +370,28 @@ test("duplicate transaction (same amount/payee/date submitted twice) succeeds bo
   await waitFor(() => screen.getByRole("option", { name: "Groceries" }));
 
   await fillValidForm();
-  await userEvent.click(screen.getByRole("button", { name: "Add transaction" }));
-  await waitFor(() => expect(screen.getByText("Transaction added")).toBeInTheDocument());
+  await userEvent.click(
+    screen.getByRole("button", { name: "Add transaction" })
+  );
+  await waitFor(() =>
+    expect(screen.getByText("Transaction added")).toBeInTheDocument()
+  );
 
-  await userEvent.click(screen.getByRole("button", { name: "Add another transaction" }));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Add another transaction" })
+  );
   await fillValidForm();
-  await userEvent.click(screen.getByRole("button", { name: "Add transaction" }));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Add transaction" })
+  );
 
-  await waitFor(() => expect(screen.getByText("Transaction added")).toBeInTheDocument());
+  await waitFor(() =>
+    expect(screen.getByText("Transaction added")).toBeInTheDocument()
+  );
 
-  const submitCalls = global.fetch.mock.calls.filter(([url, options]) =>
-    url.endsWith("/transactions/transaction") && options?.method === "POST"
+  const submitCalls = global.fetch.mock.calls.filter(
+    ([url, options]) =>
+      url.endsWith("/transactions/transaction") && options?.method === "POST"
   );
   expect(submitCalls).toHaveLength(2);
 });
@@ -368,11 +428,21 @@ test("'+ Add new segment' submits the typed name directly, without a separate se
   await waitFor(() => screen.getByRole("option", { name: "Groceries" }));
 
   await fillValidForm();
-  await userEvent.selectOptions(screen.getByLabelText("Segment"), "+ Add new segment");
-  await userEvent.type(screen.getByLabelText("New segment name"), "Entertainment");
-  await userEvent.click(screen.getByRole("button", { name: "Add transaction" }));
+  await userEvent.selectOptions(
+    screen.getByLabelText("Segment"),
+    "+ Add new segment"
+  );
+  await userEvent.type(
+    screen.getByLabelText("New segment name"),
+    "Entertainment"
+  );
+  await userEvent.click(
+    screen.getByRole("button", { name: "Add transaction" })
+  );
 
-  await waitFor(() => expect(screen.getByText("Transaction added")).toBeInTheDocument());
+  await waitFor(() =>
+    expect(screen.getByText("Transaction added")).toBeInTheDocument()
+  );
   expect(createCalled).toBe(false);
   expect(submitBody.segment).toBe("Entertainment");
   expect(screen.getByText(/Segment: Entertainment/)).toBeInTheDocument();
@@ -405,11 +475,18 @@ test("submitting an existing segment name in a different case trusts the backend
   await waitFor(() => screen.getByRole("option", { name: "Groceries" }));
 
   await fillValidForm();
-  await userEvent.selectOptions(screen.getByLabelText("Segment"), "+ Add new segment");
+  await userEvent.selectOptions(
+    screen.getByLabelText("Segment"),
+    "+ Add new segment"
+  );
   await userEvent.type(screen.getByLabelText("New segment name"), "groceries");
-  await userEvent.click(screen.getByRole("button", { name: "Add transaction" }));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Add transaction" })
+  );
 
-  await waitFor(() => expect(screen.getByText(/Segment: Groceries/)).toBeInTheDocument());
+  await waitFor(() =>
+    expect(screen.getByText(/Segment: Groceries/)).toBeInTheDocument()
+  );
   expect(createCalled).toBe(false);
   expect(submitBody.segment).toBe("groceries");
 });
@@ -420,11 +497,18 @@ test("choosing '+ Add new segment' then leaving the name blank is blocked with i
   await waitFor(() => screen.getByRole("option", { name: "Groceries" }));
 
   await fillValidForm();
-  await userEvent.selectOptions(screen.getByLabelText("Segment"), "+ Add new segment");
-  await userEvent.click(screen.getByRole("button", { name: "Add transaction" }));
+  await userEvent.selectOptions(
+    screen.getByLabelText("Segment"),
+    "+ Add new segment"
+  );
+  await userEvent.click(
+    screen.getByRole("button", { name: "Add transaction" })
+  );
 
   expect(
-    screen.getByText("Enter a name for the new segment, or choose an existing one from the list.")
+    screen.getByText(
+      "Enter a name for the new segment, or choose an existing one from the list."
+    )
   ).toBeInTheDocument();
   expect(global.fetch).not.toHaveBeenCalledWith(
     expect.stringContaining("/transactions/transaction"),
@@ -457,20 +541,34 @@ test("a segment created via '+ Add new segment' is listed as a selectable option
   await waitFor(() => screen.getByRole("option", { name: "Groceries" }));
 
   await fillValidForm();
-  await userEvent.selectOptions(screen.getByLabelText("Segment"), "+ Add new segment");
-  await userEvent.type(screen.getByLabelText("New segment name"), "Entertainment");
-  await userEvent.click(screen.getByRole("button", { name: "Add transaction" }));
-  await waitFor(() => expect(screen.getByText("Transaction added")).toBeInTheDocument());
+  await userEvent.selectOptions(
+    screen.getByLabelText("Segment"),
+    "+ Add new segment"
+  );
+  await userEvent.type(
+    screen.getByLabelText("New segment name"),
+    "Entertainment"
+  );
+  await userEvent.click(
+    screen.getByRole("button", { name: "Add transaction" })
+  );
+  await waitFor(() =>
+    expect(screen.getByText("Transaction added")).toBeInTheDocument()
+  );
 
-  await userEvent.click(screen.getByRole("button", { name: "Add another transaction" }));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Add another transaction" })
+  );
 
   // The reset form's segment dropdown must list "Entertainment" without any
   // further GET /segments call being needed - proving it came from local
   // state merged in onSubmit, not a page/component reload.
-  expect(screen.getByRole("option", { name: "Entertainment" })).toBeInTheDocument();
+  expect(
+    screen.getByRole("option", { name: "Entertainment" })
+  ).toBeInTheDocument();
 });
 
-test("sends no type by default so the payee rule or money in/out decides", async () => {
+test("money in or out sends no type, so the payee rule or amount decides", async () => {
   let lastBody = null;
   setupFetchMock({
     onSubmit: (options) => {
@@ -491,14 +589,16 @@ test("sends no type by default so the payee rule or money in/out decides", async
   await waitFor(() => screen.getByRole("option", { name: "Groceries" }));
 
   await fillValidForm();
-  await userEvent.click(screen.getByRole("button", { name: "Add transaction" }));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Add transaction" })
+  );
 
   await waitFor(() => expect(lastBody).not.toBeNull());
   expect(lastBody.type).toBeNull();
   expect(await screen.findByText(/Type:\s*Income/)).toBeInTheDocument();
 });
 
-test("sends the chosen type", async () => {
+test("money moved between accounts leaves the chosen account as a transfer", async () => {
   let lastBody = null;
   setupFetchMock({
     onSubmit: (options) => {
@@ -518,11 +618,14 @@ test("sends the chosen type", async () => {
   render(<AddTransactionForm accounts={accounts} />);
   await waitFor(() => screen.getByRole("option", { name: "Groceries" }));
 
-  await fillValidForm({ direction: "out" });
-  await userEvent.selectOptions(screen.getByLabelText("Type"), "TRANSFER");
-  await userEvent.click(screen.getByRole("button", { name: "Add transaction" }));
+  await fillValidForm();
+  await userEvent.click(screen.getByLabelText("Moved between my accounts"));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Add transaction" })
+  );
 
   await waitFor(() => expect(lastBody).not.toBeNull());
+  expect(lastBody.amount).toBe(-25.5);
   expect(lastBody.type).toBe("TRANSFER");
   expect(await screen.findByText(/Type:\s*Transfer/)).toBeInTheDocument();
 });

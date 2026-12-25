@@ -2,8 +2,16 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Alert, Button, Form } from "react-bootstrap";
 import { BACKEND_URL } from "../config";
-import { formatIsoDateForDisplay, getTodayIsoDate, formatMoney } from "../helpers/utils";
-import { ADD_NEW_SEGMENT_OPTION, activeSegments, mergeSegmentByName } from "../helpers/segments";
+import {
+  formatIsoDateForDisplay,
+  getTodayIsoDate,
+  formatMoney,
+} from "../helpers/utils";
+import {
+  ADD_NEW_SEGMENT_OPTION,
+  activeSegments,
+  mergeSegmentByName,
+} from "../helpers/segments";
 import { TRANSACTION_TYPES } from "../helpers/transactionTypes";
 
 const BLANK_FORM = {
@@ -13,7 +21,6 @@ const BLANK_FORM = {
   paidTo: "",
   direction: "",
   segment: "",
-  type: "",
   memo: "",
 };
 
@@ -87,7 +94,9 @@ function AddTransactionForm({ accounts }) {
 
     if (!form.accountId) {
       errors.accountId = "Select an account.";
-    } else if (!accounts.some((account) => String(account.id) === form.accountId)) {
+    } else if (
+      !accounts.some((account) => String(account.id) === form.accountId)
+    ) {
       errors.accountId = "Select a valid account.";
     }
 
@@ -95,8 +104,8 @@ function AddTransactionForm({ accounts }) {
       errors.paidTo = "Enter who was paid or who paid you.";
     }
 
-    if (form.direction !== "in" && form.direction !== "out") {
-      errors.direction = "Select whether money came in or went out.";
+    if (!["in", "out", "moved"].includes(form.direction)) {
+      errors.direction = "Choose what happened.";
     }
 
     if (showNewSegmentInput && !newSegmentDraft.trim()) {
@@ -115,16 +124,18 @@ function AddTransactionForm({ accounts }) {
 
   const buildPayload = (segmentOverride) => {
     const magnitude = Math.abs(parseFloat(form.amount));
-    const signedAmount = form.direction === "out" ? -magnitude : magnitude;
+    // Money moved between accounts leaves the chosen account, as a transfer.
+    const signedAmount = form.direction === "in" ? magnitude : -magnitude;
 
     return {
       date: form.date,
       accountId: parseInt(form.accountId, 10),
       amount: signedAmount,
-      segment: segmentOverride !== undefined ? segmentOverride : form.segment || null,
+      segment:
+        segmentOverride !== undefined ? segmentOverride : form.segment || null,
       paid_to: form.paidTo.trim(),
       memo: form.memo.trim() || null,
-      type: form.type || null,
+      type: form.direction === "moved" ? "TRANSFER" : null,
     };
   };
 
@@ -209,13 +220,12 @@ function AddTransactionForm({ accounts }) {
           </p>
           <p className="mb-1">Account: {accountName}</p>
           <p className="mb-1">Paid to: {savedTransaction.paid_to}</p>
-          <p className="mb-1">
-            Segment: {savedTransaction.segment || "None"}
-          </p>
+          <p className="mb-1">Segment: {savedTransaction.segment || "None"}</p>
           <p className="mb-1">
             Type:{" "}
-            {TRANSACTION_TYPES.find((option) => option.value === savedTransaction.type)
-              ?.label ?? savedTransaction.type}
+            {TRANSACTION_TYPES.find(
+              (option) => option.value === savedTransaction.type
+            )?.label ?? savedTransaction.type}
           </p>
           <p className="mb-1">
             Date: {formatIsoDateForDisplay(savedTransaction.date)}
@@ -250,6 +260,40 @@ function AddTransactionForm({ accounts }) {
 
   return (
     <Form>
+      <Form.Group
+        className="mb-3"
+        as="fieldset"
+        aria-describedby={fieldErrors.direction ? "direction-error" : undefined}
+      >
+        <Form.Label as="legend" className="fs-6">
+          What happened?
+        </Form.Label>
+        <div>
+          {[
+            ["out", "Money out"],
+            ["in", "Money in"],
+            ["moved", "Moved between my accounts"],
+          ].map(([value, label]) => (
+            <Form.Check
+              key={value}
+              inline
+              type="radio"
+              label={label}
+              name="direction"
+              id={`direction-${value}`}
+              checked={form.direction === value}
+              onChange={() => handleDirectionChange(value)}
+              isInvalid={!!fieldErrors.direction}
+            />
+          ))}
+        </div>
+        {fieldErrors.direction && (
+          <div className="invalid-feedback d-block" id="direction-error">
+            {fieldErrors.direction}
+          </div>
+        )}
+      </Form.Group>
+
       <Form.Group className="mb-3" controlId="formAmount">
         <Form.Label>Amount</Form.Label>
         <Form.Control
@@ -262,43 +306,6 @@ function AddTransactionForm({ accounts }) {
         <Form.Control.Feedback type="invalid">
           {fieldErrors.amount}
         </Form.Control.Feedback>
-      </Form.Group>
-
-      <Form.Group
-        className="mb-3"
-        as="fieldset"
-        aria-describedby={
-          fieldErrors.direction ? "direction-error" : undefined
-        }
-      >
-        <Form.Label as="legend">Money in or out</Form.Label>
-        <div>
-          <Form.Check
-            inline
-            type="radio"
-            label="Money in"
-            name="direction"
-            id="direction-in"
-            checked={form.direction === "in"}
-            onChange={() => handleDirectionChange("in")}
-            isInvalid={!!fieldErrors.direction}
-          />
-          <Form.Check
-            inline
-            type="radio"
-            label="Money out"
-            name="direction"
-            id="direction-out"
-            checked={form.direction === "out"}
-            onChange={() => handleDirectionChange("out")}
-            isInvalid={!!fieldErrors.direction}
-          />
-        </div>
-        {fieldErrors.direction && (
-          <div className="invalid-feedback d-block" id="direction-error">
-            {fieldErrors.direction}
-          </div>
-        )}
       </Form.Group>
 
       <Form.Group className="mb-3" controlId="formAccount">
@@ -371,18 +378,6 @@ function AddTransactionForm({ accounts }) {
         <Form.Control.Feedback type="invalid">
           {fieldErrors.segment}
         </Form.Control.Feedback>
-      </Form.Group>
-
-      <Form.Group className="mb-3" controlId="formType">
-        <Form.Label>Type</Form.Label>
-        <Form.Select value={form.type} onChange={updateField("type")}>
-          <option value="">Automatic (from payee, or money in or out)</option>
-          {TRANSACTION_TYPES.map((option) => (
-            <option value={option.value} key={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </Form.Select>
       </Form.Group>
 
       <Form.Group className="mb-3" controlId="formDate">
