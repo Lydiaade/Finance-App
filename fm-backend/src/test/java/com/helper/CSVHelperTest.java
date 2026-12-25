@@ -226,6 +226,14 @@ public class CSVHelperTest {
     }
 
     @Test
+    public void aSortCodeSavedAsJustDashesCountsAsNoSortCode() throws Exception {
+        lenient().when(payeeSegmentRuleRepository.findByPaidTo(anyString())).thenReturn(Optional.empty());
+        BankAccount account = new BankAccount("Old", "--", "12345678", BigDecimal.ZERO, LocalDate.now());
+
+        assertEquals(1, csvHelper.parseTransactions(HEADER + "0,01/04/2022,11-22-33 12345678,-1,Debit,SHOP\n", account).rows().size());
+    }
+
+    @Test
     public void rejectsAFileMissingRequiredColumns() {
         InvalidCsvFileException exception = assertThrows(InvalidCsvFileException.class,
                 () -> parse("Number,Date,Memo\n0,01/04/2022,SHOP\n"));

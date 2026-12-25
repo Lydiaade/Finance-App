@@ -2,7 +2,11 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import CreateNewBankAccount from "./CreateNewBankAccount";
 
 function response(body) {
-  return Promise.resolve({ ok: true, status: 201, json: () => Promise.resolve(body) });
+  return Promise.resolve({
+    ok: true,
+    status: 201,
+    json: () => Promise.resolve(body),
+  });
 }
 
 beforeEach(() => {
@@ -23,12 +27,16 @@ function balanceInput(container) {
 
 async function submit() {
   await act(async () => {
-    fireEvent.submit(screen.getByRole("button", { name: "Save" }).closest("form"));
+    fireEvent.submit(
+      screen.getByRole("button", { name: "Save" }).closest("form")
+    );
   });
 }
 
 function postedPayload() {
-  const call = global.fetch.mock.calls.find(([, options]) => options?.method === "POST");
+  const call = global.fetch.mock.calls.find(
+    ([, options]) => options?.method === "POST"
+  );
   return JSON.parse(call[1].body);
 }
 
@@ -62,4 +70,34 @@ test("sends no balance when the field is left empty", async () => {
   await submit();
 
   expect(postedPayload().currentBalance).toBeNull();
+});
+
+test("a new account is only the main account when ticked", async () => {
+  await renderForm();
+
+  expect(screen.getByLabelText("Main account")).not.toBeChecked();
+  await submit();
+  expect(postedPayload().isMainAccount).toBe(false);
+
+  global.fetch.mockClear();
+  fireEvent.click(screen.getByLabelText("Main account"));
+  await submit();
+  expect(postedPayload().isMainAccount).toBe(true);
+});
+
+test("the chosen bank is sent", async () => {
+  global.fetch = jest.fn((url, options = {}) => {
+    if (options.method === "POST") return response(null);
+    return response(url.endsWith("/banks") ? ["Barclays", "Monzo"] : []);
+  });
+  const { container } = await renderForm();
+
+  const bank = [...container.querySelectorAll("select")].find((select) =>
+    [...select.options].some((option) => option.value === "Monzo")
+  );
+  fireEvent.change(bank, { target: { value: "Monzo" } });
+  expect(bank).toHaveValue("Monzo");
+  await submit();
+
+  expect(postedPayload().accountBank).toBe("Monzo");
 });

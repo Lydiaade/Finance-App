@@ -166,10 +166,10 @@ public class CSVHelper {
             throw new UnsuccessfulTransactionRetrieval("Account should be a sort code and account number");
         }
         // An account saved without a sort code or account number isn't checked against that part.
-        boolean sortCodeMatches = bankAccount.getSortCode() == null
-                || normalise(accountDetails[0]).equals(normalise(bankAccount.getSortCode()));
-        boolean accountNumberMatches = bankAccount.getAccountNumber() == null
-                || normalise(accountDetails[1]).equals(normalise(bankAccount.getAccountNumber()));
+        String sortCode = normalise(bankAccount.getSortCode());
+        String accountNumber = normalise(bankAccount.getAccountNumber());
+        boolean sortCodeMatches = sortCode.isEmpty() || normalise(accountDetails[0]).equals(sortCode);
+        boolean accountNumberMatches = accountNumber.isEmpty() || normalise(accountDetails[1]).equals(accountNumber);
         if (!sortCodeMatches || !accountNumberMatches) {
             throw new IllegalArgumentException("Row " + rowNumber + " is for a different account than the one selected.");
         }

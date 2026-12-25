@@ -30,7 +30,7 @@ class CurrentAccountOverview extends Component {
         currentBalance: "",
         accountType: "",
         bankName: "",
-        isMainAccount: true,
+        isMainAccount: false,
         currency: "",
       },
       accountTypes: [],
@@ -86,7 +86,7 @@ class CurrentAccountOverview extends Component {
         currentBalance: "",
         accountType: "",
         bankName: "",
-        isMainAccount: true,
+        isMainAccount: false,
         currency: "",
       },
     });
@@ -307,7 +307,7 @@ class CurrentAccountOverview extends Component {
             </Form.Label>
             <Col sm={8}>
               <select
-                value={this.state.account.accountBank}
+                value={this.state.account.bankName}
                 onChange={this.handleAccountBankChange}
                 className="form-control"
               >
@@ -391,9 +391,9 @@ class CurrentAccountOverview extends Component {
             <Col sm={8}>
               <input
                 type="checkbox"
-                defaultChecked
                 name="Main Account"
-                value={this.state.account.isMainAccount}
+                aria-label="Main account"
+                checked={this.state.account.isMainAccount}
                 onChange={(e) => this.setIsMainAccount(e)}
               />
             </Col>

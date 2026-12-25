@@ -135,6 +135,42 @@ class AccountManagementIntegrationTest {
     }
 
     @Test
+    void anEditThatLeavesFieldsOutKeepsThemSoAnOldAccountKeepsItsDetails() throws FileNotFoundException {
+        entityManager.createNativeQuery("INSERT INTO bank_account (id, name, account_type, bank_name, currency, "
+                + "current_balance, current_balance_date, is_main_bank_account, sort_code, account_number) "
+                + "VALUES (901, 'Old current', 'DEBIT', 'BARCLAYS', 'GBP', 0, DATE '2025-01-01', true, '11-22-33', '12345678')")
+                .executeUpdate();
+        entityManager.clear();
+
+        accountService.updateAccount(901, new UpdateAccountRequest("Everyday", null, null, null, null, null));
+
+        BankAccount edited = accountRepository.findById(901).orElseThrow();
+        assertEquals("Everyday", edited.getName());
+        assertEquals(BankAccountType.CURRENT, edited.getAccountType());
+        assertEquals("Barclays", edited.getBankName());
+        assertEquals("11-22-33", edited.getSortCode());
+        assertEquals("12345678", edited.getAccountNumber());
+        assertTrue(edited.isMainBankAccount());
+    }
+
+    @Test
+    void aSuggestedBankTypedInAnyCaseIsSavedAsSuggested() {
+        assertEquals("NatWest", accountService.createAccount(
+                new NewBankAccountRequest("A", null, null, null, "CURRENT", " natwest ", null, null, null)).getBankName());
+        assertEquals("My Credit Union", accountService.createAccount(
+                new NewBankAccountRequest("B", null, null, null, "CURRENT", "My Credit Union", null, null, null)).getBankName());
+    }
+
+    @Test
+    void aNewAccountIsOnlyMainWhenAskedFor() {
+        BankAccount main = accountService.createAccount(request("Main", "CURRENT", "", "", true));
+        accountService.createAccount(request("Card", "CREDIT_CARD", "", "", false));
+        accountService.createAccount(request("Pot", "SAVINGS", "", "", null));
+
+        assertTrue(reload(main).isMainBankAccount());
+    }
+
+    @Test
     void editingCanMoveOrClearTheMainAccountAndLeavesItWhenNotSent() throws FileNotFoundException {
         BankAccount first = accountService.createAccount(request("First", "CURRENT", "", "", true));
         BankAccount second = accountService.createAccount(request("Second", "CURRENT", "", "", false));

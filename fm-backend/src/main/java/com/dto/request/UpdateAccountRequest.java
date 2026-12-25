@@ -1,7 +1,7 @@
 package com.dto.request;
 
-// Replaces the account's details: a blank bank, sort code or account number clears it.
-// mainAccount null leaves the main account choice as it is.
+// A field left out (null) keeps its current value; a blank bank, sort code or account number
+// clears it. mainAccount false clears the main account choice.
 public record UpdateAccountRequest(
         String name,
         String bankName,

@@ -126,8 +126,12 @@ public class AccountService {
     @Transactional
     public BankAccount updateAccount(int id, UpdateAccountRequest request) throws FileNotFoundException {
         BankAccount account = getAccount(id);
-        applyDetails(account, request.name(), request.bankName(), request.accountType(),
-                request.sortCode(), request.accountNumber());
+        applyDetails(account,
+                request.name() == null ? account.getName() : request.name(),
+                request.bankName() == null ? account.getBankName() : request.bankName(),
+                request.accountType() == null && account.getAccountType() != null ? account.getAccountType().name() : request.accountType(),
+                request.sortCode() == null ? account.getSortCode() : request.sortCode(),
+                request.accountNumber() == null ? account.getAccountNumber() : request.accountNumber());
         account = accountRepository.save(account);
         if (Boolean.TRUE.equals(request.mainAccount())) {
             makeMain(account);
@@ -159,10 +163,19 @@ public class AccountService {
             throw new IllegalArgumentException("Names can be up to " + MAXIMUM_NAME_LENGTH + " characters");
         }
         account.setName(name.trim());
-        account.setBankName(bankName == null || bankName.isBlank() ? null : bankName.trim());
+        account.setBankName(normaliseBankName(bankName));
         account.setAccountType(parseAccountType(accountType));
         account.setSortCode(normaliseSortCode(sortCode));
         account.setAccountNumber(normaliseAccountNumber(accountNumber));
+    }
+
+    // A suggested bank typed in any case is saved as suggested, so "BARCLAYS" becomes "Barclays".
+    private String normaliseBankName(String bankName) {
+        if (bankName == null || bankName.isBlank()) {
+            return null;
+        }
+        String trimmed = bankName.trim();
+        return BANK_SUGGESTIONS.stream().filter(trimmed::equalsIgnoreCase).findFirst().orElse(trimmed);
     }
 
     private BankAccountType parseAccountType(String accountType) {
