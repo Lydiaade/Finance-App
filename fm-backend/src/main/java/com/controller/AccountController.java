@@ -4,6 +4,8 @@ import com.dto.*;
 import com.dto.request.NewBankAccountRequest;
 import com.dto.request.UpdateAccountBalanceRequest;
 import com.dto.request.ColumnMatchRequest;
+import com.dto.request.RecordBalanceRequest;
+import com.dto.response.NetWorthResponse;
 import com.dto.request.UpdateAccountRequest;
 import com.dto.response.AccountSummaryResponse;
 import com.service.AccountService;
@@ -37,6 +39,41 @@ public class AccountController {
     @GetMapping
     public ResponseEntity<List<BankAccount>> getAccounts() {
         return new ResponseEntity<>(accountService.getAllAccounts(), HttpStatus.OK);
+    }
+
+    @GetMapping("/net-worth")
+    public ResponseEntity<NetWorthResponse> getNetWorth() {
+        return new ResponseEntity<>(accountService.getNetWorth(), HttpStatus.OK);
+    }
+
+    @GetMapping("/account/{id}/balances")
+    public ResponseEntity<?> getBalanceHistory(@PathVariable("id") int id) {
+        try {
+            return new ResponseEntity<>(accountService.getBalanceHistory(id), HttpStatus.OK);
+        } catch (FileNotFoundException e) {
+            return new ResponseEntity<>(e.getMessage(), HttpStatus.NOT_FOUND);
+        }
+    }
+
+    @PostMapping("/account/{id}/balances")
+    public ResponseEntity<?> recordBalance(@PathVariable("id") int id, @RequestBody RecordBalanceRequest request) {
+        try {
+            return new ResponseEntity<>(accountService.recordBalance(id, request), HttpStatus.CREATED);
+        } catch (IllegalArgumentException e) {
+            return new ResponseEntity<>(e.getMessage(), HttpStatus.BAD_REQUEST);
+        } catch (FileNotFoundException e) {
+            return new ResponseEntity<>(e.getMessage(), HttpStatus.NOT_FOUND);
+        }
+    }
+
+    @DeleteMapping("/account/{id}/balances/{balanceId}")
+    public ResponseEntity<?> deleteBalance(@PathVariable("id") int id, @PathVariable("balanceId") int balanceId) {
+        try {
+            accountService.deleteBalance(id, balanceId);
+            return new ResponseEntity<>(HttpStatus.NO_CONTENT);
+        } catch (FileNotFoundException e) {
+            return new ResponseEntity<>(e.getMessage(), HttpStatus.NOT_FOUND);
+        }
     }
 
     @GetMapping("/summary")
