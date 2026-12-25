@@ -22,7 +22,7 @@
 | 12 | ISA allowance | Both | Small | Done (#57) |
 | 17 | Linked transfers | Both, with a separate review | Medium | Done (#60) |
 | 13 | Overview tabs and month insights | Both | Medium | Done (#61) |
-| 14 | Year view | Both | Medium | In review |
+| 14 | Year view | Both | Medium | In review (#62) |
 | 15 | Payslips and tax rates | Both, with a separate review | Large | Later |
 | 16 | Tax view | Both | Medium | Later |
 
