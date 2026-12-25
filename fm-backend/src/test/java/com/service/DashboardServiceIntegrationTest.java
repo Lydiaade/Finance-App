@@ -8,7 +8,7 @@ import com.dto.Transaction;
 import com.dto.TransactionType;
 import com.dto.request.SetBudgetRequest;
 import com.dto.response.BudgetGroupResponse;
-import com.dto.response.DashboardTransactionResponse;
+import com.dto.response.TransactionRowResponse;
 import com.dto.response.MonthSummaryResponse;
 import com.dto.response.MonthlyDashboardResponse;
 import com.dto.response.SegmentBudgetLineResponse;
@@ -236,7 +236,7 @@ class DashboardServiceIntegrationTest {
         MonthlyDashboardResponse dashboard = dashboardService.getMonth(MARCH);
 
         assertEquals(List.of(LocalDate.of(2026, 3, 2), LocalDate.of(2026, 3, 4), LocalDate.of(2026, 3, 9)),
-                dashboard.uncategorised().stream().map(DashboardTransactionResponse::date).toList());
+                dashboard.uncategorised().stream().map(TransactionRowResponse::date).toList());
         assertEquals("Current", dashboard.uncategorised().get(0).accountName());
         assertEquals(TransactionType.TRANSFER, dashboard.uncategorised().get(1).type());
         BudgetGroupResponse last = dashboard.groups().get(dashboard.groups().size() - 1);
@@ -293,7 +293,7 @@ class DashboardServiceIntegrationTest {
         MonthlyDashboardResponse dashboard = dashboardService.getMonth(MARCH);
 
         assertEquals(List.of(cardAsSpending.getId(), savingsAsSpending.getId()),
-                dashboard.typeChecks().stream().map(DashboardTransactionResponse::id).toList());
+                dashboard.typeChecks().stream().map(TransactionRowResponse::id).toList());
         assertMoney("840", dashboard.summary().spending());
         assertMoney("200", dashboard.summary().saved());
     }
@@ -362,7 +362,7 @@ class DashboardServiceIntegrationTest {
 
         MonthlyDashboardResponse dashboard = dashboardService.getMonth(MARCH);
 
-        assertEquals(List.of(mistyped.getId()), dashboard.typeChecks().stream().map(DashboardTransactionResponse::id).toList());
+        assertEquals(List.of(mistyped.getId()), dashboard.typeChecks().stream().map(TransactionRowResponse::id).toList());
         assertMoney("200", dashboard.summary().spending());
     }
 

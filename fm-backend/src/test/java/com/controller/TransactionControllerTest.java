@@ -1,6 +1,11 @@
 package com.controller;
 
 import com.dto.TransactionType;
+import com.dto.response.TransactionRowResponse;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import java.time.YearMonth;
+import java.util.List;
 import com.dto.request.UpdateTransactionTypeRequest;
 import com.dto.response.UpdateTransactionTypeResponse;
 
@@ -294,5 +299,50 @@ class TransactionControllerTest {
 
         mockMvc.perform(get("/transactions/transaction/999/type-preview"))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void searchPassesEveryFilterThrough() throws Exception {
+        when(transactionService.searchTransactions(1, 10, "asda", YearMonth.of(2026, 12), 3, "Transport", false))
+                .thenReturn(new PageImpl<>(List.of(new TransactionRowResponse(5, LocalDate.of(2026, 12, 20), BigDecimal.valueOf(-42.18),
+                        "Debit", "ASDA", "", "Transport", TransactionType.SPENDING, "Everyday account")), PageRequest.of(1, 10), 11));
+
+        mockMvc.perform(get("/transactions/search")
+                        .param("page", "1").param("size", "10").param("search", "asda").param("month", "2026-12")
+                        .param("accountId", "3").param("segment", "Transport").param("uncategorised", "false"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(11))
+                .andExpect(jsonPath("$.content[0].accountName").value("Everyday account"));
+    }
+
+    @Test
+    void searchDefaultsToTheFirstPageOfTwentyFive() throws Exception {
+        when(transactionService.searchTransactions(0, 25, null, null, null, null, null))
+                .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 25), 0));
+
+        mockMvc.perform(get("/transactions/search")).andExpect(status().isOk());
+    }
+
+    @Test
+    void searchReturns400ForABadPageSize() throws Exception {
+        when(transactionService.searchTransactions(0, 500, null, null, null, null, null))
+                .thenThrow(new IllegalArgumentException("Page must be 0 or more and size between 1 and 100"));
+
+        mockMvc.perform(get("/transactions/search").param("size", "500"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string("Page must be 0 or more and size between 1 and 100"));
+    }
+
+    @Test
+    void segmentUpdateAcceptsRememberForPayee() throws Exception {
+        TransactionResponse updated = new TransactionResponse(42, LocalDate.of(2024, 1, 15), new AccountSummary(1, "Current Account"),
+                BigDecimal.valueOf(-12.40), "Personal care", "Boots", "", TransactionType.SPENDING);
+        when(transactionService.updateTransactionSegment(eq(42), eq(new UpdateTransactionSegmentRequest("Personal care", false, false))))
+                .thenReturn(new UpdateTransactionSegmentResponse(updated, 0));
+
+        mockMvc.perform(patch("/transactions/transaction/42/segment")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"segment\": \"Personal care\", \"applyToExisting\": false, \"rememberForPayee\": false}"))
+                .andExpect(status().isOk());
     }
 }

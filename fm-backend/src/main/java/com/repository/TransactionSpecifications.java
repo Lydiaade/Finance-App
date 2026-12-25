@@ -5,6 +5,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDate;
+import java.util.Locale;
 
 // FM-53: predicate builders for the account-scoped transactions query
 // (AccountService.getPaginatedAccountTransactions), replacing the two hand-written native
@@ -14,6 +15,8 @@ import java.time.LocalDate;
 // countQuery string to keep in sync (AC-1).
 public class TransactionSpecifications {
 
+    private static final String UNDEFINED_SEGMENT_NAME = "Undefined";
+
     private TransactionSpecifications() {
     }
 
@@ -21,6 +24,33 @@ public class TransactionSpecifications {
     public static Specification<Transaction> hasAccountId(int accountId) {
         return (root, query, criteriaBuilder) ->
                 criteriaBuilder.equal(root.get("account").get("id"), accountId);
+    }
+
+    // The Transactions page: no account means every account.
+    public static Specification<Transaction> forAccount(Integer accountId) {
+        return accountId == null ? null : hasAccountId(accountId);
+    }
+
+    // Payee or memo containing the search text, ignoring case.
+    public static Specification<Transaction> payeeOrMemoContains(String search) {
+        if (!StringUtils.hasText(search)) {
+            return null;
+        }
+        String pattern = "%" + search.trim().toLowerCase(Locale.ROOT)
+                .replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+        return (root, query, criteriaBuilder) -> criteriaBuilder.or(
+                criteriaBuilder.like(criteriaBuilder.lower(root.get("paid_to")), pattern, '\\'),
+                criteriaBuilder.like(criteriaBuilder.lower(root.get("memo")), pattern, '\\'));
+    }
+
+    // true: only uncategorised transactions; false: only categorised ones; null: both.
+    public static Specification<Transaction> uncategorised(Boolean uncategorised) {
+        if (uncategorised == null) {
+            return null;
+        }
+        return (root, query, criteriaBuilder) -> uncategorised
+                ? criteriaBuilder.equal(root.get("segment"), UNDEFINED_SEGMENT_NAME)
+                : criteriaBuilder.notEqual(root.get("segment"), UNDEFINED_SEGMENT_NAME);
     }
 
     // AC-3: both bounds inclusive. Callers are expected to pass either both dates or neither -

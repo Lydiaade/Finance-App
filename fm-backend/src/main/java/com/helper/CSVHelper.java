@@ -8,6 +8,8 @@ import com.exceptions.InvalidCsvFileException;
 import com.exceptions.UnsuccessfulTransactionRetrieval;
 import com.repository.PayeeSegmentRuleRepository;
 import com.repository.PayeeTypeRuleRepository;
+import com.repository.SegmentRepository;
+import com.service.SegmentTypeRule;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVRecord;
@@ -41,6 +43,9 @@ public class CSVHelper {
 
     @Autowired
     private PayeeTypeRuleRepository payeeTypeRuleRepository;
+
+    @Autowired
+    private SegmentRepository segmentRepository;
 
     public CsvParseResult parseTransactions(MultipartFile file, BankAccount bankAccount) throws IOException, InvalidCsvFileException {
         return parseTransactions(new String(file.getBytes(), StandardCharsets.UTF_8), bankAccount);
@@ -92,6 +97,8 @@ public class CSVHelper {
     public void applyPayeeRule(Transaction transaction) {
         Optional<PayeeSegmentRule> rule = PayeeRuleMatcher.findSegmentRule(payeeSegmentRuleRepository, transaction.getPaid_to());
         rule.ifPresent(payeeSegmentRule -> transaction.setSegment(payeeSegmentRule.getSegment()));
+        rule.flatMap(payeeSegmentRule -> segmentRepository.findAllByNameIgnoreCaseOrderByIdAsc(payeeSegmentRule.getSegment()).stream().findFirst())
+                .ifPresent(segment -> SegmentTypeRule.apply(transaction, null, segment));
         payeeTypeRuleRepository.findByPaidTo(transaction.getPaid_to())
                 .ifPresent(typeRule -> transaction.setType(typeRule.getType()));
     }

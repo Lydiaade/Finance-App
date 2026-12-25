@@ -76,6 +76,7 @@ public class PayeeRuleService {
             List<Transaction> matches = findUncategorisedMatches(pattern);
             for (Transaction transaction : matches) {
                 transaction.setSegment(segment.getName());
+                SegmentTypeRule.apply(transaction, null, segment);
             }
             transactionRepository.saveAll(matches);
             updatedCount = matches.size();

@@ -6,9 +6,9 @@ import com.dto.TransactionType;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-// A transaction on the monthly review, with its account's name for display. Field names match the
-// Transaction JSON the transaction table already reads.
-public record DashboardTransactionResponse(
+// A transaction in a list (the monthly review, the Transactions page), with its account's name for
+// display. Field names match the Transaction JSON the older transaction table reads.
+public record TransactionRowResponse(
         int id,
         LocalDate date,
         BigDecimal amount,
@@ -20,8 +20,8 @@ public record DashboardTransactionResponse(
         String accountName
 ) {
 
-    public static DashboardTransactionResponse from(Transaction transaction) {
-        return new DashboardTransactionResponse(
+    public static TransactionRowResponse from(Transaction transaction) {
+        return new TransactionRowResponse(
                 transaction.getId(),
                 transaction.getDate(),
                 transaction.getAmount(),

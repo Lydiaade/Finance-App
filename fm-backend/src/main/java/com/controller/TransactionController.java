@@ -16,6 +16,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.io.FileNotFoundException;
+import java.time.YearMonth;
+import org.springframework.format.annotation.DateTimeFormat;
 import java.util.List;
 
 @CrossOrigin(origins = "http://localhost:3000")
@@ -31,6 +33,25 @@ public class TransactionController {
     @GetMapping
     public ResponseEntity<List<Transaction>> getTransactions() {
         return new ResponseEntity<>(transactionService.getAllTransactions(), HttpStatus.OK);
+    }
+
+    // month is yyyy-MM. Every filter is optional.
+    @GetMapping("/search")
+    public ResponseEntity<?> searchTransactions(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "25") int size,
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM") YearMonth month,
+            @RequestParam(required = false) Integer accountId,
+            @RequestParam(required = false) String segment,
+            @RequestParam(required = false) Boolean uncategorised) {
+        try {
+            return new ResponseEntity<>(
+                    transactionService.searchTransactions(page, size, search, month, accountId, segment, uncategorised),
+                    HttpStatus.OK);
+        } catch (IllegalArgumentException e) {
+            return new ResponseEntity<>(e.getMessage(), HttpStatus.BAD_REQUEST);
+        }
     }
 
     @PostMapping("/transaction")
