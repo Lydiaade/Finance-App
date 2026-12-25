@@ -29,6 +29,9 @@ public class Segment {
     // Archived segments leave the pickers and lists but keep their history. Null means not archived.
     private Boolean archived;
 
+    // Money moved out in this segment counts towards the ISA allowance. Null means it doesn't.
+    private Boolean countsTowardsIsa;
+
     // Null only for segments saved before roles existed, until SegmentService.assignMissingRoles runs.
     @Enumerated(EnumType.STRING)
     private SegmentRole role;
@@ -83,6 +86,14 @@ public class Segment {
 
     public void setArchived(boolean archived) {
         this.archived = archived;
+    }
+
+    public boolean isCountsTowardsIsa() {
+        return Boolean.TRUE.equals(countsTowardsIsa);
+    }
+
+    public void setCountsTowardsIsa(boolean countsTowardsIsa) {
+        this.countsTowardsIsa = countsTowardsIsa;
     }
 
     public SegmentGroup getGroup() {

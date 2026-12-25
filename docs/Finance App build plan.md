@@ -18,8 +18,8 @@
 | 8 | Flexible accounts | Backend | Medium | Done (#53) |
 | 9 | Accounts screens | Both | Medium | Done (#54) |
 | 10 | Column matching | Both | Large | Done (#55) |
-| 11 | Dated balances and net worth | Both | Medium | In review (#56) |
-| 12 | ISA allowance | Both | Small | Not started |
+| 11 | Dated balances and net worth | Both | Medium | Done (#56) |
+| 12 | ISA allowance | Both | Small | In review (#57) |
 
 Tickets 5 and 6 are done: the totals use segment roles, so segments can be renamed and merged safely. Your segments were tidied to 17 in six groups (Income, Giving, Essentials, Lifestyle, Other, Savings); the screens below use made-up names, so build them from the real ones.
 
@@ -191,9 +191,11 @@ Built: every account has Update balance and a balance history on its page; the l
 
 ### 12. ISA allowance
 
-- [ ] Store the allowance for each tax year
-- [ ] Add up new money paid into every ISA from 6 April to 5 April
-- [ ] Leave out growth and transfers between ISAs
+- [x] Store the allowance for each tax year
+- [x] Add up new money paid into every ISA from 6 April to 5 April
+- [x] Leave out growth and transfers between ISAs
+
+Built: segments can be marked “Count towards ISA allowance” in Settings. Money going out in those segments from any account except an ISA counts as paid in, so the ISAs themselves don’t need files. The allowance is entered for each tax year on the Accounts screen, with last year’s suggested. Known limits are in docs/finance-rules.md.
 
 **Done when:** the amount paid in matches your own ISA records for this tax year.
 

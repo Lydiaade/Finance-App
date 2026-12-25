@@ -123,3 +123,21 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.accounts-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 420px);
+  gap: 24px;
+  align-items: end;
+}
+
+.isa-bar {
+  height: 10px;
+  background: var(--fm-track);
+}
+
+@media (max-width: 767.98px) {
+  .accounts-overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

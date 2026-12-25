@@ -44,6 +44,7 @@ function SegmentRow({ segment, groups, transactionCount, onChanged }) {
         <div>{segment.name}</div>
         <div className="segment-row-detail">
           {roleName(segment.role)}, {plural(transactionCount, "transaction")}
+          {segment.countsTowardsIsa && ", counts towards ISA allowance"}
         </div>
       </div>
       <SegmentMenu

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Alert, Button, Dropdown, Form, Modal } from "react-bootstrap";
 import { useNavigate } from "react-router-dom";
+import { setCountsTowardsIsa } from "../helpers/isa";
 import {
   SEGMENT_ROLES,
   deleteSegmentById,
@@ -91,6 +92,17 @@ function SegmentMenu({ segment, groups, transactionCount, onChanged }) {
           </Dropdown.Item>
           <Dropdown.Item onClick={() => open("role")}>
             Change how it counts
+          </Dropdown.Item>
+          <Dropdown.Item
+            onClick={() =>
+              run(() =>
+                setCountsTowardsIsa(segment.id, !segment.countsTowardsIsa)
+              )
+            }
+          >
+            {segment.countsTowardsIsa
+              ? "Stop counting towards ISA allowance"
+              : "Count towards ISA allowance"}
           </Dropdown.Item>
           {segment.archived ? (
             <Dropdown.Item onClick={() => archive(false)}>

@@ -28,6 +28,17 @@ function summary(id, name, accountType, balance, extra = {}) {
 
 function renderPage(accounts, status = 200) {
   global.fetch = jest.fn((url) => {
+    if (url.includes("/isa/allowance")) {
+      return response(200, {
+        startYear: 2026,
+        label: "2026/27",
+        allowance: 20000,
+        suggestedAllowance: null,
+        paidIn: 3000,
+        left: 17000,
+        countingSegments: ["ISA"],
+      });
+    }
     if (url.endsWith("/accounts/net-worth")) {
       const total = Array.isArray(accounts)
         ? accounts.reduce(
@@ -88,7 +99,7 @@ test("accounts are grouped by type, each group with its total", async () => {
   expect(
     screen.queryByRole("region", { name: "Investments and pensions" })
   ).not.toBeInTheDocument();
-  expect(screen.queryByText(/ISA allowance/)).not.toBeInTheDocument();
+  expect(await screen.findByText("£17,000.00 left")).toBeInTheDocument();
 });
 
 test("net worth is shown and equals the group totals added up", async () => {

@@ -371,6 +371,17 @@ class SegmentManagementIntegrationTest {
         assertEquals("Presents", segmentRepository.findById(unused.getId()).orElseThrow().getName());
     }
 
+    @Test
+    void mergingASegmentThatCountsTowardsTheIsaAllowanceKeepsItCounting() throws FileNotFoundException {
+        Segment isa = new Segment("ISA");
+        isa.setCountsTowardsIsa(true);
+        isa = segmentRepository.save(isa);
+
+        segmentService.mergeSegment(isa.getId(), transport.getId());
+
+        assertTrue(segmentRepository.findById(transport.getId()).orElseThrow().isCountsTowardsIsa());
+    }
+
     private List<String> groupNames() {
         return segmentService.getGroups().stream().map(SegmentGroup::getName).toList();
     }
