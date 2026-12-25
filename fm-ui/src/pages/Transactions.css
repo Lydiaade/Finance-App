@@ -1,0 +1,117 @@
+.transaction-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.to-categorise {
+  margin-bottom: 24px;
+  padding: 24px;
+  border-radius: var(--fm-radius-card);
+  background: var(--fm-attention);
+  color: var(--fm-attention-text);
+}
+
+.to-categorise h2 {
+  color: var(--fm-text);
+}
+
+.categorise-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 20px;
+}
+
+.categorise-cards .text-muted {
+  color: var(--fm-attention-text) !important;
+}
+
+.transaction-list {
+  padding: 24px;
+  border-radius: var(--fm-radius-card);
+  background: var(--fm-surface);
+}
+
+.transaction-rows td,
+.transaction-rows th {
+  vertical-align: middle;
+}
+
+.transaction-rows .form-select {
+  min-width: 10rem;
+}
+
+.transaction-amount {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+@media (max-width: 767.98px) {
+  .transaction-filters {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .transaction-filters input[type="search"] {
+    grid-column: 1 / -1;
+  }
+
+  .to-categorise,
+  .transaction-list {
+    padding: 16px;
+  }
+
+  .transaction-rows thead {
+    display: none;
+  }
+
+  .transaction-rows,
+  .transaction-rows tbody {
+    display: block;
+  }
+
+  .transaction-rows tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 12px;
+    padding: 14px 0;
+    border-top: 1px solid var(--fm-border);
+  }
+
+  .transaction-rows td,
+  .transaction-rows th {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+
+  .transaction-rows th[scope="row"] {
+    font-weight: 600 !important;
+  }
+
+  .transaction-rows td[data-label] {
+    color: var(--fm-text-muted);
+    font-size: 0.9rem;
+  }
+
+  .transaction-rows td[data-label="Account"] {
+    grid-column: 1 / -1;
+  }
+
+  .transaction-rows td:nth-child(4),
+  .transaction-rows td:nth-child(5) {
+    grid-column: 1 / -1;
+  }
+
+  .transaction-rows .transaction-amount {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  .transaction-rows .form-select {
+    min-width: 0;
+  }
+}

@@ -9,6 +9,7 @@ import com.dto.response.SkippedRowResponse;
 import com.exceptions.InvalidCsvFileException;
 import com.repository.PayeeSegmentRuleRepository;
 import com.repository.PayeeTypeRuleRepository;
+import com.repository.SegmentRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -43,6 +44,9 @@ public class CSVHelperTest {
 
     @Mock
     private PayeeTypeRuleRepository payeeTypeRuleRepository;
+
+    @Mock
+    private SegmentRepository segmentRepository;
 
     private BankAccount testAccount() {
         return new BankAccount("Current Account", "SORTNUMBER", "ACCNUMBER", new BigDecimal(2000), LocalDate.now());

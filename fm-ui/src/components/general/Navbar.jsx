@@ -1,6 +1,5 @@
 import { Link, useLocation } from "react-router-dom";
 
-// Transactions opens past imports until it has its own page (build plan ticket 4).
 const SECTIONS = [
   {
     label: "Month",
@@ -9,11 +8,14 @@ const SECTIONS = [
   },
   {
     label: "Transactions",
-    to: "/uploadHistory",
+    to: "/transactions",
     matches: (path) =>
-      path.startsWith("/uploadHistory") ||
-      path === "/uploadTransactions" ||
-      path === "/addTransaction",
+      [
+        "/transactions",
+        "/addTransaction",
+        "/import",
+        "/uploadTransactions",
+      ].includes(path) || path.startsWith("/uploadHistory"),
   },
   {
     label: "Accounts",

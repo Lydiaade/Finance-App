@@ -8,7 +8,7 @@ import com.dto.SegmentRole;
 import com.dto.Transaction;
 import com.dto.TransactionType;
 import com.dto.response.BudgetGroupResponse;
-import com.dto.response.DashboardTransactionResponse;
+import com.dto.response.TransactionRowResponse;
 import com.dto.response.MonthSummaryResponse;
 import com.dto.response.MonthlyDashboardResponse;
 import com.dto.response.SegmentBudgetLineResponse;
@@ -108,8 +108,8 @@ public class DashboardService {
                 month,
                 summarise(totals),
                 withCarryOverSetting(buildGroups(month, segments, budgetsBySegment, budgetedActuals, displayNames)),
-                uncategorised.stream().map(DashboardTransactionResponse::from).toList(),
-                typeChecks.stream().map(DashboardTransactionResponse::from).toList());
+                uncategorised.stream().map(TransactionRowResponse::from).toList(),
+                typeChecks.stream().map(TransactionRowResponse::from).toList());
     }
 
     // Moves to savings and card payments only work out right as transfers; typed as spending or

@@ -26,6 +26,7 @@ import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 @Service
 public class SegmentService {
@@ -93,6 +94,13 @@ public class SegmentService {
         Segment segment = getSegmentOrThrow(segmentId);
         segment.setRole(role);
         return segmentRepository.save(segment);
+    }
+
+    public Optional<Segment> findByName(String name) {
+        if (name == null) {
+            return Optional.empty();
+        }
+        return segmentRepository.findAllByNameIgnoreCaseOrderByIdAsc(name.trim()).stream().findFirst();
     }
 
     public List<SegmentGroup> getGroups() {

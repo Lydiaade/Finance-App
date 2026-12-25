@@ -60,14 +60,19 @@ export async function fetchSegmentPreviewCount(transactionId, segmentName) {
 export async function updateTransactionSegment(
   transactionId,
   segmentName,
-  applyToExisting
+  applyToExisting,
+  rememberForPayee = true
 ) {
   const response = await fetch(
     `${BACKEND_URL}/transactions/transaction/${transactionId}/segment`,
     {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ segment: segmentName, applyToExisting }),
+      body: JSON.stringify({
+        segment: segmentName,
+        applyToExisting,
+        rememberForPayee,
+      }),
     }
   );
 

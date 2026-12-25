@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Table } from "react-bootstrap";
+import { Button } from "react-bootstrap";
 import { BACKEND_URL } from "../config";
 import { formatIsoDateForDisplay, formatMoney } from "../helpers/utils";
 
@@ -24,7 +24,7 @@ function UploadResult({ uploadId, duplicates, skippedRows, onImported }) {
             paid_to: row.paid_to,
             memo: row.memo,
           }),
-        },
+        }
       );
       if (!response.ok) {
         throw new Error("Import failed");
@@ -40,7 +40,7 @@ function UploadResult({ uploadId, duplicates, skippedRows, onImported }) {
   const renderAction = (row) => {
     const status = rowStatus[row.rowNumber];
     if (status === "imported") {
-      return <span className="text-success">Imported</span>;
+      return <span className="text-success">Added</span>;
     }
     return (
       <>
@@ -50,7 +50,7 @@ function UploadResult({ uploadId, duplicates, skippedRows, onImported }) {
           disabled={status === "saving"}
           onClick={() => importAnyway(row)}
         >
-          {status === "saving" ? "Importing…" : "Import anyway"}
+          {status === "saving" ? "Adding…" : "Add anyway"}
         </Button>
         {status === "error" && (
           <div className="text-danger small" role="alert">
@@ -62,61 +62,51 @@ function UploadResult({ uploadId, duplicates, skippedRows, onImported }) {
   };
 
   return (
-    <div>
+    <div className="import-results">
       {duplicates.length > 0 && (
         <section aria-labelledby="duplicates-heading" className="mb-4">
-          <h5 id="duplicates-heading">Likely duplicates</h5>
-          <p>
-            These match transactions already saved for this account, so they
-            weren't imported. If one is a real separate purchase, import it
-            anyway.
+          <h2 id="duplicates-heading" className="h5">
+            Already in your account
+          </h2>
+          <p className="text-muted">
+            These match transactions you already have, so they weren&apos;t
+            added. If one is a separate purchase, add it anyway.
           </p>
-          <Table striped bordered size="sm" responsive>
-            <thead>
-              <tr>
-                <th>Row</th>
-                <th>Date</th>
-                <th>Payee</th>
-                <th>Memo</th>
-                <th>Amount</th>
-                <th>Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {duplicates.map((row) => (
-                <tr key={row.rowNumber}>
-                  <td>{row.rowNumber}</td>
-                  <td>{formatIsoDateForDisplay(row.date)}</td>
-                  <td>{row.paid_to}</td>
-                  <td>{row.memo}</td>
-                  <td>{formatMoney(row.amount)}</td>
-                  <td>{renderAction(row)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
+          <ul className="import-list">
+            {duplicates.map((row) => (
+              <li key={row.rowNumber}>
+                <div>
+                  <div className="fw-semibold">{row.paid_to}</div>
+                  <div className="text-muted small">
+                    {formatIsoDateForDisplay(row.date)},{" "}
+                    {formatMoney(row.amount)}
+                  </div>
+                </div>
+                <div>{renderAction(row)}</div>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
       {skippedRows.length > 0 && (
         <section aria-labelledby="skipped-heading" className="mb-4">
-          <h5 id="skipped-heading">Skipped rows</h5>
-          <p>These rows couldn't be read, so they weren't imported.</p>
-          <Table striped bordered size="sm" responsive>
-            <thead>
-              <tr>
-                <th>Row</th>
-                <th>Reason</th>
-              </tr>
-            </thead>
-            <tbody>
-              {skippedRows.map((row) => (
-                <tr key={row.rowNumber}>
-                  <td>{row.rowNumber}</td>
-                  <td>{row.reason}</td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
+          <h2 id="skipped-heading" className="h5">
+            Skipped rows
+          </h2>
+          <ul className="import-list">
+            {skippedRows.map((row) => (
+              <li key={row.rowNumber}>
+                <div>
+                  <div className="fw-semibold">
+                    Row {row.rowNumber} was skipped
+                  </div>
+                  <div className="text-muted small">
+                    {row.reason}. Add it by hand if you need it.
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
     </div>

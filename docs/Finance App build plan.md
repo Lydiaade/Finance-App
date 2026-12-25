@@ -8,10 +8,10 @@
 
 | # | Ticket | Work | Size | Status |
 | --- | --- | --- | --- | --- |
-| 1 | Theme and navigation | Frontend | Small | Not started |
-| 2 | Month screen | Frontend | Medium | Not started |
-| 3 | Set budgets | Both, with a separate review | Medium | Not started |
-| 4 | Transactions and imports | Both | Medium | Not started |
+| 1 | Theme and navigation | Frontend | Small | Done (#48) |
+| 2 | Month screen | Frontend | Medium | Done (#49) |
+| 3 | Set budgets | Both, with a separate review | Medium | Done (#50) |
+| 4 | Transactions and imports | Both | Medium | In review (#51) |
 | 5 | Segment roles | Backend | Medium | Done (#45) |
 | 6 | Merge, archive and groups | Both | Medium | Done (#46) |
 | 7 | Segments and payee rules screens | Both | Medium | Not started |
@@ -71,12 +71,14 @@ Decided: the savings target is the Savings segment’s budget. “From £X avail
 
 Design: [transactions](https://claude.ai/artifact/GWn4i29AF2UHisRi29ZEGu#artboard-Transactions), [add one](https://claude.ai/artifact/GWn4i29AF2UHisRi29ZEGu#artboard-AddTransaction) and [import](https://claude.ai/artifact/GWn4i29AF2UHisRi29ZEGu#artboard-Import)
 
-- [ ] Add a paged endpoint for all accounts, reusing the filters in `TransactionSpecifications` and adding search
-- [ ] Build the shared transaction list, with segment changes made in the row
-- [ ] Put import, its results and past imports on one page
-- [ ] Ask for confirmation before undoing an import
+- [x] Add a paged endpoint for all accounts, reusing the filters in `TransactionSpecifications` and adding search
+- [x] Build the shared transaction list, with segment changes made in the row
+- [x] Put import, its results and past imports on one page
+- [x] Ask for confirmation before undoing an import
 
 Decided: saving a payee rule becomes optional, with “Always use this for [payee]” ticked by default (today a rule is always saved). A transaction’s type is changed in its row, next to the segment. “Columns already matched” stays hidden until ticket 10.
+
+Built: the Transactions page opens on all months, so it isn't empty before this month's file is imported. The old upload pages redirect to the Import page. Add transaction asks “What happened?”, and “Moved between my accounts” saves a transfer out of the chosen account; the Type picker moved to the transaction's row.
 
 **Done when:** you can find any transaction by payee, month, account or segment from one page.
 

@@ -59,45 +59,58 @@ async function clickAndSettle(element) {
   });
 }
 
-async function submitFile() {
-  render(<UploadFile />);
+function count(label) {
+  const summary = screen.getByRole("region", {
+    name: "Imported statement.csv",
+  });
+  return within(summary).getByText(label).previousSibling.textContent;
+}
+
+async function submitFile(props = {}) {
+  render(<UploadFile {...props} />);
   await screen.findByRole("option", { name: account.name });
-  fireEvent.change(screen.getByRole("combobox"), {
+  fireEvent.change(screen.getByLabelText("Account"), {
     target: { value: String(account.id) },
   });
   const file = new File(["Date,Account,Amount,Memo\n"], "statement.csv", {
     type: "text/csv",
   });
-  fireEvent.change(screen.getByLabelText("Upload transactions csv file"), {
+  fireEvent.change(screen.getByLabelText("Bank file (.csv)"), {
     target: { files: [file] },
   });
-  await clickAndSettle(screen.getByRole("button", { name: "Submit" }));
+  await clickAndSettle(screen.getByRole("button", { name: "Import file" }));
 }
 
-test("shows imported, duplicate and skipped counts with a list of each", async () => {
+test("shows added, already there and skipped counts with a list of each", async () => {
+  const onUploaded = jest.fn();
   mockFetch({ upload: () => response(202, uploadResult) });
 
-  await submitFile();
+  await submitFile({ onUploaded });
 
-  expect(
-    await screen.findByText("Upload Partially Successful"),
-  ).toBeInTheDocument();
-  expect(screen.getByText(/Imported: 3/)).toBeInTheDocument();
-  expect(
-    screen.getByText(/Likely duplicates not imported: 1/),
-  ).toBeInTheDocument();
-  expect(screen.getByText(/Skipped rows: 1/)).toBeInTheDocument();
+  await screen.findByRole("region", { name: "Imported statement.csv" });
+  expect(count("added")).toBe("3");
+  expect(count("already in your account")).toBe("1");
+  expect(count("skipped")).toBe("1");
+  expect(onUploaded).toHaveBeenCalledTimes(1);
 
-  const duplicates = screen.getByRole("region", { name: "Likely duplicates" });
+  const duplicates = screen.getByRole("region", {
+    name: "Already in your account",
+  });
   expect(within(duplicates).getByText("COFFEE SHOP")).toBeInTheDocument();
-  expect(within(duplicates).getByText("01/04/2022")).toBeInTheDocument();
+  expect(
+    within(duplicates).getByText("01/04/2022, -£3.20")
+  ).toBeInTheDocument();
 
   const skipped = screen.getByRole("region", { name: "Skipped rows" });
-  expect(within(skipped).getByText("5")).toBeInTheDocument();
-  expect(within(skipped).getByText("Invalid amount 'abc'")).toBeInTheDocument();
+  expect(within(skipped).getByText("Row 5 was skipped")).toBeInTheDocument();
+  expect(
+    within(skipped).getByText(
+      "Invalid amount 'abc'. Add it by hand if you need it."
+    )
+  ).toBeInTheDocument();
 });
 
-test("a clean upload shows success and no lists", async () => {
+test("a clean upload shows the counts and no lists", async () => {
   mockFetch({
     upload: () =>
       response(202, {
@@ -109,33 +122,34 @@ test("a clean upload shows success and no lists", async () => {
 
   await submitFile();
 
+  await screen.findByRole("region", { name: "Imported statement.csv" });
+  expect(count("added")).toBe("3");
+  expect(count("already in your account")).toBe("0");
   expect(
-    await screen.findByText("Successfully Uploaded File!"),
-  ).toBeInTheDocument();
-  expect(
-    screen.queryByRole("region", { name: "Likely duplicates" }),
+    screen.queryByRole("region", { name: "Already in your account" })
   ).not.toBeInTheDocument();
   expect(
-    screen.queryByRole("region", { name: "Skipped rows" }),
+    screen.queryByRole("region", { name: "Skipped rows" })
   ).not.toBeInTheDocument();
 });
 
-test("Import anyway sends the duplicate row and updates the row and summary", async () => {
+test("Add anyway sends the duplicate row and updates the row and counts", async () => {
+  const onUploaded = jest.fn();
   const importAnyway = jest.fn(() =>
     response(201, {
       ...uploadResult.upload,
       successfulTransactions: 4,
       failedTransactions: 1,
-    }),
+    })
   );
   mockFetch({ upload: () => response(202, uploadResult), importAnyway });
 
-  await submitFile();
+  await submitFile({ onUploaded });
   await clickAndSettle(
-    await screen.findByRole("button", { name: "Import anyway" }),
+    await screen.findByRole("button", { name: "Add anyway" })
   );
 
-  expect(await screen.findByText("Imported")).toBeInTheDocument();
+  expect(await screen.findByText("Added")).toBeInTheDocument();
   expect(importAnyway).toHaveBeenCalledWith({
     date: "2022-04-01",
     amount: -3.2,
@@ -143,16 +157,15 @@ test("Import anyway sends the duplicate row and updates the row and summary", as
     paid_to: "COFFEE SHOP",
     memo: "ON 01 APR",
   });
-  expect(screen.getByText(/Imported: 4/)).toBeInTheDocument();
+  expect(count("added")).toBe("4");
+  expect(count("already in your account")).toBe("0");
+  expect(onUploaded).toHaveBeenCalledTimes(2);
   expect(
-    screen.getByText(/Likely duplicates not imported: 0/),
-  ).toBeInTheDocument();
-  expect(
-    screen.queryByRole("button", { name: "Import anyway" }),
+    screen.queryByRole("button", { name: "Add anyway" })
   ).not.toBeInTheDocument();
 });
 
-test("a failed Import anyway keeps the button and shows an error", async () => {
+test("a failed Add anyway keeps the button and shows an error", async () => {
   mockFetch({
     upload: () => response(202, uploadResult),
     importAnyway: () => response(400, "Date, amount and payee are required"),
@@ -160,13 +173,13 @@ test("a failed Import anyway keeps the button and shows an error", async () => {
 
   await submitFile();
   await clickAndSettle(
-    await screen.findByRole("button", { name: "Import anyway" }),
+    await screen.findByRole("button", { name: "Add anyway" })
   );
 
   expect(
-    await screen.findByText("Couldn't import this row. Try again."),
+    await screen.findByText("Couldn't import this row. Try again.")
   ).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Import anyway" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Add anyway" })).toBeEnabled();
 });
 
 test("shows the server's message when the file is for another account", async () => {
@@ -177,9 +190,11 @@ test("shows the server's message when the file is for another account", async ()
 
   await submitFile();
 
-  expect(await screen.findByText("Failed to Upload File")).toBeInTheDocument();
   expect(
-    screen.getByText("Row 3 is for a different account than the one selected."),
+    await screen.findByText("Couldn't import this file")
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText("Row 3 is for a different account than the one selected.")
   ).toBeInTheDocument();
 });
 
@@ -190,7 +205,7 @@ test("falls back to a generic message when the server sends none", async () => {
 
   await waitFor(() =>
     expect(
-      screen.getByText("Ensure all transactions match the required format."),
-    ).toBeInTheDocument(),
+      screen.getByText("Ensure all transactions match the required format.")
+    ).toBeInTheDocument()
   );
 });

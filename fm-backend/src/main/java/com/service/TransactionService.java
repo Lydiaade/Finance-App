@@ -10,6 +10,7 @@ import com.dto.request.UpdateTransactionSegmentRequest;
 import com.dto.request.UpdateTransactionTypeRequest;
 import com.dto.response.SegmentPreviewResponse;
 import com.dto.response.TransactionResponse;
+import com.dto.response.TransactionRowResponse;
 import com.dto.response.UpdateTransactionSegmentResponse;
 import com.dto.response.UpdateTransactionTypeResponse;
 import com.helper.PayeeRuleMatcher;
@@ -17,6 +18,11 @@ import com.repository.AccountRepository;
 import com.repository.PayeeSegmentRuleRepository;
 import com.repository.PayeeTypeRuleRepository;
 import com.repository.TransactionRepository;
+import com.repository.TransactionSpecifications;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.io.FileNotFoundException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.List;
 import java.util.Optional;
 
@@ -43,6 +50,27 @@ public class TransactionService {
 
     @Autowired
     private SegmentService segmentService;
+
+    private static final int MAXIMUM_PAGE_SIZE = 100;
+
+    // The Transactions page: every account unless one is chosen, newest first. Each filter is
+    // optional; uncategorised true/false keeps only uncategorised or only categorised transactions.
+    @Transactional(readOnly = true)
+    public Page<TransactionRowResponse> searchTransactions(int page, int size, String search, YearMonth month,
+                                                           Integer accountId, String segment, Boolean uncategorised) {
+        if (page < 0 || size < 1 || size > MAXIMUM_PAGE_SIZE) {
+            throw new IllegalArgumentException("Page must be 0 or more and size between 1 and " + MAXIMUM_PAGE_SIZE);
+        }
+        Specification<Transaction> specification = Specification
+                .where(TransactionSpecifications.forAccount(accountId))
+                .and(month == null ? null : TransactionSpecifications.dateBetween(month.atDay(1), month.atEndOfMonth()))
+                .and(TransactionSpecifications.hasSegment(segment))
+                .and(TransactionSpecifications.uncategorised(uncategorised))
+                .and(TransactionSpecifications.payeeOrMemoContains(search));
+        Sort newestFirst = Sort.by(Sort.Order.desc("date"), Sort.Order.desc("id"));
+        return transactionRepository.findAll(specification, PageRequest.of(page, size, newestFirst))
+                .map(TransactionRowResponse::from);
+    }
 
     public List<Transaction> getAllTransactions() {
         return transactionRepository.findAll();
@@ -99,9 +127,11 @@ public class TransactionService {
         }
         // else (no explicit segment, no matching rule): leave the entity's "Undefined" default in
         // place rather than overwriting it with null.
+        // An explicit type wins; otherwise the segment's role, then the payee's type rule.
         if (request.type() != null) {
             transaction.setType(request.type());
         } else {
+            SegmentTypeRule.apply(transaction, null, segmentService.findByName(transaction.getSegment()).orElse(null));
             payeeTypeRuleRepository.findByPaidTo(request.paid_to())
                     .ifPresent(rule -> transaction.setType(rule.getType()));
         }
@@ -122,20 +152,12 @@ public class TransactionService {
         return new SegmentPreviewResponse((int) count);
     }
 
-    // FM-19 AC-5/AC-6: commits the segment edit. Effects happen in this fixed order, and only
-    // step 3 is gated by applyToExisting - steps 1 and 2 are unconditional:
-    //   1. the target transaction's own segment is always updated
-    //   2. the paid_to -> segment rule is always created/updated (upsert), regardless of
-    //      applyToExisting - this is the ticket's actual point (ongoing classification), not an
-    //      optional side-effect of the bulk-rename popup (Flag F2, flagged at PR time)
-    //   3. only if applyToExisting is true, all other matching transactions are also renamed
-    // @Transactional: the three writes below (own-transaction save, rule upsert, bulk-rename
-    // saveAll) must commit or roll back together - without this, each Spring Data call commits in
-    // its own separate transaction, so a failure partway through (e.g. the rule save throwing
-    // after the transaction save already succeeded, or saveAll failing partway through an
-    // unbounded bulk-rename per AC-7) would leave the system in a partially-applied state that
-    // silently violates AC-6's "rule is always created" guarantee and AC-5's "commits the actual
-    // change in one call" framing.
+    // Commits the segment edit, in this order:
+    //   1. the transaction's own segment is updated, and its type follows (SegmentTypeRule)
+    //   2. the paid_to -> segment rule is created/updated, unless rememberForPayee is false
+    //      ("Always use this for [payee]" unticked)
+    //   3. only if applyToExisting is true, the payee's other transactions are updated too
+    // @Transactional: these writes commit or roll back together.
     @Transactional
     public UpdateTransactionSegmentResponse updateTransactionSegment(int transactionId, UpdateTransactionSegmentRequest request) throws FileNotFoundException {
         if (request.segment() == null || request.segment().isBlank()) {
@@ -148,23 +170,25 @@ public class TransactionService {
         String segmentName = canonicalSegment.getName();
         String paidTo = transaction.getPaid_to();
 
-        // 1. own transaction's segment - always updated.
+        // 1. own transaction's segment, with its type following the segment's role.
+        applyTypeRules(transaction, canonicalSegment);
         transaction.setSegment(segmentName);
         transaction = transactionRepository.save(transaction);
 
-        // 2. paid_to -> segment rule - always created/updated (upsert), unconditional on
-        // applyToExisting. This is the single most important, most easily-missed part of this
-        // ticket - see class-level javadoc above and AC doc Flag F7.
-        PayeeSegmentRule rule = payeeSegmentRuleRepository.findByPaidTo(paidTo)
-                .orElseGet(() -> new PayeeSegmentRule(paidTo, segmentName));
-        rule.setSegment(segmentName);
-        payeeSegmentRuleRepository.save(rule);
+        // 2. paid_to -> segment rule, unless the user chose not to remember it for this payee.
+        if (request.remembersPayee()) {
+            PayeeSegmentRule rule = payeeSegmentRuleRepository.findByPaidTo(paidTo)
+                    .orElseGet(() -> new PayeeSegmentRule(paidTo, segmentName));
+            rule.setSegment(segmentName);
+            payeeSegmentRuleRepository.save(rule);
+        }
 
-        // 3. bulk-rename other matching transactions - ONLY if applyToExisting is true.
+        // 3. the payee's other transactions - only if applyToExisting is true.
         int updatedCount = 0;
         if (request.applyToExisting()) {
             List<Transaction> others = transactionRepository.findAllByPaidToExcludingId(paidTo, transactionId);
             for (Transaction other : others) {
+                applyTypeRules(other, canonicalSegment);
                 other.setSegment(segmentName);
             }
             transactionRepository.saveAll(others);
@@ -172,6 +196,13 @@ public class TransactionService {
         }
 
         return new UpdateTransactionSegmentResponse(TransactionResponse.from(transaction), updatedCount);
+    }
+
+    // The same order as adding and importing: the segment's role, then the payee's type rule.
+    private void applyTypeRules(Transaction transaction, Segment next) {
+        SegmentTypeRule.apply(transaction, segmentService.findByName(transaction.getSegment()).orElse(null), next);
+        payeeTypeRuleRepository.findByPaidTo(transaction.getPaid_to())
+                .ifPresent(rule -> transaction.setType(rule.getType()));
     }
 
     public SegmentPreviewResponse previewTypeChange(int transactionId) throws FileNotFoundException {

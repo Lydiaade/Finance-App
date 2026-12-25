@@ -28,7 +28,9 @@ async function readErrorMessage(response, genericMessage) {
 // Deliberately never swallows a failure into "0 usages" - the caller must
 // treat a failed check as "unknown" and refuse to proceed with a delete.
 export async function fetchSegmentUsage(segmentId) {
-  const response = await fetch(`${BACKEND_URL}/segments/segment/${segmentId}/usage`);
+  const response = await fetch(
+    `${BACKEND_URL}/segments/segment/${segmentId}/usage`
+  );
   if (!response.ok) {
     throw new Error(
       await readErrorMessage(
@@ -54,7 +56,10 @@ export async function renameSegment(segmentId, newName) {
   });
   if (!response.ok) {
     throw new Error(
-      await readErrorMessage(response, "Couldn't rename this segment. Please try again.")
+      await readErrorMessage(
+        response,
+        "Couldn't rename this segment. Please try again."
+      )
     );
   }
   return response.json();
@@ -68,7 +73,10 @@ export async function deleteSegmentById(segmentId) {
   });
   if (!response.ok) {
     throw new Error(
-      await readErrorMessage(response, "Couldn't delete this segment. Please try again.")
+      await readErrorMessage(
+        response,
+        "Couldn't delete this segment. Please try again."
+      )
     );
   }
 }
@@ -85,14 +93,20 @@ export const SEGMENT_ROLES = [
 ];
 
 export async function setSegmentRole(segmentId, role) {
-  const response = await fetch(`${BACKEND_URL}/segments/segment/${segmentId}/role`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ role }),
-  });
+  const response = await fetch(
+    `${BACKEND_URL}/segments/segment/${segmentId}/role`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ role }),
+    }
+  );
   if (!response.ok) {
     throw new Error(
-      await readErrorMessage(response, "Couldn't change the role. Please try again.")
+      await readErrorMessage(
+        response,
+        "Couldn't change the role. Please try again."
+      )
     );
   }
   return response.json();
@@ -120,15 +134,24 @@ export function mergeSegment(segmentId, targetSegmentId) {
 }
 
 export async function fetchMergePreview(segmentId) {
-  const response = await fetch(`${BACKEND_URL}/segments/segment/${segmentId}/merge-preview`);
+  const response = await fetch(
+    `${BACKEND_URL}/segments/segment/${segmentId}/merge-preview`
+  );
   if (!response.ok) {
-    throw new Error(await readErrorMessage(response, "Couldn't check what would move."));
+    throw new Error(
+      await readErrorMessage(response, "Couldn't check what would move.")
+    );
   }
   return response.json();
 }
 
 export function addSegment(name) {
-  return sendJson(`${BACKEND_URL}/segments/segment`, "POST", { name }, "Couldn't add the segment. Please try again.");
+  return sendJson(
+    `${BACKEND_URL}/segments/segment`,
+    "POST",
+    { name },
+    "Couldn't add the segment. Please try again."
+  );
 }
 
 export function setSegmentArchived(segmentId, archived) {
@@ -141,27 +164,51 @@ export function setSegmentArchived(segmentId, archived) {
 }
 
 export function createSegmentGroup(name) {
-  return sendJson(`${BACKEND_URL}/segments/groups`, "POST", { name }, "Couldn't add the group. Please try again.");
+  return sendJson(
+    `${BACKEND_URL}/segments/groups`,
+    "POST",
+    { name },
+    "Couldn't add the group. Please try again."
+  );
 }
 
 export function renameSegmentGroup(groupId, name) {
-  return sendJson(`${BACKEND_URL}/segments/groups/${groupId}`, "PATCH", { name }, "Couldn't rename the group. Please try again.");
+  return sendJson(
+    `${BACKEND_URL}/segments/groups/${groupId}`,
+    "PATCH",
+    { name },
+    "Couldn't rename the group. Please try again."
+  );
 }
 
 export function moveSegmentGroup(groupId, direction) {
-  return sendJson(`${BACKEND_URL}/segments/groups/${groupId}/move`, "POST", { direction }, "Couldn't move the group. Please try again.");
+  return sendJson(
+    `${BACKEND_URL}/segments/groups/${groupId}/move`,
+    "POST",
+    { direction },
+    "Couldn't move the group. Please try again."
+  );
 }
 
 export async function deleteSegmentGroup(groupId) {
-  const response = await fetch(`${BACKEND_URL}/segments/groups/${groupId}`, { method: "DELETE" });
+  const response = await fetch(`${BACKEND_URL}/segments/groups/${groupId}`, {
+    method: "DELETE",
+  });
   if (!response.ok) {
-    throw new Error(await readErrorMessage(response, "Couldn't delete the group. Please try again."));
+    throw new Error(
+      await readErrorMessage(
+        response,
+        "Couldn't delete the group. Please try again."
+      )
+    );
   }
 }
 
 // Archived segments keep their history but aren't offered in pickers.
 export function activeSegments(segments) {
-  return Array.isArray(segments) ? segments.filter((segment) => !segment.archived) : segments;
+  return Array.isArray(segments)
+    ? segments.filter((segment) => !segment.archived)
+    : segments;
 }
 
 export async function fetchSegmentGroups() {
@@ -173,14 +220,20 @@ export async function fetchSegmentGroups() {
 }
 
 export async function setSegmentGroup(segmentId, groupId) {
-  const response = await fetch(`${BACKEND_URL}/segments/segment/${segmentId}/group`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ groupId }),
-  });
+  const response = await fetch(
+    `${BACKEND_URL}/segments/segment/${segmentId}/group`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ groupId }),
+    }
+  );
   if (!response.ok) {
     throw new Error(
-      await readErrorMessage(response, "Couldn't change the group. Please try again.")
+      await readErrorMessage(
+        response,
+        "Couldn't change the group. Please try again."
+      )
     );
   }
   return response.json();
@@ -214,4 +267,21 @@ export function mergeSegmentByName(segments, name) {
     return segments;
   }
   return [...segments, { id: `server-${name}`, name }];
+}
+
+// Segments grouped for a picker, in group order and alphabetical within each group.
+export function segmentGroups(segments) {
+  const groups = new Map();
+  for (const segment of segments) {
+    const name = segment.group?.name ?? "Other segments";
+    const position = segment.group?.position ?? Number.MAX_SAFE_INTEGER;
+    if (!groups.has(name)) groups.set(name, { name, position, segments: [] });
+    groups.get(name).segments.push(segment);
+  }
+  return [...groups.values()]
+    .sort((a, b) => a.position - b.position)
+    .map((group) => ({
+      ...group,
+      segments: group.segments.sort((a, b) => a.name.localeCompare(b.name)),
+    }));
 }
