@@ -3,6 +3,7 @@ package com.controller;
 import com.dto.*;
 import com.dto.request.NewBankAccountRequest;
 import com.dto.request.UpdateAccountBalanceRequest;
+import com.dto.request.UpdateAccountRequest;
 import com.service.AccountService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -54,9 +55,10 @@ public class AccountController {
         return new ResponseEntity<>(EnumSet.allOf(BankAccountType.class), HttpStatus.OK);
     }
 
+    // Suggestions only: an account's bank can be any name.
     @GetMapping("/banks")
-    public ResponseEntity<EnumSet<BankName>> getBankAccounts() {
-        return new ResponseEntity<>(EnumSet.allOf(BankName.class), HttpStatus.OK);
+    public ResponseEntity<List<String>> getBankSuggestions() {
+        return new ResponseEntity<>(accountService.getBankSuggestions(), HttpStatus.OK);
     }
 
     @GetMapping("/currencies")
@@ -95,10 +97,24 @@ public class AccountController {
     }
 
     @PostMapping("/account")
-    public ResponseEntity<HttpStatus> addAccount(@RequestBody NewBankAccountRequest request) {
-        BankAccount account = new BankAccount(request.name(), request.sortCode(), request.accountNumber(), request.accountType(), request.accountBank(), request.currency(), request.currentBalance(), request.balanceDate());
-        accountService.addAccount(account);
-        return new ResponseEntity<>(HttpStatus.CREATED);
+    public ResponseEntity<?> addAccount(@RequestBody NewBankAccountRequest request) {
+        try {
+            return new ResponseEntity<>(accountService.createAccount(request), HttpStatus.CREATED);
+        } catch (IllegalArgumentException e) {
+            return new ResponseEntity<>(e.getMessage(), HttpStatus.BAD_REQUEST);
+        }
+    }
+
+    // Name, bank, type, sort code, account number and main account.
+    @PatchMapping("/account/{id}")
+    public ResponseEntity<?> updateAccount(@PathVariable("id") int id, @RequestBody UpdateAccountRequest request) {
+        try {
+            return new ResponseEntity<>(accountService.updateAccount(id, request), HttpStatus.OK);
+        } catch (IllegalArgumentException e) {
+            return new ResponseEntity<>(e.getMessage(), HttpStatus.BAD_REQUEST);
+        } catch (FileNotFoundException e) {
+            return new ResponseEntity<>(e.getMessage(), HttpStatus.NOT_FOUND);
+        }
     }
 
     @PatchMapping("/account/{id}/balance")

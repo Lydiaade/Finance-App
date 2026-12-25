@@ -127,6 +127,28 @@ class DashboardServiceIntegrationTest {
     }
 
     @Test
+    void theOtherSideOfAMoveIntoAnIsaInvestmentsOrPensionIsntCountedAgain() {
+        add("2026-03-01", "2000", "Salary", TransactionType.INCOME);
+        add("2026-03-02", "-500", "Savings", TransactionType.TRANSFER);
+        for (BankAccountType type : List.of(BankAccountType.ISA, BankAccountType.INVESTMENTS, BankAccountType.PENSION)) {
+            BankAccount holding = new BankAccount(type.name(), null, null, BigDecimal.ZERO, LocalDate.of(2026, 1, 1));
+            holding.setAccountType(type);
+            add(accountRepository.save(holding), LocalDate.of(2026, 3, 2), "500", "Savings", TransactionType.TRANSFER);
+        }
+
+        assertMoney("500", dashboardService.getMonth(MARCH).summary().saved());
+    }
+
+    @Test
+    void aMoveToSavingsFromACreditCardCountsAsSaved() {
+        BankAccount card = new BankAccount("Card", null, null, BigDecimal.ZERO, LocalDate.of(2026, 1, 1));
+        card.setAccountType(BankAccountType.CREDIT_CARD);
+        add(accountRepository.save(card), LocalDate.of(2026, 3, 2), "-100", "Savings", TransactionType.TRANSFER);
+
+        assertMoney("100", dashboardService.getMonth(MARCH).summary().saved());
+    }
+
+    @Test
     void movingMoneyBackOutOfSavingsReducesSaved() {
         add("2026-03-01", "2000", "Salary", TransactionType.INCOME);
         add("2026-03-02", "-500", "Savings", TransactionType.TRANSFER);

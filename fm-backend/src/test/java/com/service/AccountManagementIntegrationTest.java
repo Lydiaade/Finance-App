@@ -1,0 +1,161 @@
+package com.service;
+
+import com.dto.BankAccount;
+import com.dto.BankAccountType;
+import com.dto.request.NewBankAccountRequest;
+import com.dto.request.UpdateAccountRequest;
+import com.repository.AccountRepository;
+import jakarta.persistence.EntityManager;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.context.annotation.Import;
+
+import java.io.FileNotFoundException;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.Currency;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@DataJpaTest
+@Import({AccountService.class, FinanceManagerService.class})
+class AccountManagementIntegrationTest {
+
+    @Autowired
+    private AccountService accountService;
+
+    @Autowired
+    private AccountRepository accountRepository;
+
+    @Autowired
+    private EntityManager entityManager;
+
+    private NewBankAccountRequest request(String name, String type, String sortCode, String accountNumber, Boolean main) {
+        return new NewBankAccountRequest(name, sortCode, accountNumber, new BigDecimal("10.00"), type, "Monzo", "GBP", "2026-12-01", main);
+    }
+
+    private BankAccount reload(BankAccount account) {
+        entityManager.flush();
+        entityManager.clear();
+        return accountRepository.findById(account.getId()).orElseThrow();
+    }
+
+    @Test
+    void anAccountSavedBeforeTheNewTypesStillLoads() {
+        entityManager.createNativeQuery("INSERT INTO bank_account (id, name, account_type, bank_name, currency, "
+                + "current_balance, current_balance_date, is_main_bank_account, sort_code, account_number) "
+                + "VALUES (900, 'Old current', 'DEBIT', 'BARCLAYS', 'GBP', 0, DATE '2025-01-01', false, '11-22-33', '12345678')")
+                .executeUpdate();
+        entityManager.clear();
+
+        BankAccount old = accountRepository.findById(900).orElseThrow();
+
+        assertEquals(BankAccountType.CURRENT, old.getAccountType());
+        assertEquals("BARCLAYS", old.getBankName());
+        assertEquals("11-22-33", old.getSortCode());
+    }
+
+    @Test
+    void aCreditCardCanBeSavedWithNoSortCodeOrAccountNumber() {
+        BankAccount card = accountService.createAccount(request(" Amex ", "CREDIT_CARD", "--", "", false));
+
+        BankAccount saved = reload(card);
+        assertEquals("Amex", saved.getName());
+        assertEquals(BankAccountType.CREDIT_CARD, saved.getAccountType());
+        assertNull(saved.getSortCode());
+        assertNull(saved.getAccountNumber());
+        assertEquals("Monzo", saved.getBankName());
+        assertEquals(Currency.getInstance("GBP"), saved.getCurrency());
+    }
+
+    @Test
+    void aSortCodeIsSavedWithDashesAndBothAreChecked() {
+        BankAccount current = accountService.createAccount(request("Current", "CURRENT", "11 22 33", "1234 5678", false));
+
+        assertEquals("11-22-33", current.getSortCode());
+        assertEquals("12345678", current.getAccountNumber());
+        assertEquals("A sort code has 6 digits", assertThrows(IllegalArgumentException.class,
+                () -> accountService.createAccount(request("Current", "CURRENT", "11-22", "", false))).getMessage());
+        assertEquals("An account number has 6 to 10 digits", assertThrows(IllegalArgumentException.class,
+                () -> accountService.createAccount(request("Current", "CURRENT", "", "12AB", false))).getMessage());
+    }
+
+    @Test
+    void aNameAndAKnownTypeAreNeeded() {
+        assertEquals("Give the account a name", assertThrows(IllegalArgumentException.class,
+                () -> accountService.createAccount(request(" ", "CURRENT", "", "", false))).getMessage());
+        assertEquals("Choose the type of account", assertThrows(IllegalArgumentException.class,
+                () -> accountService.createAccount(request("Account", null, "", "", false))).getMessage());
+        assertEquals("'MORTGAGE' isn't a type of account", assertThrows(IllegalArgumentException.class,
+                () -> accountService.createAccount(request("Account", "MORTGAGE", "", "", false))).getMessage());
+        assertEquals("Names can be up to 100 characters", assertThrows(IllegalArgumentException.class,
+                () -> accountService.createAccount(request("A".repeat(101), "CURRENT", "", "", false))).getMessage());
+    }
+
+    @Test
+    void currencyAndBalanceHaveSensibleDefaults() {
+        BankAccount account = accountService.createAccount(
+                new NewBankAccountRequest("Pot", null, null, null, "SAVINGS", null, null, null, null));
+
+        assertEquals(Currency.getInstance("GBP"), account.getCurrency());
+        assertEquals(0, account.getCurrentBalance().signum());
+        assertEquals(LocalDate.now(), account.getCurrentBalanceDate());
+        assertNull(account.getBankName());
+        assertThrows(IllegalArgumentException.class, () -> accountService.createAccount(
+                new NewBankAccountRequest("Pot", null, null, null, "SAVINGS", null, "POUNDS", null, null)));
+    }
+
+    @Test
+    void onlyOneAccountIsTheMainOne() {
+        BankAccount first = accountService.createAccount(request("First", "CURRENT", "", "", true));
+        BankAccount second = accountService.createAccount(request("Second", "CURRENT", "", "", true));
+
+        assertFalse(reload(first).isMainBankAccount());
+        assertTrue(reload(second).isMainBankAccount());
+    }
+
+    @Test
+    void editingChangesTheDetailsAndCanClearOptionalOnes() throws FileNotFoundException {
+        BankAccount account = accountService.createAccount(request("Current", "CURRENT", "112233", "12345678", false));
+
+        accountService.updateAccount(account.getId(),
+                new UpdateAccountRequest("Joint card", "Barclaycard", "CREDIT_CARD", "", " ", null));
+
+        BankAccount edited = reload(account);
+        assertEquals("Joint card", edited.getName());
+        assertEquals("Barclaycard", edited.getBankName());
+        assertEquals(BankAccountType.CREDIT_CARD, edited.getAccountType());
+        assertNull(edited.getSortCode());
+        assertNull(edited.getAccountNumber());
+    }
+
+    @Test
+    void editingCanMoveOrClearTheMainAccountAndLeavesItWhenNotSent() throws FileNotFoundException {
+        BankAccount first = accountService.createAccount(request("First", "CURRENT", "", "", true));
+        BankAccount second = accountService.createAccount(request("Second", "CURRENT", "", "", false));
+
+        accountService.updateAccount(second.getId(), new UpdateAccountRequest("Second", null, "CURRENT", null, null, true));
+        assertFalse(reload(first).isMainBankAccount());
+        assertTrue(reload(second).isMainBankAccount());
+
+        accountService.updateAccount(second.getId(), new UpdateAccountRequest("Second again", null, "CURRENT", null, null, null));
+        assertTrue(reload(second).isMainBankAccount());
+
+        accountService.updateAccount(second.getId(), new UpdateAccountRequest("Second", null, "CURRENT", null, null, false));
+        assertFalse(reload(second).isMainBankAccount());
+    }
+
+    @Test
+    void editingAMissingAccountOrWithBadDetailsFails() {
+        assertThrows(FileNotFoundException.class, () -> accountService.updateAccount(9999,
+                new UpdateAccountRequest("Name", null, "CURRENT", null, null, null)));
+        BankAccount account = accountService.createAccount(request("Current", "CURRENT", "", "", false));
+        assertThrows(IllegalArgumentException.class, () -> accountService.updateAccount(account.getId(),
+                new UpdateAccountRequest("Name", null, "CURRENT", "123", null, null)));
+    }
+}

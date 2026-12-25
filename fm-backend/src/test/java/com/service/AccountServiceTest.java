@@ -117,8 +117,8 @@ public class AccountServiceTest {
         assertEquals("Original Name", result.getName());
         assertEquals("111111", result.getSortCode());
         assertEquals("22222222", result.getAccountNumber());
-        assertEquals(com.dto.BankAccountType.DEBIT, result.getAccountType());
-        assertEquals(com.dto.BankName.BARCLAYS, result.getBankName());
+        assertEquals(com.dto.BankAccountType.CURRENT, result.getAccountType());
+        assertEquals("BARCLAYS", result.getBankName());
         assertEquals(java.util.Currency.getInstance("GBP"), result.getCurrency());
         assertTrue(result.isMainBankAccount());
     }
