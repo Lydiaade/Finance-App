@@ -106,9 +106,4 @@ public class BudgetService {
         }
         return amount;
     }
-
-    @Transactional
-    public void deleteBudgets(int segmentId) {
-        segmentBudgetRepository.deleteAllBySegment_Id(segmentId);
-    }
 }

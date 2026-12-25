@@ -6,14 +6,11 @@ import com.dto.BankAccountType;
 import com.dto.Transaction;
 import com.dto.TransactionType;
 import com.repository.AccountBalanceRepository;
-import com.repository.AccountRepository;
 import com.repository.TransactionRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
-import java.util.Dictionary;
-import java.util.Hashtable;
 import java.util.List;
 
 @Service
@@ -23,40 +20,7 @@ public class FinanceManagerService {
     private TransactionRepository transactionRepository;
 
     @Autowired
-    private AccountRepository accountRepository;
-
-    @Autowired
     private AccountBalanceRepository accountBalanceRepository;
-
-    // An account's balance is worked out from its latest dated balance (see anchorFor): only
-    // transactions dated after that date move the calculated balance. Transfers are kept out of income and spending
-    // but still count towards the balance, so the figures always add up.
-    public Dictionary<String, BigDecimal> getAccountOverview() {
-        BigDecimal startingBalance = BigDecimal.ZERO;
-        BigDecimal totalIncome = BigDecimal.ZERO;
-        BigDecimal totalSpending = BigDecimal.ZERO;
-        BigDecimal netTransfers = BigDecimal.ZERO;
-
-        for (BankAccount account : accountRepository.findAll()) {
-            BalanceAnchor anchor = anchorFor(account);
-            startingBalance = startingBalance.add(anchor.amount());
-            for (Transaction transaction : transactionsSince(account, anchor)) {
-                switch (transaction.getType()) {
-                    case INCOME -> totalIncome = totalIncome.add(transaction.getAmount());
-                    case SPENDING -> totalSpending = totalSpending.subtract(transaction.getAmount());
-                    case TRANSFER -> netTransfers = netTransfers.add(transaction.getAmount());
-                }
-            }
-        }
-
-        Dictionary<String, BigDecimal> accountOverview = new Hashtable<>();
-        accountOverview.put("startingBalance", startingBalance);
-        accountOverview.put("totalIncome", totalIncome);
-        accountOverview.put("totalSpending", totalSpending);
-        accountOverview.put("netTransfers", netTransfers);
-        accountOverview.put("currentBalance", startingBalance.add(totalIncome).subtract(totalSpending).add(netTransfers));
-        return accountOverview;
-    }
 
     public BigDecimal calculateAccountBalance(BankAccount account) {
         return calculateAccountBalance(account, anchorFor(account));

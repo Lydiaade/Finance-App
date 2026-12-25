@@ -1,6 +1,7 @@
 package com.service;
 
 import com.dto.BankAccountType;
+import com.dto.BudgetPeriod;
 import com.dto.Segment;
 import com.dto.SegmentBudget;
 import com.dto.SegmentGroup;
@@ -24,6 +25,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 
 // Applies the money rules in docs/finance-rules.md to one calendar month across all accounts.
@@ -273,13 +275,27 @@ public class DashboardService {
 
     // The latest budget that has started by this month, or null if none has or it is £0.
     private BigDecimal budgetFor(List<SegmentBudget> budgets, YearMonth month) {
-        BigDecimal amount = null;
+        SegmentBudget inForce = null;
         for (SegmentBudget budget : budgets) {
             if (!YearMonth.from(budget.getStartMonth()).isAfter(month)) {
-                amount = budget.getMonthlyAmount();
+                inForce = budget;
             }
         }
+        BigDecimal amount = inForce == null ? null : monthOfBudget(inForce, month);
         return amount == null || amount.signum() == 0 ? null : amount;
+    }
+
+    // A yearly budget's pennies are spread across its months, so each 12 months from its start add
+    // up to the yearly amount exactly (£1,000 a year is £83.33 or £83.34 a month, not £83.33 every month).
+    private BigDecimal monthOfBudget(SegmentBudget budget, YearMonth month) {
+        if (budget.getPeriod() != BudgetPeriod.YEAR || budget.getEnteredAmount() == null) {
+            return budget.getMonthlyAmount();
+        }
+        long monthOfYear = ChronoUnit.MONTHS.between(YearMonth.from(budget.getStartMonth()), month) % 12;
+        BigDecimal yearly = budget.getEnteredAmount();
+        BigDecimal upToThisMonth = yearly.multiply(BigDecimal.valueOf(monthOfYear + 1)).divide(BigDecimal.valueOf(12), 2, RoundingMode.HALF_UP);
+        BigDecimal upToLastMonth = yearly.multiply(BigDecimal.valueOf(monthOfYear)).divide(BigDecimal.valueOf(12), 2, RoundingMode.HALF_UP);
+        return upToThisMonth.subtract(upToLastMonth);
     }
 
     private BigDecimal actualFor(Map<String, Map<YearMonth, BigDecimal>> budgetedActuals, String segmentName, YearMonth month) {
