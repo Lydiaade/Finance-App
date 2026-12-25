@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Alert, Button, Dropdown, Form, Modal } from "react-bootstrap";
 import { useNavigate } from "react-router-dom";
-import { setCountsTowardsIsa } from "../helpers/isa";
+import { setCountsTowardsIsa, setSetAside } from "../helpers/isa";
 import {
   SEGMENT_ROLES,
   deleteSegmentById,
@@ -92,6 +92,15 @@ function SegmentMenu({ segment, groups, transactionCount, onChanged }) {
           </Dropdown.Item>
           <Dropdown.Item onClick={() => open("role")}>
             Change how it counts
+          </Dropdown.Item>
+          <Dropdown.Item
+            onClick={() =>
+              run(() => setSetAside(segment.id, !segment.setAside))
+            }
+          >
+            {segment.setAside
+              ? "Spread through the month"
+              : "Set aside each month"}
           </Dropdown.Item>
           <Dropdown.Item
             onClick={() =>

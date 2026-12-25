@@ -28,6 +28,27 @@ export async function saveIsaAllowance(taxYear, amount) {
   return response.json();
 }
 
+// Set aside (bills, holidays) or spread through the month (food).
+export async function setSetAside(segmentId, setAside) {
+  const response = await fetch(
+    `${BACKEND_URL}/segments/segment/${segmentId}/set-aside`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ setAside }),
+    }
+  );
+  if (!response.ok) {
+    throw new Error(
+      await readErrorMessage(
+        response,
+        "Couldn't change this segment. Please try again."
+      )
+    );
+  }
+  return response.json();
+}
+
 export async function setCountsTowardsIsa(segmentId, countsTowardsIsa) {
   const response = await fetch(
     `${BACKEND_URL}/segments/segment/${segmentId}/isa`,

@@ -94,6 +94,14 @@ function setupFetchMock(
   global.fetch = jest.fn((url, options = {}) => {
     if (url.includes("/dashboard?month="))
       return dashboard(url.split("month=")[1]);
+    if (url.includes("/dashboard/differences")) {
+      return jsonResponse(200, {
+        month: "2026-12",
+        throughDay: 20,
+        wholeMonth: false,
+        segments: [],
+      });
+    }
     if (options.method === "PATCH")
       return jsonResponse(200, { transaction: {}, updatedTransactionCount: 0 });
     return jsonResponse(200, [
@@ -136,6 +144,25 @@ test("opens on this month and the four amounts add up to the money that came in"
   expect(amounts.reduce((sum, amount) => sum + amount, 0)).toBeCloseTo(2540, 2);
   expect(screen.getByText("from £2,540.00 in")).toBeInTheDocument();
   expect(screen.getByText("of £740.00 budget")).toBeInTheDocument();
+});
+
+test("this month leads with what's left to spend, and a finished month with what was left over", async () => {
+  setupFetchMock();
+  await renderPage();
+
+  expect(
+    screen.getByRole("region", { name: "Left to spend this month" })
+  ).toBeInTheDocument();
+  expect(screen.queryByText("Left over this month")).not.toBeInTheDocument();
+
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Previous month" }));
+  });
+
+  expect(screen.getByText("Left over this month")).toBeInTheDocument();
+  expect(
+    screen.queryByRole("region", { name: "Left to spend this month" })
+  ).not.toBeInTheDocument();
 });
 
 test("the budget table shows spending segments only", async () => {

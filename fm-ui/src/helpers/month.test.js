@@ -7,6 +7,8 @@ import {
   moneyIn,
   sortLines,
   spendingLines,
+  leftToSpend,
+  onCourseOver,
 } from "./month";
 
 const summary = {
@@ -251,4 +253,105 @@ test("the budget total counts each budgeted line once, with carry-over", () => {
   expect(budgetTotal(lines)).toBe(220 + 160);
   expect(hasBudgets(lines)).toBe(true);
   expect(hasBudgets([groups[2].segments[0]])).toBe(false);
+});
+
+// The month screen design: Left column £190.00, £26.60 spent without a budget, and Holidays (£100)
+// and Bills (£6) set aside, leaving £57.40 to spend.
+const designLines = [
+  {
+    segmentName: "Shopping and leisure",
+    actual: 118.5,
+    budget: 100,
+    carriedOver: 0,
+    setAside: false,
+  },
+  {
+    segmentName: "Transport",
+    actual: 142.1,
+    budget: 160,
+    carriedOver: 0,
+    setAside: false,
+  },
+  {
+    segmentName: "Bills",
+    actual: 44,
+    budget: 50,
+    carriedOver: 0,
+    setAside: true,
+  },
+  {
+    segmentName: "Food",
+    actual: 186.4,
+    budget: 220,
+    carriedOver: 0,
+    setAside: false,
+  },
+  {
+    segmentName: "Personal care",
+    actual: 35,
+    budget: 60,
+    carriedOver: 0,
+    setAside: false,
+  },
+  {
+    segmentName: "Home and learning",
+    actual: 24,
+    budget: 50,
+    carriedOver: 0,
+    setAside: false,
+  },
+  {
+    segmentName: "Holidays",
+    actual: 0,
+    budget: 100,
+    carriedOver: 0,
+    setAside: true,
+  },
+  {
+    segmentName: "Uncategorised",
+    segmentId: null,
+    actual: 26.6,
+    budget: null,
+    carriedOver: 0,
+    setAside: false,
+  },
+];
+
+test("left to spend is the Left column without set aside budgets, minus spending with no budget", () => {
+  const left = leftToSpend(designLines, "2026-12", "2026-12-20");
+
+  expect(left.total).toBe(57.4);
+  expect(left.inBudgets).toBe(163.4);
+  expect(left.setAside).toEqual([
+    { name: "Bills", left: 6 },
+    { name: "Holidays", left: 100 },
+  ]);
+  expect(left.daysLeft).toBe(11);
+  expect(left.perDay).toBeCloseTo(5.22, 2);
+});
+
+test("left to spend counts money carried over, and the whole month if nothing's imported yet", () => {
+  const lines = [
+    {
+      segmentName: "Food",
+      actual: 50,
+      budget: 200,
+      carriedOver: 25,
+      setAside: false,
+    },
+  ];
+
+  const left = leftToSpend(lines, "2026-12", "2026-11-28");
+
+  expect(left.total).toBe(175);
+  expect(left.daysLeft).toBe(31);
+});
+
+test("a spread budget is on course to go over from spending so far by today", () => {
+  const transport = designLines[1];
+
+  expect(Math.round(onCourseOver(transport, 20, 31))).toBe(60);
+  expect(onCourseOver(designLines[4], 20, 31)).toBeNull();
+  expect(onCourseOver(designLines[2], 20, 31)).toBeNull();
+  expect(onCourseOver(designLines[0], 20, 31)).toBeNull();
 });

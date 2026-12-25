@@ -19,16 +19,16 @@ test("shows the four sections and the app name", () => {
   const nav = renderAt("/month");
 
   expect(within(nav).getByRole("link", { name: "Finance Manager" })).toHaveAttribute("href", "/");
-  expect(within(nav).getByRole("link", { name: "Month" })).toHaveAttribute("href", "/");
+  expect(within(nav).getByRole("link", { name: "Overview" })).toHaveAttribute("href", "/");
   expect(within(nav).getByRole("link", { name: "Transactions" })).toHaveAttribute("href", "/transactions");
   expect(within(nav).getByRole("link", { name: "Accounts" })).toHaveAttribute("href", "/accounts");
   expect(within(nav).getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/segments");
 });
 
 test.each([
-  ["/month", "Month"],
-  ["/", "Month"],
-  ["/budgets", "Month"],
+  ["/month", "Overview"],
+  ["/", "Overview"],
+  ["/budgets", "Overview"],
   ["/transactions", "Transactions"],
   ["/import", "Transactions"],
   ["/uploadHistory", "Transactions"],

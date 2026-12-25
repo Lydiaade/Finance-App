@@ -236,3 +236,106 @@
   color: var(--fm-attention-text);
   font-weight: 600;
 }
+
+.left-to-spend {
+  margin-bottom: 16px;
+}
+
+.budget-bar {
+  position: relative;
+}
+
+.budget-today {
+  position: absolute;
+  top: -4px;
+  width: 2px;
+  height: calc(1rem + 8px);
+  max-height: 16px;
+  background: var(--fm-text);
+}
+
+.budget-on-course {
+  margin-top: 4px;
+  color: var(--fm-attention-text);
+}
+
+.month-differences {
+  margin-top: 24px;
+}
+
+.difference-list {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+}
+
+.difference-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 10px 0;
+  color: var(--fm-text);
+  text-align: left;
+  text-decoration: none;
+}
+
+.difference-row:hover .difference-name .fw-semibold {
+  text-decoration: underline;
+}
+
+.difference-name {
+  display: flex;
+  flex-direction: column;
+}
+
+.difference-track {
+  position: relative;
+  height: 14px;
+}
+
+.difference-track::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -4px;
+  bottom: -4px;
+  width: 1px;
+  background: var(--fm-border);
+}
+
+.difference-bar {
+  position: absolute;
+  top: 0;
+  height: 14px;
+  border-radius: 4px;
+}
+
+.difference-bar.more {
+  left: 50%;
+  background: var(--fm-spent);
+}
+
+.difference-bar.less {
+  right: 50%;
+  background: var(--fm-saved);
+}
+
+.where-it-went {
+  margin: 0 0 8px;
+  padding: 12px 16px;
+  border-radius: var(--fm-radius);
+  background: var(--fm-page);
+}
+
+@media (max-width: 767.98px) {
+  .difference-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .difference-track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
