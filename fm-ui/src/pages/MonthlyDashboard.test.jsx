@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import MonthlyDashboard from "./MonthlyDashboard";
 import { thisMonthIso } from "../helpers/budgets";
 import { shiftMonth } from "../helpers/dashboard";
@@ -12,79 +13,148 @@ function jsonResponse(status, body) {
   });
 }
 
-function dashboardFor(month, { uncategorised = [], typeChecks = [], spending = 230 } = {}) {
-  return {
-    month,
-    summary: {
-      takeHomePay: 2500,
-      otherIncome: 0,
-      tithe: 250,
-      availableIncome: 2250,
-      spending,
-      saved: 500,
-      leftOver: 2250 - spending - 500,
-      savingsRate: 0.2,
-    },
-    groups: [
-      {
-        groupId: 5,
-        groupName: "Transport",
-        segments: [{ segmentId: 1, segmentName: "Car", actual: 20, budget: 100, carriedOver: 150 }],
-      },
-    ],
-    uncategorised,
-    typeChecks,
-  };
-}
-
-const coffee = {
-  id: 9,
-  date: "2026-03-02",
-  amount: -3.2,
-  category: "Card Purchase",
-  paid_to: "COFFEE SHOP",
-  memo: "",
+const boots = {
+  id: 7,
+  date: "2026-12-10",
+  amount: -12.4,
+  paid_to: "Boots",
+  accountName: "Everyday account",
   segment: "Undefined",
   type: "SPENDING",
 };
 
-function setupFetchMock(dashboardResponse) {
+function dashboardFor(month, { uncategorised = [], spending = 576.6 } = {}) {
+  const takeHomePay = 2500;
+  const tithe = 250;
+  const saved = 500;
+  return {
+    month,
+    summary: {
+      takeHomePay,
+      otherIncome: 40,
+      tithe,
+      availableIncome: 2290,
+      spending,
+      saved,
+      leftOver: 2540 - tithe - spending - saved,
+      savingsRate: 0.2,
+    },
+    groups: [
+      {
+        groupId: 2,
+        groupName: "Giving",
+        segments: [
+          {
+            segmentId: 1,
+            segmentName: "Tithe",
+            role: "GIVING",
+            actual: 250,
+            budget: null,
+            carriedOver: 0,
+          },
+        ],
+      },
+      {
+        groupId: 3,
+        groupName: "Essentials",
+        segments: [
+          {
+            segmentId: 2,
+            segmentName: "Supermarket",
+            role: "SPENDING",
+            actual: spending,
+            budget: 740,
+            carriedOver: 0,
+          },
+        ],
+      },
+      {
+        groupId: 6,
+        groupName: "Savings",
+        segments: [
+          {
+            segmentId: 9,
+            segmentName: "Savings",
+            role: "SAVINGS",
+            actual: 500,
+            budget: null,
+            carriedOver: 0,
+          },
+        ],
+      },
+    ],
+    uncategorised,
+    typeChecks: [],
+  };
+}
+
+function setupFetchMock(
+  dashboard = (month) => jsonResponse(200, dashboardFor(month))
+) {
   global.fetch = jest.fn((url, options = {}) => {
-    if (url.includes("/dashboard?month=")) {
-      const month = url.split("month=")[1];
-      return dashboardResponse ? dashboardResponse(month) : jsonResponse(200, dashboardFor(month));
-    }
-    if (url.endsWith("/segments")) return jsonResponse(200, []);
-    if (url.includes("/type-preview")) return jsonResponse(200, { matchingTransactionCount: 0 });
-    if (options.method === "PATCH") {
-      return jsonResponse(200, { transaction: { type: "TRANSFER" }, updatedTransactionCount: 0 });
-    }
-    return jsonResponse(200, []);
+    if (url.includes("/dashboard?month="))
+      return dashboard(url.split("month=")[1]);
+    if (options.method === "PATCH")
+      return jsonResponse(200, { transaction: {}, updatedTransactionCount: 0 });
+    return jsonResponse(200, [
+      {
+        id: 1,
+        name: "Personal care",
+        group: { id: 4, name: "Lifestyle", position: 3 },
+      },
+    ]);
   });
 }
 
 function dashboardCalls() {
-  return global.fetch.mock.calls.map(([url]) => url).filter((url) => url.includes("/dashboard?month="));
+  return global.fetch.mock.calls
+    .map(([url]) => url)
+    .filter((url) => url.includes("/dashboard?month="))
+    .map((url) => url.split("month=")[1]);
 }
 
 async function renderPage() {
   await act(async () => {
-    render(<MonthlyDashboard />);
+    render(
+      <MemoryRouter>
+        <MonthlyDashboard />
+      </MemoryRouter>
+    );
   });
 }
 
-test("opens on this month with its summary and budgets", async () => {
+test("opens on this month and the four amounts add up to the money that came in", async () => {
   setupFetchMock();
-
   await renderPage();
 
-  expect(dashboardCalls()).toEqual([`http://localhost:8080/dashboard?month=${thisMonthIso()}`]);
-  expect(screen.getByText("£2,250.00")).toBeInTheDocument();
-  expect(screen.getByRole("rowheader", { name: "Car" })).toBeInTheDocument();
-  expect(screen.getByText("Nothing left to categorise this month.")).toBeInTheDocument();
+  expect(dashboardCalls()).toEqual([thisMonthIso()]);
+  const legend = screen.getByRole("region", { name: "Where the money went" });
+  const amounts = within(legend)
+    .getAllByRole("definition")
+    .filter((item) => !item.classList.contains("money-legend-note"))
+    .map((item) => Number(item.textContent.replace(/[£,]/g, "")));
+  expect(amounts.reduce((sum, amount) => sum + amount, 0)).toBeCloseTo(2540, 2);
+  expect(screen.getByText("from £2,540.00 in")).toBeInTheDocument();
+  expect(screen.getByText("of £740.00 budget")).toBeInTheDocument();
 });
 
-test("moves to the previous and next month", async () => {
+test("the budget table shows spending segments only", async () => {
+  setupFetchMock();
+  await renderPage();
+
+  const table = screen.getByRole("table");
+  expect(
+    within(table).getByRole("rowheader", { name: /Supermarket/ })
+  ).toBeInTheDocument();
+  expect(
+    within(table).queryByRole("rowheader", { name: /Tithe/ })
+  ).not.toBeInTheDocument();
+  expect(
+    within(table).queryByRole("rowheader", { name: /Savings/ })
+  ).not.toBeInTheDocument();
+});
+
+test("the arrows move between months", async () => {
   setupFetchMock();
   await renderPage();
 
@@ -94,79 +164,58 @@ test("moves to the previous and next month", async () => {
   await act(async () => {
     fireEvent.click(screen.getByRole("button", { name: "Next month" }));
   });
-  await act(async () => {
-    fireEvent.change(screen.getByLabelText("Month"), { target: { value: "2026-01" } });
-  });
 
-  const previous = shiftMonth(thisMonthIso(), -1);
-  expect(dashboardCalls().map((url) => url.split("month=")[1])).toEqual([
+  expect(dashboardCalls()).toEqual([
     thisMonthIso(),
-    previous,
+    shiftMonth(thisMonthIso(), -1),
     thisMonthIso(),
-    "2026-01",
   ]);
 });
 
-test("the carry-over switch changes what is available", async () => {
-  setupFetchMock();
-  await renderPage();
-
-  const carRow = () => within(screen.getByRole("rowheader", { name: "Car" }).closest("tr"));
-  expect(carRow().getByText("£250.00")).toBeInTheDocument();
-  await act(async () => {
-    fireEvent.click(screen.getByLabelText("Include carry-over from earlier months"));
-  });
-
-  expect(carRow().queryByText("£250.00")).not.toBeInTheDocument();
-  expect(carRow().getByText("£80.00")).toBeInTheDocument();
-});
-
-test("categorising a transaction reloads the month", async () => {
+test("categorising a payment updates the page", async () => {
   let calls = 0;
   setupFetchMock((month) => {
     calls += 1;
-    return jsonResponse(200, calls === 1 ? dashboardFor(month, { uncategorised: [coffee] }) : dashboardFor(month, { spending: 226.8 }));
+    return jsonResponse(
+      200,
+      calls === 1
+        ? dashboardFor(month, { uncategorised: [boots] })
+        : dashboardFor(month, { spending: 589 })
+    );
   });
   await renderPage();
 
-  expect(screen.getByRole("heading", { name: "Uncategorised (1)" })).toBeInTheDocument();
+  expect(
+    screen.getByRole("heading", { name: "1 to categorise" })
+  ).toBeInTheDocument();
   await act(async () => {
-    fireEvent.change(screen.getByRole("combobox", { name: "Type for transaction 9" }), { target: { value: "TRANSFER" } });
+    fireEvent.change(
+      screen.getByRole("combobox", { name: "Segment for Boots on 10/12/2026" }),
+      { target: { value: "Personal care" } }
+    );
   });
 
   expect(dashboardCalls()).toHaveLength(2);
-  expect(screen.getByRole("heading", { name: "Uncategorised (0)" })).toBeInTheDocument();
-  expect(screen.getByText("£226.80")).toBeInTheDocument();
-});
-
-test("lists savings moves and card payments that aren't marked as transfers", async () => {
-  const cardPayment = { ...coffee, id: 12, paid_to: "BARCLAYCARD", amount: -300, segment: "Credit card payment" };
-  setupFetchMock((month) => jsonResponse(200, dashboardFor(month, { typeChecks: [cardPayment] })));
-
-  await renderPage();
-
-  expect(screen.getByRole("heading", { name: "Check these are transfers (1)" })).toBeInTheDocument();
-  expect(screen.getByRole("combobox", { name: "Type for transaction 12" })).toHaveValue("SPENDING");
-});
-
-test("shows no transfer checks when there are none", async () => {
-  setupFetchMock();
-
-  await renderPage();
-
-  expect(screen.queryByRole("heading", { name: /Check these are transfers/ })).not.toBeInTheDocument();
+  expect(
+    screen.getByText("Every payment this month is categorised.")
+  ).toBeInTheDocument();
+  expect(screen.getAllByText("£589.00").length).toBeGreaterThan(0);
 });
 
 test("shows an error with a retry when the month can't load", async () => {
   let fail = true;
-  setupFetchMock((month) => (fail ? jsonResponse(500, null) : jsonResponse(200, dashboardFor(month))));
+  setupFetchMock((month) =>
+    fail ? jsonResponse(500, null) : jsonResponse(200, dashboardFor(month))
+  );
   await renderPage();
 
-  expect(screen.getByText("Couldn't load this month. Please try again.")).toBeInTheDocument();
+  expect(
+    screen.getByText("Couldn't load this month. Please try again.")
+  ).toBeInTheDocument();
   fail = false;
   await act(async () => {
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
   });
 
-  expect(screen.getByText("£2,250.00")).toBeInTheDocument();
+  expect(screen.getByText("from £2,540.00 in")).toBeInTheDocument();
 });

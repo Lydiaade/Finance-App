@@ -4,7 +4,7 @@ import { Link, useLocation } from "react-router-dom";
 const SECTIONS = [
   {
     label: "Month",
-    to: "/month",
+    to: "/",
     matches: (path) => path === "/month" || path === "/",
   },
   {
@@ -36,7 +36,7 @@ function NavigationBar() {
 
   return (
     <nav className="app-nav" aria-label="Main">
-      <Link to="/month" className="app-nav-brand">
+      <Link to="/" className="app-nav-brand">
         Finance Manager
       </Link>
       {SECTIONS.map((section) => {
