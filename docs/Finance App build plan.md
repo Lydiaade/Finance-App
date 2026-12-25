@@ -20,7 +20,7 @@
 | 10 | Column matching | Both | Large | Done (#55) |
 | 11 | Dated balances and net worth | Both | Medium | Done (#56) |
 | 12 | ISA allowance | Both | Small | Done (#57) |
-| 17 | Linked transfers | Both, with a separate review | Medium | Not started |
+| 17 | Linked transfers | Both, with a separate review | Medium | In review |
 | 13 | Overview tabs and month insights | Both | Medium | Not started |
 | 14 | Year view | Both | Medium | Not started |
 | 15 | Payslips and tax rates | Both, with a separate review | Large | Later |
@@ -216,18 +216,20 @@ Design: [transactions](https://claude.ai/artifact/GWn4i29AF2UHisRi29ZEGu#artboar
 
 Do this first, because the accounts chart in ticket 14 relies on it. Today a transaction can be typed as a transfer, but the app doesn’t know which account the money went to.
 
-- [ ] Link the two sides of a transfer, so each one knows the other account
-- [ ] Ask for From and To when adding money moved between accounts
-- [ ] After an import, suggest pairs: the same amount out of one account and into another within 3 days
-- [ ] Let people link a pair or say it’s not the same, and never link without asking
-- [ ] When the other account has no bank file, add its side automatically. If a file brings that side in later, match it on account, amount and date. The current duplicate check also compares payee and note, so it would add it twice
-- [ ] Let a payee rule say which account the money goes to
-- [ ] Work out how a move counts from the two account types: into savings, ISAs, investments or a pension is saved, and paying off a card or loan is neither spending nor saving. Transfers that aren’t linked keep counting by their segment
-- [ ] Count a move into an ISA towards the allowance because of the account it went to. Keep the “Count towards ISA allowance” setting for moves that aren’t linked, and never count a move twice
-- [ ] Show “Moved to” or “Moved from” and the account name in the transaction list
-- [ ] Undoing an import unlinks its transfers. Keep the other side if it came from a file or was typed in, and remove it if the app added it
+- [x] Link the two sides of a transfer, so each one knows the other account
+- [x] Ask for From and To when adding money moved between accounts
+- [x] After an import, suggest pairs: the same amount out of one account and into another within 3 days
+- [x] Let people link a pair or say it’s not the same, and never link without asking
+- [x] When the other account has no bank file, add its side automatically. If a file brings that side in later, match it on account, amount and date. The current duplicate check also compares payee and note, so it would add it twice
+- [x] Let a payee rule say which account the money goes to
+- [x] Work out how a move counts from the two account types: into savings, ISAs, investments or a pension is saved, and paying off a card or loan is neither spending nor saving. Transfers that aren’t linked keep counting by their segment
+- [x] Count a move into an ISA towards the allowance because of the account it went to. Keep the “Count towards ISA allowance” setting for moves that aren’t linked, and never count a move twice
+- [x] Show “Moved to” or “Moved from” and the account name in the transaction list
+- [x] Undoing an import unlinks its transfers. Keep the other side if it came from a file or was typed in, and remove it if the app added it
 
 Decided: a linked move has no segment; it shows “Moved to” or “Moved from” and the account instead. The savings target on Set budgets is compared with the month’s whole Saved total. Money moved back out of savings still reduces saved. An account “with no bank file” is one that has never had a file imported.
+
+Built: a transaction is made a move by choosing “Moved to” or “Moved from” an account in its segment list (on Transactions, and in payee rules). Two sides each marked as a move to the other’s account link up to 10 days apart. Adding a move uses a payment already imported (same amount, within 3 days) instead of adding it twice, and says so.
 
 **Done when:** moving £500 from Everyday to Savings changes both balances, leaves net worth and spending the same, and counts as saved once, whether you import one file or both.
 
