@@ -94,7 +94,7 @@ Whatever approach is chosen:
 
 ## Current Focus
 
-Make the numbers trustworthy, then build one monthly dashboard (from the focus and gap plan, kept outside the repo). Money rules, starting segments and accounts are in `docs/finance-rules.md`: read it for any task involving money totals. When priority is unclear, infer from the most recent commits/branch or the active Notion ticket, and ask rather than guess if it's genuinely ambiguous.
+The new design, built ticket by ticket from `docs/Finance App build plan.md` (statuses and confirmed decisions are recorded there). Each ticket names its screens in `docs/design/`: match their look with the existing React and react-bootstrap components, don't copy the markup. Money rules, segment roles, starting segments and accounts are in `docs/finance-rules.md`: read it for any task involving money totals. When priority is unclear, infer from the most recent commits/branch or the active Notion ticket, and ask rather than guess if it's genuinely ambiguous.
 
 ## How to Deliver Work
 
