@@ -15,6 +15,15 @@ export const ACCOUNT_TYPES = [
   { value: "LOAN", label: "Loan", group: "Borrowing" },
 ];
 
+// Card and loan balances are entered as the amount owed and saved as negative.
+export function isOwedType(type) {
+  return type === "CREDIT_CARD" || type === "LOAN";
+}
+
+export function toStoredBalance(type, entered) {
+  return isOwedType(type) ? -Number(entered) : Number(entered);
+}
+
 export const ACCOUNT_GROUPS = [
   "Everyday",
   "Savings",
@@ -109,6 +118,46 @@ export async function deleteAccount(id) {
       await readErrorMessage(
         response,
         "Couldn't delete this account. Please try again."
+      )
+    );
+  }
+}
+
+export function fetchNetWorth() {
+  return getJson(
+    `${BACKEND_URL}/accounts/net-worth`,
+    "Couldn't work out your net worth."
+  );
+}
+
+export function fetchBalanceHistory(id) {
+  return getJson(
+    `${BACKEND_URL}/accounts/account/${id}/balances`,
+    "Couldn't load the balance history."
+  );
+}
+
+export function recordBalance(id, balance, balanceDate) {
+  return sendJson(
+    `${BACKEND_URL}/accounts/account/${id}/balances`,
+    "POST",
+    { balance, balanceDate },
+    "Couldn't save the balance. Please try again."
+  );
+}
+
+export async function deleteBalance(id, balanceId) {
+  const response = await fetch(
+    `${BACKEND_URL}/accounts/account/${id}/balances/${balanceId}`,
+    {
+      method: "DELETE",
+    }
+  );
+  if (!response.ok) {
+    throw new Error(
+      await readErrorMessage(
+        response,
+        "Couldn't delete this balance. Please try again."
       )
     );
   }
