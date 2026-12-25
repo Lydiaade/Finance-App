@@ -316,3 +316,38 @@ h5 {
 .table-responsive {
   position: relative;
 }
+
+/* Settings tabs: underlined, as on the design. */
+.settings-tabs {
+  border-bottom: 1px solid var(--fm-border);
+  gap: 8px;
+}
+
+.settings-tabs .nav-link {
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--fm-text-muted);
+  font-weight: 600;
+  padding: 10px 16px;
+}
+
+.settings-tabs .nav-link.active {
+  border-bottom-color: var(--fm-green);
+  background: transparent;
+  color: var(--fm-green);
+}
+
+/* A white card on the page background. */
+.fm-card {
+  padding: 24px;
+  border-radius: var(--fm-radius-card);
+  background: var(--fm-surface);
+}
+
+@media (max-width: 767.98px) {
+  .fm-card {
+    padding: 16px;
+  }
+}

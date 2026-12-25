@@ -23,26 +23,6 @@ async function readErrorMessage(response, genericMessage) {
   }
 }
 
-// FM-19 follow-up: read-only usage check backing the "what's linked to this
-// segment" confirmation modal shown before a segment is renamed or deleted.
-// Deliberately never swallows a failure into "0 usages" - the caller must
-// treat a failed check as "unknown" and refuse to proceed with a delete.
-export async function fetchSegmentUsage(segmentId) {
-  const response = await fetch(
-    `${BACKEND_URL}/segments/segment/${segmentId}/usage`
-  );
-  if (!response.ok) {
-    throw new Error(
-      await readErrorMessage(
-        response,
-        "Couldn't check how many transactions use this segment. Please try again."
-      )
-    );
-  }
-  const data = await response.json();
-  return data.transactionCount;
-}
-
 // FM-19 follow-up: cascading rename. See SegmentService.renameSegment for
 // exactly what's updated server-side; a 400 here means a blank name or a
 // case-insensitive collision with a different existing segment (rejected,
@@ -284,4 +264,22 @@ export function segmentGroups(segments) {
       ...group,
       segments: group.segments.sort((a, b) => a.name.localeCompare(b.name)),
     }));
+}
+
+// The role's name without its explanation, e.g. "Savings".
+export function roleName(role) {
+  const label = SEGMENT_ROLES.find((option) => option.value === role)?.label;
+  return label ? label.split(" (")[0] : "Spending";
+}
+
+// { [segmentId]: number of transactions }
+export async function fetchSegmentTransactionCounts() {
+  const response = await fetch(`${BACKEND_URL}/segments/transaction-counts`);
+  if (!response.ok) {
+    throw new Error("Couldn't load how often each segment is used.");
+  }
+  const counts = await response.json();
+  return Object.fromEntries(
+    counts.map((count) => [count.segmentId, count.transactionCount])
+  );
 }

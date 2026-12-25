@@ -85,7 +85,9 @@ test("confirming the dialog sends the DELETE request and navigates on success", 
   await renderPage();
 
   await userEvent.click(screen.getByRole("button", { name: "Delete Account" }));
-  await userEvent.click(screen.getByRole("button", { name: "Yes, delete account" }));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Yes, delete account" })
+  );
 
   expect(global.fetch).toHaveBeenCalledWith(
     expect.stringContaining(`/accounts/account/${account.id}`),
@@ -111,7 +113,9 @@ test("a failed delete response keeps the user on the page and shows an error", a
   await renderPage();
 
   await userEvent.click(screen.getByRole("button", { name: "Delete Account" }));
-  await userEvent.click(screen.getByRole("button", { name: "Yes, delete account" }));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Yes, delete account" })
+  );
 
   expect(
     await screen.findByText("Couldn't delete this account. Please try again.")
@@ -125,7 +129,9 @@ test("a network error on delete keeps the user on the page and shows an error", 
   await renderPage();
 
   await userEvent.click(screen.getByRole("button", { name: "Delete Account" }));
-  await userEvent.click(screen.getByRole("button", { name: "Yes, delete account" }));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Yes, delete account" })
+  );
 
   expect(await screen.findByText("network down")).toBeInTheDocument();
   expect(mockNavigate).not.toHaveBeenCalled();
@@ -159,10 +165,14 @@ test("confirming twice in a row while the request is in flight only sends one DE
   await renderPage();
 
   await userEvent.click(screen.getByRole("button", { name: "Delete Account" }));
-  const confirmButton = screen.getByRole("button", { name: "Yes, delete account" });
+  const confirmButton = screen.getByRole("button", {
+    name: "Yes, delete account",
+  });
   await userEvent.click(confirmButton);
 
-  expect(await screen.findByRole("button", { name: "Deleting..." })).toBeDisabled();
+  expect(
+    await screen.findByRole("button", { name: "Deleting..." })
+  ).toBeDisabled();
   expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
 
   // A second click while disabled must not be able to fire a second request.
@@ -179,7 +189,9 @@ test("the dialog cannot be dismissed via Escape while a delete is in flight", as
   await renderPage();
 
   await userEvent.click(screen.getByRole("button", { name: "Delete Account" }));
-  await userEvent.click(screen.getByRole("button", { name: "Yes, delete account" }));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Yes, delete account" })
+  );
   await screen.findByRole("button", { name: "Deleting..." });
 
   fireEvent.keyDown(document, { key: "Escape", code: "Escape" });
@@ -200,7 +212,9 @@ test("a failed delete followed by reopening the dialog clears the previous error
   await renderPage();
 
   await userEvent.click(screen.getByRole("button", { name: "Delete Account" }));
-  await userEvent.click(screen.getByRole("button", { name: "Yes, delete account" }));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Yes, delete account" })
+  );
   await screen.findByText("Couldn't delete this account. Please try again.");
 
   await userEvent.click(screen.getByRole("button", { name: "Delete Account" }));
@@ -208,7 +222,9 @@ test("a failed delete followed by reopening the dialog clears the previous error
     screen.queryByText("Couldn't delete this account. Please try again.")
   ).not.toBeInTheDocument();
 
-  await userEvent.click(screen.getByRole("button", { name: "Yes, delete account" }));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Yes, delete account" })
+  );
   await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith("/accounts"));
 });
 
@@ -361,7 +377,9 @@ test("submitting with the balance date field cleared does not send a request or 
   await userEvent.click(screen.getByRole("button", { name: "Save Balance" }));
 
   expect(global.fetch).not.toHaveBeenCalled();
-  expect(await screen.findByText("Balance date is required.")).toBeInTheDocument();
+  expect(
+    await screen.findByText("Balance date is required.")
+  ).toBeInTheDocument();
   expect(
     screen.queryByText("Balance updated successfully.")
   ).not.toBeInTheDocument();
@@ -374,7 +392,9 @@ test("editing the balance after a failed save clears the stale error", async () 
   await userEvent.click(screen.getByRole("button", { name: "Save Balance" }));
   await screen.findByText("Balance is required.");
 
-  fireEvent.change(screen.getByLabelText("Balance:"), { target: { value: "50" } });
+  fireEvent.change(screen.getByLabelText("Balance:"), {
+    target: { value: "50" },
+  });
 
   expect(screen.queryByText("Balance is required.")).not.toBeInTheDocument();
 });
@@ -403,7 +423,9 @@ test("clicking Save Balance twice while the request is in flight only sends one 
   const saveButton = screen.getByRole("button", { name: "Save Balance" });
   await userEvent.click(saveButton);
 
-  expect(await screen.findByRole("button", { name: "Saving..." })).toBeDisabled();
+  expect(
+    await screen.findByRole("button", { name: "Saving..." })
+  ).toBeDisabled();
 
   // A second click while disabled must not be able to fire a second request.
   await userEvent.click(screen.getByRole("button", { name: "Saving..." }));
