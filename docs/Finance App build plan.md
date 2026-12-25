@@ -17,8 +17,8 @@
 | 7 | Segments and payee rules screens | Both | Medium | Done (#52) |
 | 8 | Flexible accounts | Backend | Medium | Done (#53) |
 | 9 | Accounts screens | Both | Medium | Done (#54) |
-| 10 | Column matching | Both | Large | In review (#55) |
-| 11 | Dated balances and net worth | Both | Medium | Not started |
+| 10 | Column matching | Both | Large | Done (#55) |
+| 11 | Dated balances and net worth | Both | Medium | In review |
 | 12 | ISA allowance | Both | Small | Not started |
 
 Tickets 5 and 6 are done: the totals use segment roles, so segments can be renamed and merged safely. Your segments were tidied to 17 in six groups (Income, Giving, Essentials, Lifestyle, Other, Savings); the screens below use made-up names, so build them from the real ones.
@@ -181,9 +181,11 @@ These replace the last parts of the spreadsheet.
 
 ### 11. Dated balances and net worth
 
-- [ ] Record a balance and date for accounts with no files, keeping the history
-- [ ] Calculate net worth from every account, with loans and card balances taken off
-- [ ] Show when each balance was last updated
+- [x] Record a balance and date for accounts with no files, keeping the history
+- [x] Calculate net worth from every account, with loans and card balances taken off
+- [x] Show when each balance was last updated
+
+Built: every account has Update balance and a balance history on its page; the latest dated balance (opening or recorded) is what the balance is worked out from, with later transactions added. A balance on a date is the end of that day. Card and loan balances are entered as the amount owed and saved as negative; a loan always counts as owed. Changing the balance moved out of the edit form, so earlier balances are kept. Net worth is the Accounts screen's balances added up.
 
 **Done when:** net worth equals the group totals on the Accounts screen.
 
