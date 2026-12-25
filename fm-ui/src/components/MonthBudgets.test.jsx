@@ -74,12 +74,12 @@ test("shows how far over budget the month is when spending is more than all budg
   expect(screen.getByText("£27.20 over budget")).toHaveClass("text-danger");
 });
 
-test("Edit budgets goes to where budgets are set", () => {
+test("Edit budgets goes to the Set budgets screen", () => {
   renderBudgets();
 
   expect(screen.getByRole("link", { name: "Edit budgets" })).toHaveAttribute(
     "href",
-    "/segments"
+    "/budgets"
   );
 });
 

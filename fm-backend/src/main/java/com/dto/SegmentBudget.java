@@ -29,6 +29,13 @@ public class SegmentBudget {
 
     private BigDecimal monthlyAmount;
 
+    // What was typed in, and whether per month or per year, so £1,200 a year shows that way again.
+    // Null for budgets saved before this existed, which were entered as monthly amounts.
+    private BigDecimal enteredAmount;
+
+    @Enumerated(EnumType.STRING)
+    private BudgetPeriod period;
+
     private LocalDate startMonth;
 
     public SegmentBudget() {
@@ -53,7 +60,21 @@ public class SegmentBudget {
     }
 
     public void setMonthlyAmount(BigDecimal monthlyAmount) {
+        setAmount(monthlyAmount, monthlyAmount, BudgetPeriod.MONTH);
+    }
+
+    public void setAmount(BigDecimal monthlyAmount, BigDecimal enteredAmount, BudgetPeriod period) {
         this.monthlyAmount = monthlyAmount;
+        this.enteredAmount = enteredAmount;
+        this.period = period;
+    }
+
+    public BigDecimal getEnteredAmount() {
+        return enteredAmount == null ? monthlyAmount : enteredAmount;
+    }
+
+    public BudgetPeriod getPeriod() {
+        return period == null ? BudgetPeriod.MONTH : period;
     }
 
     public LocalDate getStartMonth() {

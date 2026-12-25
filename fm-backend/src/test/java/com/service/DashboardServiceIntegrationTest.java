@@ -33,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @DataJpaTest
-@Import({DashboardService.class, SegmentService.class, BudgetService.class})
+@Import({DashboardService.class, SegmentService.class, BudgetService.class, SettingsService.class})
 class DashboardServiceIntegrationTest {
 
     private static final YearMonth MARCH = YearMonth.of(2026, 3);

@@ -28,6 +28,7 @@ test("shows the four sections and the app name", () => {
 test.each([
   ["/month", "Month"],
   ["/", "Month"],
+  ["/budgets", "Month"],
   ["/uploadHistory", "Transactions"],
   ["/uploadHistory/4", "Transactions"],
   ["/uploadTransactions", "Transactions"],
