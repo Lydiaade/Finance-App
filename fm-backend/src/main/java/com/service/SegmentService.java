@@ -7,6 +7,7 @@ import com.dto.SegmentGroup;
 import com.dto.SegmentRole;
 import com.dto.Transaction;
 import com.dto.response.MergePreviewResponse;
+import com.dto.response.SegmentTransactionCountResponse;
 import com.dto.response.MergeSegmentResponse;
 import com.dto.response.RenameSegmentResponse;
 import com.dto.response.SegmentUsageResponse;
@@ -24,7 +25,9 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
@@ -127,6 +130,23 @@ public class SegmentService {
 
     public List<Segment> getAllSegments() {
         return segmentRepository.findAll();
+    }
+
+    // Every segment with its number of transactions, matching names ignoring case.
+    @Transactional(readOnly = true)
+    public List<SegmentTransactionCountResponse> getTransactionCounts() {
+        Map<String, Long> countsByName = new HashMap<>();
+        for (Object[] row : transactionRepository.countBySegmentName()) {
+            if (row[0] != null) {
+                countsByName.put((String) row[0], (Long) row[1]);
+            }
+        }
+        List<SegmentTransactionCountResponse> counts = new ArrayList<>();
+        for (Segment segment : segmentRepository.findAll()) {
+            long count = countsByName.getOrDefault(segment.getName().toLowerCase(Locale.ROOT), 0L);
+            counts.add(new SegmentTransactionCountResponse(segment.getId(), count));
+        }
+        return counts;
     }
 
     // The Segments page's add box: unlike getOrCreateSegment, an existing name is an error here.

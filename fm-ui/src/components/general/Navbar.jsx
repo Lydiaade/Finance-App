@@ -28,7 +28,7 @@ const SECTIONS = [
   {
     label: "Settings",
     to: "/segments",
-    matches: (path) => path === "/segments",
+    matches: (path) => path.startsWith("/segments") || path === "/payee-rules",
   },
 ];
 

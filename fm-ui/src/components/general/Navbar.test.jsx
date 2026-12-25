@@ -40,6 +40,8 @@ test.each([
   ["/12/transactions", "Accounts"],
   ["/12/edit", "Accounts"],
   ["/segments", "Settings"],
+  ["/segments/3/merge", "Settings"],
+  ["/payee-rules", "Settings"],
 ])("on %s, %s is the current section", (path, section) => {
   const nav = renderAt(path);
 

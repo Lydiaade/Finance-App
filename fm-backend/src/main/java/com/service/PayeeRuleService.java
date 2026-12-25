@@ -5,6 +5,7 @@ import com.dto.PayeeSegmentRule;
 import com.dto.Segment;
 import com.dto.Transaction;
 import com.dto.request.NewPayeeRuleRequest;
+import com.dto.request.UpdatePayeeRuleRequest;
 import com.dto.response.NewPayeeRuleResponse;
 import com.dto.response.PayeeRulePreviewResponse;
 import com.dto.response.PayeeRuleResponse;
@@ -18,9 +19,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.io.FileNotFoundException;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
-// Manages "contains" payee rules. Exact rules are still created by editing a transaction's segment.
+// Lists, edits and deletes payee rules, and adds "contains" rules. Exact rules are created by
+// changing a transaction's segment.
 @Service
 public class PayeeRuleService {
 
@@ -36,12 +41,50 @@ public class PayeeRuleService {
     @Autowired
     private TransactionRepository transactionRepository;
 
-    public List<PayeeRuleResponse> getContainsRules() {
-        List<PayeeRuleResponse> rules = new ArrayList<>();
-        for (PayeeSegmentRule rule : payeeSegmentRuleRepository.findAllByMatchType(PayeeMatchType.CONTAINS)) {
-            rules.add(PayeeRuleResponse.from(rule));
+    // Every rule, exact and contains, sorted by pattern, with how many transactions each one covers.
+    @Transactional(readOnly = true)
+    public List<PayeeRuleResponse> getRules() {
+        List<PayeeSegmentRule> rules = payeeSegmentRuleRepository.findAll();
+        Map<Integer, Integer> timesUsed = countTimesUsed(rules);
+        List<PayeeRuleResponse> responses = new ArrayList<>();
+        for (PayeeSegmentRule rule : rules) {
+            responses.add(PayeeRuleResponse.from(rule, timesUsed.getOrDefault(rule.getId(), 0)));
         }
-        return rules;
+        responses.sort(Comparator.comparing(PayeeRuleResponse::pattern, String.CASE_INSENSITIVE_ORDER));
+        return responses;
+    }
+
+    // Changes a rule's pattern or segment. Transactions already categorised are left as they are.
+    @Transactional
+    public PayeeRuleResponse updateRule(int id, UpdatePayeeRuleRequest request) throws FileNotFoundException {
+        PayeeSegmentRule rule = payeeSegmentRuleRepository.findById(id)
+                .orElseThrow(() -> new FileNotFoundException("This rule does not exist"));
+        String pattern = rule.getMatchType() == PayeeMatchType.CONTAINS
+                ? validatePattern(request.pattern())
+                : validateExactPayee(request.pattern());
+        Segment segment = findSegment(request.segment());
+
+        for (PayeeSegmentRule other : payeeSegmentRuleRepository.findAllByMatchType(rule.getMatchType())) {
+            boolean samePattern = rule.getMatchType() == PayeeMatchType.CONTAINS
+                    ? other.getPaid_to().equalsIgnoreCase(pattern)
+                    : other.getPaid_to().equals(pattern);
+            if (other.getId() != id && samePattern) {
+                throw new IllegalArgumentException("There's already a rule for " + pattern);
+            }
+        }
+        if (rule.getMatchType() == PayeeMatchType.EXACT) {
+            // Rules saved before match types existed have a null type; this lookup also finds those.
+            payeeSegmentRuleRepository.findByPaidTo(pattern)
+                    .filter(other -> other.getId() != id)
+                    .ifPresent(other -> {
+                        throw new IllegalArgumentException("There's already a rule for " + pattern);
+                    });
+        }
+
+        rule.setPaid_to(pattern);
+        rule.setSegment(segment.getName());
+        rule = payeeSegmentRuleRepository.save(rule);
+        return PayeeRuleResponse.from(rule, countTimesUsed(payeeSegmentRuleRepository.findAll()).getOrDefault(id, 0));
     }
 
     public PayeeRulePreviewResponse previewContainsRule(String pattern) {
@@ -53,11 +96,7 @@ public class PayeeRuleService {
     @Transactional
     public NewPayeeRuleResponse createContainsRule(NewPayeeRuleRequest request) {
         String pattern = validatePattern(request.pattern());
-        if (request.segment() == null || request.segment().isBlank()) {
-            throw new IllegalArgumentException("Segment is required");
-        }
-        Segment segment = segmentRepository.findByNameIgnoreCase(request.segment().trim())
-                .orElseThrow(() -> new IllegalArgumentException("Choose an existing segment"));
+        Segment segment = findSegment(request.segment());
 
         PayeeSegmentRule rule = null;
         for (PayeeSegmentRule existing : payeeSegmentRuleRepository.findAllByMatchType(PayeeMatchType.CONTAINS)) {
@@ -85,11 +124,35 @@ public class PayeeRuleService {
     }
 
     @Transactional
-    public void deleteContainsRule(int id) throws FileNotFoundException {
+    public void deleteRule(int id) throws FileNotFoundException {
         PayeeSegmentRule rule = payeeSegmentRuleRepository.findById(id)
-                .filter(found -> found.getMatchType() == PayeeMatchType.CONTAINS)
                 .orElseThrow(() -> new FileNotFoundException("This rule does not exist"));
         payeeSegmentRuleRepository.delete(rule);
+    }
+
+    private Map<Integer, Integer> countTimesUsed(List<PayeeSegmentRule> rules) {
+        Map<Integer, Integer> timesUsed = new HashMap<>();
+        for (Transaction transaction : transactionRepository.findAll()) {
+            PayeeRuleMatcher.findSegmentRule(rules, transaction.getPaid_to())
+                    .filter(rule -> rule.getSegment().equalsIgnoreCase(transaction.getSegment()))
+                    .ifPresent(rule -> timesUsed.merge(rule.getId(), 1, Integer::sum));
+        }
+        return timesUsed;
+    }
+
+    private Segment findSegment(String name) {
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("Segment is required");
+        }
+        return segmentRepository.findByNameIgnoreCase(name.trim())
+                .orElseThrow(() -> new IllegalArgumentException("Choose an existing segment"));
+    }
+
+    private String validateExactPayee(String payee) {
+        if (payee == null || payee.isBlank()) {
+            throw new IllegalArgumentException("Enter the payee");
+        }
+        return payee.trim();
     }
 
     private String validatePattern(String pattern) {

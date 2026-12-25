@@ -9,6 +9,7 @@ import com.dto.SegmentGroup;
 import com.dto.SegmentRole;
 import com.dto.Transaction;
 import com.dto.request.SetBudgetRequest;
+import com.dto.response.SegmentTransactionCountResponse;
 import com.dto.response.MergeSegmentResponse;
 import com.repository.AccountRepository;
 import com.repository.PayeeSegmentRuleRepository;
@@ -27,6 +28,8 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
+import java.util.stream.Collectors;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -342,6 +345,30 @@ class SegmentManagementIntegrationTest {
 
         assertEquals(List.of("Essentials"), groupNames());
         assertThrows(FileNotFoundException.class, () -> segmentService.deleteGroup(pets.getId()));
+    }
+
+    @Test
+    void eachSegmentHasItsTransactionCountIgnoringCaseAndUnusedOnesHaveZero() {
+        transactionIn("Car");
+        transactionIn("car");
+        transactionIn("Transport");
+        transactionIn("Undefined");
+
+        Map<Integer, Long> counts = segmentService.getTransactionCounts().stream()
+                .collect(Collectors.toMap(SegmentTransactionCountResponse::segmentId, SegmentTransactionCountResponse::transactionCount));
+
+        assertEquals(2L, counts.get(car.getId()));
+        assertEquals(1L, counts.get(transport.getId()));
+        assertEquals(segmentRepository.count(), counts.size());
+    }
+
+    @Test
+    void anUnusedSegmentCanBeRenamed() throws FileNotFoundException {
+        Segment unused = segmentRepository.save(new Segment("Gifts"));
+
+        segmentService.renameSegment(unused.getId(), "Presents");
+
+        assertEquals("Presents", segmentRepository.findById(unused.getId()).orElseThrow().getName());
     }
 
     private List<String> groupNames() {

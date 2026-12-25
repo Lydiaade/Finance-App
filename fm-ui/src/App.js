@@ -8,6 +8,8 @@ import AccountsPage from "./pages/Accounts";
 import AccountInformation from "./pages/AccountInformation";
 import CreateNewAccount from "./components/CreateNewBankAccount";
 import Segments from "./pages/Segments";
+import MergeSegment from "./pages/MergeSegment";
+import PayeeRules from "./pages/PayeeRules";
 import EditAccount from "./pages/EditAccount";
 import ViewUpload from "./pages/ViewUpload";
 import AddTransaction from "./pages/AddTransaction";
@@ -44,6 +46,8 @@ class App extends Component {
             <Route path="/accounts" element={<AccountsPage />} />
             <Route path="/account" element={<CreateNewAccount />} />
             <Route path="/segments" element={<Segments />} />
+            <Route path="/segments/:id/merge" element={<MergeSegment />} />
+            <Route path="/payee-rules" element={<PayeeRules />} />
             <Route path="/month" element={<MonthlyDashboard />} />
             <Route path="/budgets" element={<SetBudgets />} />
             <Route path="/:id/edit" element={<EditAccount />} />

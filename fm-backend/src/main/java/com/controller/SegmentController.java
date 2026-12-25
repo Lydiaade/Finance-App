@@ -13,6 +13,7 @@ import com.dto.request.SegmentGroupRequest;
 import com.dto.request.SetSegmentGroupRequest;
 import com.dto.request.SetSegmentRoleRequest;
 import com.dto.response.RenameSegmentResponse;
+import com.dto.response.SegmentTransactionCountResponse;
 import com.dto.response.SegmentUsageResponse;
 import com.service.SegmentService;
 import com.service.TransactionService;
@@ -40,6 +41,11 @@ public class SegmentController {
     @GetMapping
     public ResponseEntity<List<Segment>> getSegments() {
         return new ResponseEntity<>(segmentService.getAllSegments(), HttpStatus.OK);
+    }
+
+    @GetMapping("/transaction-counts")
+    public ResponseEntity<List<SegmentTransactionCountResponse>> getTransactionCounts() {
+        return new ResponseEntity<>(segmentService.getTransactionCounts(), HttpStatus.OK);
     }
 
     @GetMapping("/groups")

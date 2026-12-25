@@ -4,6 +4,7 @@ import com.dto.Segment;
 import com.dto.SegmentGroup;
 import com.dto.SegmentRole;
 import com.dto.request.RenameSegmentRequest;
+import com.dto.response.SegmentTransactionCountResponse;
 import com.dto.response.MergePreviewResponse;
 import com.dto.response.MergeSegmentResponse;
 import com.dto.response.RenameSegmentResponse;
@@ -306,5 +307,15 @@ class SegmentControllerTest {
                 .andExpect(jsonPath("$.transactionCount").value(12))
                 .andExpect(jsonPath("$.ruleCount").value(2))
                 .andExpect(jsonPath("$.monthlyBudget").isEmpty());
+    }
+
+    @Test
+    void returnsEachSegmentsTransactionCount() throws Exception {
+        when(segmentService.getTransactionCounts()).thenReturn(List.of(new SegmentTransactionCountResponse(3, 36)));
+
+        mockMvc.perform(get("/segments/transaction-counts"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].segmentId").value(3))
+                .andExpect(jsonPath("$[0].transactionCount").value(36));
     }
 }

@@ -32,7 +32,9 @@ test("renders the add-transaction form when accounts exist", async () => {
   );
 
   await waitFor(() =>
-    expect(screen.getByRole("button", { name: "Add transaction" })).toBeInTheDocument()
+    expect(
+      screen.getByRole("button", { name: "Add transaction" })
+    ).toBeInTheDocument()
   );
   expect(
     screen.queryByText("Add a bank account first to add a transaction.")
@@ -41,7 +43,9 @@ test("renders the add-transaction form when accounts exist", async () => {
   // Wait for the form's own segments fetch to settle too, so this test
   // doesn't finish while that state update is still in flight.
   await waitFor(() =>
-    expect(screen.getByRole("option", { name: "No segment" })).toBeInTheDocument()
+    expect(
+      screen.getByRole("option", { name: "No segment" })
+    ).toBeInTheDocument()
   );
 });
 
