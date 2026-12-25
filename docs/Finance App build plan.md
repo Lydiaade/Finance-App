@@ -16,8 +16,8 @@
 | 6 | Merge, archive and groups | Both | Medium | Done (#46) |
 | 7 | Segments and payee rules screens | Both | Medium | Done (#52) |
 | 8 | Flexible accounts | Backend | Medium | Done (#53) |
-| 9 | Accounts screens | Both | Medium | In review (#54) |
-| 10 | Column matching | Both | Large | Not started |
+| 9 | Accounts screens | Both | Medium | Done (#54) |
+| 10 | Column matching | Both | Large | In review (#55) |
 | 11 | Dated balances and net worth | Both | Medium | Not started |
 | 12 | ISA allowance | Both | Small | Not started |
 
@@ -163,11 +163,13 @@ Design: [match the columns](https://claude.ai/artifact/GWn4i29AF2UHisRi29ZEGu#ar
 
 Run this as two sessions: backend, then frontend. You need one sample file from your credit card and one from Halifax, with personal details removed.
 
-- [ ] Save a column match for each account: date, payee, amount, note, date format and whether purchases are positive
-- [ ] Support files with separate money in and money out columns
-- [ ] Give Barclays accounts their current match automatically
-- [ ] Check the account number only when the file and the account both have one
-- [ ] Show the matching screen the first time a new layout is imported
+- [x] Save a column match for each account: date, payee, amount, note, date format and whether purchases are positive
+- [x] Support files with separate money in and money out columns
+- [x] Give Barclays accounts their current match automatically
+- [x] Check the account number only when the file and the account both have one
+- [x] Show the matching screen the first time a new layout is imported
+
+Built without real sample files: tested against made-up files in the usual card and Halifax layouts. A Barclays file is recognised by its columns and an Account cell holding a sort code and account number, and keeps its own rules (payee and memo split, sort code and account number check). Other files can also say which column is the account number and the bank's kind of payment. Masked account numbers (XXXX1234) match on their last digits. The matching screen also asks how dates are written, and shows the purchases choice only when there's one amount column.
 
 The design doesn’t yet show the date format choice or separate money in and money out columns. Keep Barclays’s payee and memo split (one column, separated by tabs) as part of its preset.
 

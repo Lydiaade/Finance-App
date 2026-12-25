@@ -13,6 +13,7 @@ import com.dto.response.AccountBalanceResponse;
 import com.dto.response.AccountMonthResponse;
 import com.dto.response.AccountSummaryResponse;
 import com.repository.AccountRepository;
+import com.repository.ColumnMatchRepository;
 import com.repository.FileUploadRepository;
 import com.repository.SegmentRepository;
 import com.repository.TransactionRepository;
@@ -65,6 +66,9 @@ public class AccountService {
 
     @Autowired
     private SegmentRepository segmentRepository;
+
+    @Autowired
+    private ColumnMatchRepository columnMatchRepository;
 
     public List<BankAccount> getAllAccounts() {
         return accountRepository.findAll();
@@ -311,6 +315,7 @@ public class AccountService {
         }
         List<FileUpload> fileUploads = fileUploadRepository.findAllByBankAccount_Id(id);
         fileUploadRepository.deleteAll(fileUploads);
+        columnMatchRepository.deleteAllByAccount_Id(id);
         accountRepository.deleteById(id);
     }
 

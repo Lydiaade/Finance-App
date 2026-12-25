@@ -56,3 +56,24 @@
     padding: 16px;
   }
 }
+
+.column-match-table th,
+.column-match-table td {
+  vertical-align: middle;
+}
+
+.column-match-table .form-select {
+  min-width: 10rem;
+}
+
+.column-match-options {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+}
+
+@media (max-width: 767.98px) {
+  .column-match-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
