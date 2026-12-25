@@ -11,7 +11,7 @@
 | 1 | Theme and navigation | Frontend | Small | Done (#48) |
 | 2 | Month screen | Frontend | Medium | Done (#49) |
 | 3 | Set budgets | Both, with a separate review | Medium | Done (#50) |
-| 4 | Transactions and imports | Both | Medium | In review |
+| 4 | Transactions and imports | Both | Medium | In review (#51) |
 | 5 | Segment roles | Backend | Medium | Done (#45) |
 | 6 | Merge, archive and groups | Both | Medium | Done (#46) |
 | 7 | Segments and payee rules screens | Both | Medium | Not started |
