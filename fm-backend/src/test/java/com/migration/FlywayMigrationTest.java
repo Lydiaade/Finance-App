@@ -23,16 +23,9 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-// A new PostgreSQL database: the app starts only if Flyway's migrations build the schema the
-// entities expect (ddl-auto: validate). Needs Docker; skipped without it.
-@SpringBootTest(properties = {
-        "spring.flyway.enabled=true",
-        "spring.flyway.baseline-on-migrate=true",
-        "spring.flyway.baseline-version=0",
-        "spring.jpa.hibernate.ddl-auto=validate",
-        "spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.PostgreSQLDialect",
-        "finance.starting-segments.enabled=true"
-})
+// A new PostgreSQL database, with the app's own Flyway and Hibernate settings: every migration runs
+// and the app starts. Needs Docker; skipped without it.
+@SpringBootTest(properties = "finance.starting-segments.enabled=true")
 @Testcontainers(disabledWithoutDocker = true)
 class FlywayMigrationTest {
 
@@ -45,6 +38,9 @@ class FlywayMigrationTest {
         registry.add("spring.datasource.username", POSTGRES::getUsername);
         registry.add("spring.datasource.password", POSTGRES::getPassword);
         registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
+        // The H2 suite turns Flyway off; everything else comes from the main application.yml.
+        registry.add("spring.flyway.enabled", () -> "true");
+        MainConfig.flywayAndJpaSettings().forEach((name, value) -> registry.add(name, () -> value));
     }
 
     @Autowired private JdbcTemplate jdbcTemplate;

@@ -21,6 +21,7 @@ public class PayeeTypeRule {
     )
     private int id;
 
+    @Column(nullable = false)
     private String paid_to;
 
     @Enumerated(EnumType.STRING)

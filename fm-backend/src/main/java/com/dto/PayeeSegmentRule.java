@@ -28,6 +28,7 @@ public class PayeeSegmentRule {
     )
     private int id;
 
+    @Column(nullable = false)
     private String paid_to;
     private String segment;
 

@@ -423,6 +423,20 @@ public class TransactionServiceTest {
         assertEquals("Groceries", ruleCaptor.getValue().getSegment());
     }
 
+    // A transaction with no payee has nothing to remember, so no rule is saved.
+    @Test
+    public void updateSegmentSavesNoRuleForATransactionWithoutAPayee() throws FileNotFoundException {
+        BankAccount account = accountWithId(1);
+        Transaction target = transactionWithId(10, account, " ", "Cash", "Undefined");
+        when(repository.findById(10)).thenReturn(Optional.of(target));
+        when(repository.save(any(Transaction.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        stubSegmentDedupToEchoInputName();
+
+        service.updateTransactionSegment(10, new UpdateTransactionSegmentRequest("Groceries", false));
+
+        verify(payeeSegmentRuleRepository, never()).save(any(PayeeSegmentRule.class));
+    }
+
     // AC-5 step 3 - applyToExisting = true: other matching transactions are renamed and the
     // returned count reflects how many were actually renamed.
     @Test
