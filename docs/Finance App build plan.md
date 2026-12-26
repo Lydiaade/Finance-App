@@ -1,8 +1,8 @@
 # Finance App build plan
 
-25 Dec 2026 · @Lydia
+26 Dec 2026 · @Lydia
 
-**Tickets 1 to 12 are done. Five are left: linked transfers, month insights, the year view, payslips and the tax view.** The app works at the end of every ticket, so you can stop after any of them. The screens are on the [design canvas](https://claude.ai/artifact/GWn4i29AF2UHisRi29ZEGu).
+**Tickets 1 to 14 and 17 are done. Two are left for later: payslips and the tax view.** The app works at the end of every ticket, so you can stop after any of them. The screens are on the [design canvas](https://claude.ai/artifact/GWn4i29AF2UHisRi29ZEGu).
 
 ## Tickets at a glance
 
@@ -22,11 +22,11 @@
 | 12 | ISA allowance | Both | Small | Done (#57) |
 | 17 | Linked transfers | Both, with a separate review | Medium | Done (#60) |
 | 13 | Overview tabs and month insights | Both | Medium | Done (#61) |
-| 14 | Year view | Both | Medium | In review (#62) |
+| 14 | Year view | Both | Medium | Done (#62) |
 | 15 | Payslips and tax rates | Both, with a separate review | Large | Later |
 | 16 | Tax view | Both | Medium | Later |
 
-**Do ticket 17 next.** The table is in the order to build. Tickets 15 and 16, the tax work, are left until later.
+**Nothing is planned next.** Tickets 15 and 16, the tax work, are left until later; build 15 before 16.
 
 Tickets 5 and 6 are done: the totals use segment roles, so segments can be renamed and merged safely. Your segments were tidied to 17 in six groups (Income, Giving, Essentials, Lifestyle, Other, Savings); the screens below use made-up names, so build them from the real ones.
 
@@ -208,7 +208,7 @@ Built: segments can be marked “Count towards ISA allowance” in Settings. Mon
 
 ## Stage 5: transfers, insights and tax
 
-Do these in order: 17, 13, 14. Tickets 15 and 16 are left until later.
+Tickets 17, 13 and 14 are done. Tickets 15 and 16 are left until later.
 
 ### 17. Linked transfers
 
