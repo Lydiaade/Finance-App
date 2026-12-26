@@ -200,7 +200,8 @@ public class TransactionService {
         transaction = transactionRepository.save(transaction);
 
         // 2. paid_to -> segment rule, unless the user chose not to remember it for this payee.
-        if (request.remembersPayee()) {
+        // Without a payee there's nothing to remember.
+        if (request.remembersPayee() && paidTo != null && !paidTo.isBlank()) {
             PayeeSegmentRule rule = payeeSegmentRuleRepository.findByPaidTo(paidTo)
                     .orElseGet(() -> new PayeeSegmentRule(paidTo, segmentName));
             rule.setSegment(segmentName);

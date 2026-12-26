@@ -97,7 +97,7 @@ public class TransferService {
             throw new IllegalArgumentException("Choose a different account from the one it's in");
         }
         moveTo(transaction, other);
-        if (request.remembersPayee() && transaction.getPaid_to() != null) {
+        if (request.remembersPayee() && transaction.getPaid_to() != null && !transaction.getPaid_to().isBlank()) {
             PayeeSegmentRule rule = payeeSegmentRuleRepository.findByPaidTo(transaction.getPaid_to())
                     .orElseGet(() -> new PayeeSegmentRule(transaction.getPaid_to(), UNDEFINED_SEGMENT_NAME));
             rule.setSegment(UNDEFINED_SEGMENT_NAME);

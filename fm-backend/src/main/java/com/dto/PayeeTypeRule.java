@@ -5,7 +5,8 @@ import jakarta.persistence.*;
 // Mirrors PayeeSegmentRule: the type a user last chose for a payee, applied to that payee's
 // future transactions on import and manual add.
 @Entity
-@Table(name = "payee_type_rules")
+@Table(name = "payee_type_rules",
+        uniqueConstraints = @UniqueConstraint(name = "uk_payee_type_rules_paid_to", columnNames = "paid_to"))
 public class PayeeTypeRule {
 
     @Id
@@ -20,6 +21,7 @@ public class PayeeTypeRule {
     )
     private int id;
 
+    @Column(nullable = false)
     private String paid_to;
 
     @Enumerated(EnumType.STRING)
