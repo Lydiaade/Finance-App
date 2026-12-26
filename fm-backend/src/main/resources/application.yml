@@ -7,13 +7,8 @@ spring:
     username: lydia
     password: password
   # Flyway changes the schema (src/main/resources/db/migration); Hibernate only checks the tables
-  # and columns the entities use exist. A database Hibernate built before Flyway has no history
-  # table, so it's baselined at version 0 and V1 brings it up to date. Once every existing database
-  # has been started under Flyway, baseline-on-migrate can go, so a database with tables but no
-  # history fails to start instead of being baselined.
-  flyway:
-    baseline-on-migrate: true
-    baseline-version: 0
+  # and columns the entities use exist. A database with tables but no Flyway history, such as a
+  # backup from before Flyway, fails to start instead of being adopted (see CLAUDE.md to restore one).
   jpa:
     hibernate:
       ddl-auto: validate

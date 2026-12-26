@@ -5,8 +5,10 @@ import org.junit.jupiter.api.Test;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
-// Runs without Docker: the app lets Flyway change the schema and only has Hibernate check it.
+// Runs without Docker: the app lets Flyway change the schema, only has Hibernate check it, and never
+// adopts a database that has tables but no Flyway history.
 class MainConfigTest {
 
     @Test
@@ -14,7 +16,6 @@ class MainConfigTest {
         Map<String, String> settings = MainConfig.flywayAndJpaSettings();
 
         assertEquals("validate", settings.get("spring.jpa.hibernate.ddl-auto"));
-        assertEquals("true", settings.get("spring.flyway.baseline-on-migrate"));
-        assertEquals("0", settings.get("spring.flyway.baseline-version"));
+        assertFalse(settings.containsKey("spring.flyway.baseline-on-migrate"));
     }
 }
