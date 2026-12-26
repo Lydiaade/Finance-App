@@ -11,6 +11,7 @@ import com.dto.request.NewTransactionRequest;
 import com.dto.request.SetTransferAccountRequest;
 import com.dto.request.TransferPairRequest;
 import com.dto.request.UpdateTransactionSegmentRequest;
+import com.dto.request.UpdateTransactionTypeRequest;
 import com.dto.response.TransferSuggestionResponse;
 import com.repository.AccountRepository;
 import com.repository.FileUploadRepository;
@@ -353,6 +354,105 @@ class TransferIntegrationTest {
         transferService.linkPair(new TransferPairRequest(out.getId(), in.getId()));
 
         assertEquals(in.getId(), reload(out).getLinkedTransaction().getId());
+    }
+
+    @Test
+    void aCardPaymentSentToTheWrongCardByItsPayeeRuleMovesToTheCardItMatches() throws FileNotFoundException {
+        BankAccount goldCard = account("Gold card", BankAccountType.CREDIT_CARD, "0");
+        BankAccount blueCard = account("Blue card", BankAccountType.CREDIT_CARD, "0");
+        Transaction toGold = add(everyday, DAY.minusDays(20), "-80.00", "AMERICAN EXPRESS");
+        transferService.setTransferAccount(toGold.getId(), new SetTransferAccountRequest(goldCard.getId(), true));
+        Transaction toBlue = add(everyday, DAY, "-120.00", "AMERICAN EXPRESS");
+        transferService.moveTo(toBlue, goldCard);
+        assertMoney("200.00", financeManagerService.calculateAccountBalance(goldCard));
+
+        Transaction received = add(blueCard, DAY.plusDays(2), "120.00", "PAYMENT RECEIVED - THANK YOU");
+        assertEquals(1, transferService.linkClearMoves());
+
+        assertEquals(received.getId(), reload(toBlue).getLinkedTransaction().getId());
+        assertEquals(blueCard.getId(), reload(toBlue).getTransferAccount().getId());
+        assertMoney("80.00", financeManagerService.calculateAccountBalance(goldCard));
+        assertMoney("0", dashboardService.getMonth(MARCH).summary().spending());
+        assertMoney("0", dashboardService.getMonth(MARCH).summary().otherIncome());
+    }
+
+    @Test
+    void movesWithNothingButTheDateAndAmountInCommonAreLeftAsSuggestions() {
+        BankAccount card = account("Card", BankAccountType.CREDIT_CARD, "0");
+        Transaction shop = add(everyday, DAY, "-20.00", "SHOP");
+        add(card, DAY, "20.00", "REFUND");
+
+        assertEquals(0, transferService.linkClearMoves());
+        assertNull(reload(shop).getTransferAccount());
+        assertEquals(1, transferService.getSuggestions().size());
+    }
+
+    @Test
+    void aMoveYouSaidIsntOneIsNotLinkedAgain() throws FileNotFoundException {
+        BankAccount card = account("Card", BankAccountType.CREDIT_CARD, "0");
+        Transaction out = add(everyday, DAY, "-120.00", "SOMEONE");
+        add(card, DAY, "120.00", "PAYMENT RECEIVED - THANK YOU");
+        assertEquals(1, transferService.linkClearMoves());
+
+        transferService.setTransferAccount(out.getId(), new SetTransferAccountRequest(null, false));
+
+        assertEquals(0, transferService.linkClearMoves());
+        assertNull(reload(out).getTransferAccount());
+        assertTrue(transferService.getSuggestions().isEmpty());
+    }
+
+    @Test
+    void aTypeYouChoseIsNotUndoneByMatching() throws FileNotFoundException {
+        BankAccount card = account("Card", BankAccountType.CREDIT_CARD, "0");
+        Transaction out = add(everyday, DAY, "-120.00", "SOMEONE");
+        add(card, DAY, "120.00", "PAYMENT RECEIVED - THANK YOU");
+        assertEquals(1, transferService.linkClearMoves());
+
+        transactionService.updateTransactionType(out.getId(), new UpdateTransactionTypeRequest(TransactionType.SPENDING, false));
+
+        assertEquals(0, transferService.linkClearMoves());
+        assertEquals(TransactionType.SPENDING, reload(out).getType());
+        assertNull(reload(out).getTransferAccount());
+    }
+
+    @Test
+    void aPaymentGivenASavingsSegmentIsLeftAloneAndDoesntTakeOtherIncome() throws FileNotFoundException {
+        Transaction pension = add(everyday, DAY, "-100.00", "VANGUARD PENSION");
+        transactionService.updateTransactionSegment(pension.getId(), new UpdateTransactionSegmentRequest("Investments", false, false));
+        Transaction fromMum = add(savings, DAY.plusDays(1), "100.00", "MUM");
+
+        assertEquals(0, transferService.linkClearMoves());
+
+        assertEquals("Investments", reload(pension).getSegment());
+        assertNull(reload(fromMum).getTransferAccount());
+    }
+
+    @Test
+    void aCardYouChoseYourselfIsNotOverriddenByAMatchOnAnotherCard() throws FileNotFoundException {
+        BankAccount goldCard = account("Gold card", BankAccountType.CREDIT_CARD, "0");
+        BankAccount blueCard = account("Blue card", BankAccountType.CREDIT_CARD, "0");
+        Transaction payment = add(everyday, DAY, "-120.00", "AMERICAN EXPRESS");
+        transferService.setTransferAccount(payment.getId(), new SetTransferAccountRequest(goldCard.getId(), true));
+        add(blueCard, DAY.plusDays(2), "120.00", "PAYMENT RECEIVED - THANK YOU");
+
+        assertEquals(0, transferService.linkClearMoves());
+
+        assertEquals(goldCard.getId(), reload(payment).getTransferAccount().getId());
+        assertMoney("120.00", financeManagerService.calculateAccountBalance(goldCard));
+    }
+
+    @Test
+    void choosingASegmentAlsoCategorisesThePayeesOtherUncategorisedTransactions() throws FileNotFoundException {
+        Transaction chosen = add(everyday, DAY, "-10.00", "TESCO");
+        Transaction uncategorised = add(everyday, DAY.minusDays(40), "-15.00", "TESCO");
+        Transaction alreadyChosen = add(everyday, DAY.minusDays(50), "-30.00", "TESCO");
+        alreadyChosen.setSegment("Other");
+        transactionRepository.save(alreadyChosen);
+
+        transactionService.updateTransactionSegment(chosen.getId(), new UpdateTransactionSegmentRequest("Supermarket", false, true));
+
+        assertEquals("Supermarket", reload(uncategorised).getSegment());
+        assertEquals("Other", reload(alreadyChosen).getSegment());
     }
 
     @Test

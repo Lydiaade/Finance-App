@@ -106,6 +106,7 @@ public class UploadService {
         fileUpload.setFailedTransactions(parsed.skippedRows().size() + duplicates.size());
         fileUploadRepository.save(fileUpload);
         transferService.connectImported(newTransactions);
+        transferService.linkClearMoves();
         columnMatchService.saveIfNew(match);
 
         return new UploadResultResponse(fileUpload.fileInfoResponseMapper(), duplicates, parsed.skippedRows());

@@ -62,6 +62,9 @@ public class Transaction {
     // True for a side the app added because the other account has no bank file. Null means false.
     private Boolean addedByApp;
 
+    // True for a move whose account you chose, rather than a payee rule. Null means false.
+    private Boolean moveChosen;
+
     public Transaction(String date, BankAccount account, BigDecimal amount, String category, String paid_to, String memo) {
         this.date = transformStringToDate(date);
         this.account = account;
@@ -226,6 +229,19 @@ public class Transaction {
 
     public void setAddedByApp(boolean addedByApp) {
         this.addedByApp = addedByApp;
+    }
+
+    public boolean isMoveChosen() {
+        return Boolean.TRUE.equals(moveChosen);
+    }
+
+    public void setMoveChosen(boolean moveChosen) {
+        this.moveChosen = moveChosen;
+    }
+
+    // Whether the user or a payee rule set the type, rather than it coming from the amount.
+    public boolean hasChosenType() {
+        return type != null;
     }
 
     public boolean isMove() {

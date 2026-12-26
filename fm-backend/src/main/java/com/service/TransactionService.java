@@ -208,10 +208,16 @@ public class TransactionService {
             payeeSegmentRuleRepository.save(rule);
         }
 
-        // 3. the payee's other transactions - only if applyToExisting is true.
+        // 3. the payee's other transactions: all of them if applyToExisting is true, or just the
+        // uncategorised ones when the payee is remembered, so earlier choices are never overwritten.
         int updatedCount = 0;
+        List<Transaction> others = List.of();
         if (request.applyToExisting()) {
-            List<Transaction> others = transactionRepository.findAllByPaidToExcludingId(paidTo, transactionId);
+            others = transactionRepository.findAllByPaidToExcludingId(paidTo, transactionId);
+        } else if (request.remembersPayee() && paidTo != null && !paidTo.isBlank()) {
+            others = transactionRepository.findUncategorisedByPaidToExcludingId(paidTo, transactionId);
+        }
+        if (!others.isEmpty()) {
             for (Transaction other : others) {
                 if (other.isMove()) {
                     transferService.clearMove(other);

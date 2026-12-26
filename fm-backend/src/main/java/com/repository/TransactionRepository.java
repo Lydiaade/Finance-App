@@ -67,6 +67,14 @@ public interface TransactionRepository extends JpaRepository<Transaction, Intege
     // Transactions whose other side isn't linked, for suggesting pairs.
     List<Transaction> findAllByLinkedTransactionIsNull();
 
+    // Moves whose other side the app added, because that account had no bank file.
+    List<Transaction> findAllByLinkedTransaction_AddedByAppTrue();
+
+    // The payee's other transactions with no segment yet. Moves between accounts aren't included.
+    @Query("SELECT t FROM Transaction t WHERE t.paid_to = :paidTo AND t.id <> :excludeId "
+            + "AND t.transferAccount IS NULL AND LOWER(t.segment) = 'undefined'")
+    List<Transaction> findUncategorisedByPaidToExcludingId(@Param("paidTo") String paidTo, @Param("excludeId") int excludeId);
+
     // Each segment name (lower case) with its number of transactions.
     @Query("SELECT LOWER(t.segment), COUNT(t) FROM Transaction t GROUP BY LOWER(t.segment)")
     List<Object[]> countBySegmentName();

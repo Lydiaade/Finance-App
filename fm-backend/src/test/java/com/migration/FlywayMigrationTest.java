@@ -58,7 +58,7 @@ class FlywayMigrationTest {
         List<String> applied = jdbcTemplate.queryForList(
                 "SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank", String.class);
 
-        assertEquals(List.of("1", "2"), applied);
+        assertEquals(List.of("1", "2", "3"), applied);
         assertEquals(17, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM segment", Integer.class));
     }
 
