@@ -70,6 +70,17 @@ export function linkMove(outTransactionId, inTransactionId) {
   );
 }
 
+// Links every pair that's clearly the same move, in all accounts. Returns how many.
+export async function linkClearMoves() {
+  const { linked } = await send(
+    `${BACKEND_URL}/transactions/moves/link-clear`,
+    "POST",
+    {},
+    "Couldn't match moves. Please try again."
+  );
+  return linked;
+}
+
 export function dismissMove(outTransactionId, inTransactionId) {
   return send(
     `${BACKEND_URL}/transactions/moves/dismiss`,

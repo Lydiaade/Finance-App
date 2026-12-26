@@ -64,6 +64,8 @@ function mockFetch({
   cards,
   failSearch = false,
   suggestions = () => [],
+  linkedMoves = 0,
+  updatedTransactionCount = 0,
 }) {
   searches = [];
   patches = [];
@@ -71,6 +73,9 @@ function mockFetch({
   global.fetch = jest.fn((url, options = {}) => {
     if (url.endsWith("/transactions/moves/suggestions")) {
       return response(200, suggestions());
+    }
+    if (url.endsWith("/transactions/moves/link-clear")) {
+      return response(200, { linked: linkedMoves });
     }
     if (url.includes("/move") && options.method) {
       moveRequests.push({
@@ -93,7 +98,7 @@ function mockFetch({
     }
     if (url.endsWith("/segment") && options.method === "PATCH") {
       patches.push(JSON.parse(options.body));
-      return response(200, { transaction: {}, updatedCount: 0 });
+      return response(200, { transaction: {}, updatedTransactionCount });
     }
     throw new Error(`Unexpected request ${url}`);
   });
@@ -470,4 +475,34 @@ test("a payment can be marked as moved to another account, and a move shows wher
       body: { accountId: 2, rememberForPayee: true },
     },
   ]);
+});
+
+test("Match moves links the clear matches and says how many", async () => {
+  mockFetch({ list: () => page([]), cards: () => page([]), linkedMoves: 37 });
+  await renderPage();
+
+  fireEvent.click(screen.getByRole("button", { name: "Match moves" }));
+
+  expect(await screen.findByRole("status")).toHaveTextContent(
+    "Linked 37 moves between your accounts."
+  );
+});
+
+test("says how many other payments to the payee got the same segment", async () => {
+  mockFetch({
+    list: () => page([]),
+    cards: () => page([row(1, "TESCO", "Undefined")]),
+    updatedTransactionCount: 14,
+  });
+  await renderPage();
+
+  fireEvent.change(await screen.findByLabelText(/^Segment for TESCO/), {
+    target: { value: "Supermarket" },
+  });
+
+  expect(
+    await screen.findByText(
+      "Supermarket also used for 14 other uncategorised payments to TESCO."
+    )
+  ).toBeInTheDocument();
 });

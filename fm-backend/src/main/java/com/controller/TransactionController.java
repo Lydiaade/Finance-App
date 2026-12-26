@@ -7,6 +7,7 @@ import com.dto.request.SetTransferAccountRequest;
 import com.dto.request.TransferPairRequest;
 import com.dto.request.UpdateTransactionSegmentRequest;
 import com.dto.request.UpdateTransactionTypeRequest;
+import com.dto.response.LinkedMovesResponse;
 import com.dto.response.SegmentPreviewResponse;
 import com.dto.response.TransactionResponse;
 import com.dto.response.TransferSuggestionResponse;
@@ -82,6 +83,12 @@ public class TransactionController {
     @PostMapping("/moves/link")
     public ResponseEntity<?> linkMove(@RequestBody TransferPairRequest request) {
         return respond(() -> transferService.linkPair(request), HttpStatus.OK);
+    }
+
+    // Links every clear match between accounts, including in transactions imported before.
+    @PostMapping("/moves/link-clear")
+    public ResponseEntity<LinkedMovesResponse> linkClearMoves() {
+        return new ResponseEntity<>(new LinkedMovesResponse(transferService.linkClearMoves()), HttpStatus.OK);
     }
 
     @PostMapping("/moves/dismiss")

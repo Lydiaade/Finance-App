@@ -77,7 +77,7 @@ class FlywayUpgradeTest {
         assertEquals(new BigDecimal("-12.50"), jdbc.queryForObject("SELECT amount FROM transaction WHERE id = 1", BigDecimal.class));
         assertEquals("EXACT", jdbc.queryForObject("SELECT match_type FROM payee_segment_rules WHERE id = 1", String.class));
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM account_balances", Integer.class));
-        assertEquals(List.of("0", "1", "2"), appliedVersions());
+        assertEquals(List.of("0", "1", "2", "3"), appliedVersions());
     }
 
     @Test
@@ -93,7 +93,7 @@ class FlywayUpgradeTest {
 
         try (ConfigurableApplicationContext context = new SpringApplicationBuilder(FinanceManagerApplication.class)
                 .run(arguments.toArray(String[]::new))) {
-            assertEquals(List.of("0", "1", "2"), appliedVersions());
+            assertEquals(List.of("0", "1", "2", "3"), appliedVersions());
             assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM transaction", Integer.class));
         }
     }

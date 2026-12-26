@@ -79,6 +79,8 @@ public class TransferService {
                 .orElseGet(() -> newSide(from, amount.negate(), request.date(), to, false));
         Transaction in = findSide(to, amount, request.date(), from)
                 .orElseGet(() -> newSide(to, amount, request.date(), from, false));
+        out.setMoveChosen(true);
+        in.setMoveChosen(true);
         link(out, in);
         return TransactionRowResponse.from(out);
     }
@@ -97,12 +99,17 @@ public class TransferService {
             throw new IllegalArgumentException("Choose a different account from the one it's in");
         }
         moveTo(transaction, other);
+        transaction.setMoveChosen(true);
+        transactionRepository.save(transaction);
         if (request.remembersPayee() && transaction.getPaid_to() != null && !transaction.getPaid_to().isBlank()) {
             PayeeSegmentRule rule = payeeSegmentRuleRepository.findByPaidTo(transaction.getPaid_to())
                     .orElseGet(() -> new PayeeSegmentRule(transaction.getPaid_to(), UNDEFINED_SEGMENT_NAME));
             rule.setSegment(UNDEFINED_SEGMENT_NAME);
             rule.setTransferAccount(other);
             payeeSegmentRuleRepository.save(rule);
+            // The rule shows the payee's other payments are moves too, so any with a clear match link
+            // now. This one stays with the account just chosen.
+            linkClear(unlinkedTransactions().stream().filter(unlinked -> unlinked.getId() != transactionId).toList());
         }
         return TransactionRowResponse.from(transaction);
     }
@@ -120,51 +127,51 @@ public class TransferService {
         connect(transaction);
     }
 
-    // Pairs that look like the same move: the same amount out of one account and into another
-    // within 3 days, not already linked and not said to be different. Two sides you've each marked
-    // as a move to the other's account are paired up to 10 days apart, since they'd otherwise both
-    // count. Never linked without asking.
+    // Pairs that look like the same move (see MoveMatcher), closest dates first.
     @Transactional(readOnly = true)
     public List<TransferSuggestionResponse> getSuggestions() {
+        return moveMatcher().possiblePairs(unlinkedTransactions()).stream()
+                .limit(MAXIMUM_SUGGESTIONS)
+                .map(pair -> new TransferSuggestionResponse(TransactionRowResponse.from(pair.out()), TransactionRowResponse.from(pair.in())))
+                .toList();
+    }
+
+    // Links every pair that's clearly the same move, across all accounts and dates, and returns how
+    // many. Pairs that aren't clear are left as suggestions.
+    @Transactional
+    public int linkClearMoves() {
+        return linkClear(unlinkedTransactions());
+    }
+
+    private int linkClear(List<Transaction> transactions) {
+        List<MoveMatcher.Pair> pairs = moveMatcher().clearPairs(transactions);
+        for (MoveMatcher.Pair pair : pairs) {
+            replaceGuessAndLink(pair.out(), pair.in());
+        }
+        return pairs.size();
+    }
+
+    private MoveMatcher moveMatcher() {
         Set<String> dismissed = new HashSet<>();
         for (DismissedTransferPair pair : dismissedTransferPairRepository.findAll()) {
             dismissed.add(pair.getOutTransactionId() + ":" + pair.getInTransactionId());
         }
-        Map<BigDecimal, List<Transaction>> moneyIn = new HashMap<>();
-        List<Transaction> moneyOut = new ArrayList<>();
-        for (Transaction transaction : transactionRepository.findAllByLinkedTransactionIsNull()) {
-            if (transaction.getAmount().signum() > 0) {
-                moneyIn.computeIfAbsent(transaction.getAmount().stripTrailingZeros(), amount -> new ArrayList<>()).add(transaction);
-            } else if (transaction.getAmount().signum() < 0) {
-                moneyOut.add(transaction);
-            }
-        }
-        List<Transaction[]> pairs = new ArrayList<>();
-        for (Transaction out : moneyOut) {
-            for (Transaction in : moneyIn.getOrDefault(out.getAmount().negate().stripTrailingZeros(), List.of())) {
-                if (couldBeTheSameMove(out, in)
-                        && daysBetween(out.getDate(), in.getDate()) <= windowFor(out, in)
-                        && !dismissed.contains(out.getId() + ":" + in.getId())) {
-                    pairs.add(new Transaction[]{out, in});
-                }
-            }
-        }
-        // Closest dates first, then newest, each transaction in one suggestion at most.
-        pairs.sort(Comparator.<Transaction[]>comparingLong(pair -> daysBetween(pair[0].getDate(), pair[1].getDate()))
-                .thenComparing(pair -> pair[0].getDate(), Comparator.reverseOrder()));
-        Set<Integer> used = new HashSet<>();
-        List<TransferSuggestionResponse> suggestions = new ArrayList<>();
-        for (Transaction[] pair : pairs) {
-            if (suggestions.size() == MAXIMUM_SUGGESTIONS) {
-                break;
-            }
-            if (!used.contains(pair[0].getId()) && !used.contains(pair[1].getId())) {
-                used.add(pair[0].getId());
-                used.add(pair[1].getId());
-                suggestions.add(new TransferSuggestionResponse(TransactionRowResponse.from(pair[0]), TransactionRowResponse.from(pair[1])));
-            }
-        }
-        return suggestions;
+        return new MoveMatcher(payeeSegmentRuleRepository.findAll(),
+                pair -> dismissed.contains(pair.out().getId() + ":" + pair.in().getId()));
+    }
+
+    // Includes transactions whose other side was only added by the app, which a real one can replace.
+    private List<Transaction> unlinkedTransactions() {
+        List<Transaction> transactions = new ArrayList<>(transactionRepository.findAllByLinkedTransactionIsNull());
+        transactions.addAll(transactionRepository.findAllByLinkedTransaction_AddedByAppTrue());
+        return transactions;
+    }
+
+    // Unlinking first removes a side the app added in the account a payee rule guessed.
+    private void replaceGuessAndLink(Transaction out, Transaction in) {
+        detach(out);
+        detach(in);
+        link(out, in);
     }
 
     @Transactional
@@ -177,10 +184,10 @@ public class TransferService {
         if (out.getAmount().signum() >= 0 || out.getAmount().negate().compareTo(in.getAmount()) != 0) {
             throw new IllegalArgumentException("A move needs money out of one account and the same amount into the other");
         }
-        if (out.getLinkedTransaction() != null || in.getLinkedTransaction() != null || !couldBeTheSameMove(out, in)) {
+        if (!moveMatcher().couldBeTheSameMove(out, in)) {
             throw new IllegalArgumentException("One of these is already part of another move between your accounts");
         }
-        link(out, in);
+        replaceGuessAndLink(out, in);
         return TransactionRowResponse.from(out);
     }
 
@@ -274,7 +281,17 @@ public class TransferService {
     }
 
     // Turns a move back into an ordinary transaction (e.g. a segment was chosen for it).
+    // Undoing a link between two real transactions is remembered, so matching won't link them again.
     public void clearMove(Transaction transaction) {
+        Transaction other = transaction.getLinkedTransaction();
+        if (other != null && !other.isAddedByApp()) {
+            Transaction out = transaction.getAmount().signum() < 0 ? transaction : other;
+            Transaction in = out == transaction ? other : transaction;
+            if (!dismissedTransferPairRepository.existsByOutTransactionIdAndInTransactionId(out.getId(), in.getId())) {
+                dismissedTransferPairRepository.save(new DismissedTransferPair(out.getId(), in.getId()));
+            }
+        }
+        transaction.setMoveChosen(false);
         detach(transaction);
         transaction.setTransferAccount(null);
         transaction.setType(null);
@@ -307,6 +324,7 @@ public class TransferService {
                 transaction.setLinkedTransaction(null);
                 transaction.setTransferAccount(null);
                 transaction.setType(null);
+                transaction.setMoveChosen(false);
                 transactionRepository.save(transaction);
             }
         }
@@ -336,6 +354,7 @@ public class TransferService {
         if (side.getFileUpload() != null) {
             side.setTransferAccount(null);
             side.setType(null);
+            side.setMoveChosen(false);
         }
         transactionRepository.save(side);
     }
@@ -383,17 +402,6 @@ public class TransferService {
             throw new IllegalArgumentException("Choose both transactions");
         }
         return transactionRepository.findById(id).orElseThrow(() -> new FileNotFoundException("This transaction does not exist"));
-    }
-
-    // Money out of one account and into another, where neither side says it's a move to some other account.
-    private boolean couldBeTheSameMove(Transaction out, Transaction in) {
-        return out.getAccount().getId() != in.getAccount().getId()
-                && (out.getTransferAccount() == null || out.getTransferAccount().getId() == in.getAccount().getId())
-                && (in.getTransferAccount() == null || in.getTransferAccount().getId() == out.getAccount().getId());
-    }
-
-    private int windowFor(Transaction out, Transaction in) {
-        return out.isMove() && in.isMove() ? MARKED_MATCH_DAYS : MATCH_DAYS;
     }
 
     private long daysBetween(LocalDate a, LocalDate b) {

@@ -77,12 +77,13 @@ function Help() {
             aren&apos;t added twice, so the dates can overlap.
           </li>
           <li>
-            Give any payments listed as “to categorise” a segment. The app
-            remembers it for that payee, and you can change what it remembers in{" "}
+            Give any payments listed as “to categorise” a segment. It&apos;s
+            also used for that payee&apos;s other uncategorised payments, and
+            remembered for new ones. You can change what it remembers in{" "}
             <Link to="/payee-rules">Payee rules</Link>.
           </li>
           <li>
-            Confirm any moves between your accounts at the top of{" "}
+            Check any moves the app wasn&apos;t sure about at the top of{" "}
             <Link to="/transactions">Transactions</Link>.
           </li>
           <li>
@@ -191,9 +192,15 @@ function Help() {
       <Section id="moves">
         <p>
           Money moved between your own accounts isn&apos;t income or spending.
-          When both sides are imported, Transactions suggests the pair: choose
-          “Link them”. If only one side is there, choose “Moved to” or “Moved
-          from” in the payment&apos;s segment list.
+          Each import links the two sides when the amounts match, the dates are
+          a few days apart and it&apos;s clearly a move. Less certain ones are
+          suggested on Transactions: choose “Link them”. If only one side is
+          there, choose “Moved to” or “Moved from” in the payment&apos;s segment
+          list.
+        </p>
+        <p>
+          To check everything you&apos;ve already imported, choose Match moves
+          on <Link to="/transactions">Transactions</Link>.
         </p>
         <p className="mb-0">
           Money moved into savings, an ISA, investments or a pension counts as

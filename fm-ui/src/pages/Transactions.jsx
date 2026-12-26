@@ -11,6 +11,7 @@ import { searchTransactions } from "../helpers/transactions";
 import {
   dismissMove,
   fetchMoveSuggestions,
+  linkClearMoves,
   linkMove,
   setTransferAccount,
 } from "../helpers/moves";
@@ -163,6 +164,8 @@ function Transactions() {
   const [showAllCards, setShowAllCards] = useState(false);
   const [busyId, setBusyId] = useState(null);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [matching, setMatching] = useState(false);
   const latestRequest = useRef(0);
   const pagesShown = useRef(1);
 
@@ -272,6 +275,7 @@ function Transactions() {
     if (!choice || choice === choiceFor(transaction)) return;
     setBusyId(transaction.id);
     setError("");
+    setNotice("");
     try {
       if (choice.startsWith(MOVE_PREFIX)) {
         await setTransferAccount(
@@ -280,13 +284,47 @@ function Transactions() {
           remember
         );
       } else {
-        await updateTransactionSegment(transaction.id, choice, false, remember);
+        const { updatedTransactionCount: others } =
+          await updateTransactionSegment(
+            transaction.id,
+            choice,
+            false,
+            remember
+          );
+        if (others > 0) {
+          setNotice(
+            `${choice} also used for ${others} other uncategorised ${
+              others === 1 ? "payment" : "payments"
+            } to ${transaction.paid_to}.`
+          );
+        }
       }
       refresh();
     } catch (err) {
       setError(err.message);
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const matchMoves = async () => {
+    setMatching(true);
+    setError("");
+    setNotice("");
+    try {
+      const linked = await linkClearMoves();
+      setNotice(
+        linked === 0
+          ? "No more clear matches between your accounts."
+          : `Linked ${linked} ${
+              linked === 1 ? "move" : "moves"
+            } between your accounts.`
+      );
+      refresh();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setMatching(false);
     }
   };
 
@@ -319,6 +357,13 @@ function Transactions() {
       <div className="page-header">
         <h1 className="pageTitle">Transactions</h1>
         <div className="d-flex flex-wrap gap-2">
+          <Button
+            variant="outline-primary"
+            onClick={matchMoves}
+            disabled={matching}
+          >
+            {matching ? "Matching…" : "Match moves"}
+          </Button>
           <Link className="btn btn-outline-primary" to="/addTransaction">
             Add one
           </Link>
@@ -377,6 +422,11 @@ function Transactions() {
           <Button size="sm" variant="outline-danger" onClick={() => load()}>
             Retry
           </Button>
+        </Alert>
+      )}
+      {notice && (
+        <Alert variant="success" role="status">
+          {notice}
         </Alert>
       )}
       {rows === null && !error && (
