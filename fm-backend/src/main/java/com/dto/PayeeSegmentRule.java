@@ -7,11 +7,13 @@ import java.util.Objects;
 // FM-19: represents an ongoing, user-established classification rule - "transactions paid to X
 // should default to segment Y going forward" - established whenever a user edits a transaction's
 // segment (TransactionService.updateTransactionSegment). Consulted by CSVHelper on import and by
-// TransactionService.addManualTransaction when no explicit segment is supplied. At most one row
-// per paid_to (upsert semantics enforced in the service layer, not a DB constraint - see AC doc
-// Flag F5, left open rather than unilaterally added under ddl-auto: update).
+// TransactionService.addManualTransaction when no explicit segment is supplied. At most one rule
+// per match type and paid_to, enforced by the service and by the database (V2__unique_payee_rules,
+// which also makes "contains" patterns unique ignoring case).
 @Entity
-@Table(name = "payee_segment_rules")
+@Table(name = "payee_segment_rules",
+        uniqueConstraints = @UniqueConstraint(name = "uk_payee_segment_rules_match_type_paid_to",
+                columnNames = {"matchType", "paid_to"}))
 public class PayeeSegmentRule {
 
     @Id
@@ -29,9 +31,10 @@ public class PayeeSegmentRule {
     private String paid_to;
     private String segment;
 
-    // Null for rules saved before "contains" rules existed, which are exact matches.
+    // Rules saved before "contains" rules existed were made exact matches by V2__unique_payee_rules.
     @Enumerated(EnumType.STRING)
-    private PayeeMatchType matchType;
+    @Column(nullable = false)
+    private PayeeMatchType matchType = PayeeMatchType.EXACT;
 
     // Set when the payee's payments are moves to one of your accounts; segment is then "Undefined".
     @ManyToOne

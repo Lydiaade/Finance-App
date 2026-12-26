@@ -6,10 +6,15 @@ spring:
     url: jdbc:postgresql://localhost:5332/transaction
     username: lydia
     password: password
+  # Flyway changes the schema (src/main/resources/db/migration); Hibernate only checks it matches
+  # the entities. A database Hibernate built before Flyway has no history table, so it's baselined
+  # at version 0 and V1 brings it up to date.
+  flyway:
+    baseline-on-migrate: true
+    baseline-version: 0
   jpa:
     hibernate:
-#      ddl-auto: create-drop
-      ddl-auto: update
+      ddl-auto: validate
     properties:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect

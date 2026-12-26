@@ -15,7 +15,7 @@ This document gives Claude Code (or any AI coding assistant) the context needed 
 ### Backend — `fm-backend/`
 - **Java 21**, **Spring Boot 3.0.2**, Maven
 - **PostgreSQL**, run locally via `docker-compose.yml` (currently uses plaintext dev credentials — fine for local, must change before any real deployment)
-- **Spring Data JPA / Hibernate**, `ddl-auto: update` (acceptable for dev; flag if a task moves toward production — recommend Flyway or Liquibase migrations at that point rather than continuing to rely on auto-DDL)
+- **Spring Data JPA / Hibernate**, with **Flyway** owning the schema: migrations live in `fm-backend/src/main/resources/db/migration`, and Hibernate runs with `ddl-auto: validate`, so the app won't start if the entities and the schema disagree
 - **Layered architecture**, strictly: `controller → service → repository`, with DTOs separated into `dto`, `dto.request`, and `dto.response` packages
 - REST API on port 8080. **No authentication/authorization yet** (see Auth & Security below)
 - Existing domains: bank accounts, transactions, CSV upload/upload history, segments (budget categories)
@@ -84,7 +84,8 @@ Whatever approach is chosen:
 
 ## Known Gotchas / Guardrails
 
-- `ddl-auto: update` is fine for now, but don't let it quietly persist if a task pushes this toward production — call it out and recommend proper migrations.
+- **Schema changes go in a new Flyway migration**, `V<next number>__description.sql`, written for PostgreSQL, alongside the entity change. Never edit a migration that has been merged: Flyway checks each one's checksum and refuses to start if one changes. A new column on a table that has rows must allow nulls or have a default. The H2 test suite builds its schema from the entities (Flyway is off there), so `FlywayMigrationTest` and `FlywayUpgradeTest` are what check the migrations, against PostgreSQL in Docker; they're skipped when Docker isn't running, so run them with Docker up before opening a PR that changes the schema.
+- A database Hibernate built before Flyway is baselined at version 0 on its first start, and `V1__baseline.sql` adds whatever it lacks without touching existing rows.
 - The hardcoded backend URL in `fm-ui/src/config.js` should move to environment-based config when deployment work starts — flag it rather than silently working around it.
 - No auth exists yet — don't assume authenticated requests, tokens, or user context exist in either the frontend or backend unless a task is specifically building that.
 - `fm-backend/pom.xml` compiles to **Java 17** (`<java.version>17</java.version>`, passed to the compiler as `<release>`), Spring Boot 3's baseline; it runs on newer JDKs. Java 17 language features are fine, Java 21 ones aren't. Compiling to 21 was tried and fails: Spring Boot 3.0.2 can't read Java 21 class files ("Failed to read candidate component class"). Moving to 21 needs a Spring Boot upgrade to 3.2 or later first.
@@ -94,7 +95,7 @@ Whatever approach is chosen:
 
 ## Current Focus
 
-The new design in `docs/Finance App build plan.md` is built: tickets 1 to 14 and 17 are done. Tickets 15 and 16, the tax work (payslips, then the Tax view), are left until later; ticket 15 gets an independent review when it's built. Each ticket names its screens in `docs/design/`: match their look with the existing React and react-bootstrap components, don't copy the markup. Later, separate from the plan: Flyway migrations (also needed for unique constraints on the payee rule tables), authentication (see Auth & Security) and deployment prep (the hardcoded backend URL). Money rules, segment roles, starting segments, accounts, balances and the ISA allowance are in `docs/finance-rules.md`: read it for any task involving money totals. When priority is unclear, infer from the most recent commits/branch or the active Notion ticket, and ask rather than guess if it's genuinely ambiguous.
+The new design in `docs/Finance App build plan.md` is built: tickets 1 to 14 and 17 are done. Tickets 15 and 16, the tax work (payslips, then the Tax view), are left until later; ticket 15 gets an independent review when it's built. Each ticket names its screens in `docs/design/`: match their look with the existing React and react-bootstrap components, don't copy the markup. Later, separate from the plan: authentication (see Auth & Security) and deployment prep (the hardcoded backend URL). Flyway migrations are done. Money rules, segment roles, starting segments, accounts, balances and the ISA allowance are in `docs/finance-rules.md`: read it for any task involving money totals. When priority is unclear, infer from the most recent commits/branch or the active Notion ticket, and ask rather than guess if it's genuinely ambiguous.
 
 ## How to Deliver Work
 
