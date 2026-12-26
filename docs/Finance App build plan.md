@@ -21,8 +21,8 @@
 | 11 | Dated balances and net worth | Both | Medium | Done (#56) |
 | 12 | ISA allowance | Both | Small | Done (#57) |
 | 17 | Linked transfers | Both, with a separate review | Medium | Done (#60) |
-| 13 | Overview tabs and month insights | Both | Medium | In review (#61) |
-| 14 | Year view | Both | Medium | Not started |
+| 13 | Overview tabs and month insights | Both | Medium | Done (#61) |
+| 14 | Year view | Both | Medium | In review (#62) |
 | 15 | Payslips and tax rates | Both, with a separate review | Large | Later |
 | 16 | Tax view | Both | Medium | Later |
 
@@ -256,18 +256,20 @@ Built: the Year tab, like the Tax tab, appears when its ticket (14) is built, so
 
 Design: [tax year](https://claude.ai/artifact/GWn4i29AF2UHisRi29ZEGu#artboard-Year), [calendar year](https://claude.ai/artifact/GWn4i29AF2UHisRi29ZEGu#artboard-YearCalendar) and [phone](https://claude.ai/artifact/GWn4i29AF2UHisRi29ZEGu#artboard-YearPhone)
 
-- [ ] Add one endpoint that takes a start month and returns 12 months: each account’s balance at the end of each month, each month’s totals, and spending by segment and month
-- [ ] Work out a past balance, because the app only works out today’s now. Start from the nearest balance entered, plus or minus the transactions between. Leave a gap where there’s no data
-- [ ] Load the year’s transactions once, instead of running the month calculation 12 times, because each run loads everything since your first budget
-- [ ] Draw one line for each account with Recharts, which is already installed, and show exact amounts on hover or tap
-- [ ] Show net worth, how much it has changed and what changed it
-- [ ] In the tax year view, show the ISA allowance left from `GET /isa/allowance?taxYear=`. If no allowance is entered for that year, link to the Accounts screen
-- [ ] Show the year’s money bar using the existing `MoneyBar` component, spending by segment and the monthly table
-- [ ] Add a switch between tax year (April to March) and calendar year (January to December), and remember the choice. Leave future months empty, and let people move between years
+- [x] Add one endpoint that takes a start month and returns 12 months: each account’s balance at the end of each month, each month’s totals, and spending by segment and month
+- [x] Work out a past balance, because the app only works out today’s now. Start from the nearest balance entered, plus or minus the transactions between. Leave a gap where there’s no data
+- [x] Load the year’s transactions once, instead of running the month calculation 12 times, because each run loads everything since your first budget
+- [x] Draw one line for each account with Recharts, which is already installed, and show exact amounts on hover or tap
+- [x] Show net worth, how much it has changed and what changed it
+- [x] In the tax year view, show the ISA allowance left from `GET /isa/allowance?taxYear=`. If no allowance is entered for that year, link to the Accounts screen
+- [x] Show the year’s money bar using the existing `MoneyBar` component, spending by segment and the monthly table
+- [x] Add a switch between tax year (April to March) and calendar year (January to December), and remember the choice. Leave future months empty, and let people move between years
 
 **Done when:** the latest net worth equals the Accounts screen, and every yearly total equals its month screens added together.
 
 Decided: “Pension, interest and growth” in What changed it is the change in net worth that the other lines don’t explain.
+
+Built: endpoint `GET /dashboard/year?start=yyyy-MM`. A past balance comes from the nearest balance entered, before or after (the earlier one on a tie); months before an account’s first balance or transaction are gaps. This month’s point is today’s balance, as on the Accounts screen. The net worth change only counts accounts with a balance at both ends, and the page names any it leaves out. Each loan gets its own line in What changed it; credit cards fall into the last line. Recharts was reinstalled (it was removed in #58). Up to 8 accounts are drawn, keeping the largest, each with a fixed colour checked for colour blindness; the table lists every account.
 
 To fill in earlier months, enter old balances from your spreadsheet with Update balance and their real dates.
 

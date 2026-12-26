@@ -6,6 +6,7 @@ import MonthBudgets from "../components/MonthBudgets";
 import CategorisePanel from "../components/CategorisePanel";
 import LeftToSpend from "../components/LeftToSpend";
 import MonthDifferences from "../components/MonthDifferences";
+import OverviewTabs from "../components/OverviewTabs";
 import { fetchDashboard, shiftMonth } from "../helpers/dashboard";
 import { thisMonthIso } from "../helpers/budgets";
 import {
@@ -80,6 +81,7 @@ function MonthlyDashboard() {
 
   return (
     <div className="month-page">
+      <OverviewTabs />
       <header className="month-header">
         <div className="month-nav">
           <Button

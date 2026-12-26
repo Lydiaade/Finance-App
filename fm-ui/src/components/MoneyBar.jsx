@@ -7,7 +7,8 @@ function percentOf(amount, total) {
 
 // The four amounts that share out the money that came in, and the bar that shows them.
 // lead shows "Left over this month" above the bar; this month leads with left to spend instead.
-function MoneyBar({ summary, spendingBudget, lead = true }) {
+// period is "month" or "year", for the wording.
+function MoneyBar({ summary, spendingBudget, lead = true, period = "month" }) {
   const income = moneyIn(summary);
   const leftOver = Number(summary.leftOver);
   const overspent = leftOver < 0;
@@ -21,7 +22,7 @@ function MoneyBar({ summary, spendingBudget, lead = true }) {
         : `of ${formatMoney(spendingBudget)} budget`,
     saved:
       summary.savingsRate === null
-        ? "No take-home pay this month"
+        ? `No take-home pay this ${period}`
         : `${Math.round(Number(summary.savingsRate) * 100)}% of take-home pay`,
     leftOver: overspent
       ? "More went out than came in"

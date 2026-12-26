@@ -339,3 +339,140 @@
     grid-row: 2;
   }
 }
+
+.overview-tabs .nav-link {
+  color: var(--fm-text-muted);
+}
+
+.overview-tabs .nav-link.active {
+  color: var(--fm-green);
+  font-weight: 600;
+}
+
+.year-header {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.year-net-worth {
+  margin-bottom: 16px;
+}
+
+.year-up {
+  color: var(--fm-green);
+}
+
+.year-card {
+  margin-bottom: 24px;
+}
+
+.year-chart {
+  margin: 8px 0 16px;
+}
+
+.year-tooltip {
+  padding: 8px 12px;
+  border: 1px solid var(--fm-border);
+  border-radius: var(--fm-radius);
+  background: var(--fm-surface);
+  color: var(--fm-text);
+  font-size: 0.875rem;
+  box-shadow: 0 2px 8px rgba(24, 33, 30, 0.08);
+}
+
+.year-swatch {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+}
+
+.year-line-swatch {
+  display: inline-block;
+  width: 16px;
+  height: 3px;
+  margin-right: 8px;
+  vertical-align: middle;
+  border-radius: 2px;
+}
+
+.year-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 0 24px;
+}
+
+.year-rows {
+  margin-bottom: 12px;
+}
+
+.year-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--fm-border);
+}
+
+.year-isa-left {
+  font-size: 1.75rem;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+
+.year-segment-bars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.year-segment-bars li {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 3fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 4px 0;
+}
+
+.year-segment-track {
+  height: 12px;
+}
+
+.year-segment-bar {
+  display: block;
+  height: 12px;
+  min-width: 4px;
+  border-radius: 0 4px 4px 0;
+  background: var(--fm-spent);
+}
+
+.year-segment-amount {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.year-heat-table td {
+  background: color-mix(in srgb, var(--fm-spent) calc(var(--heat, 0) * 40%), transparent);
+}
+
+.year-heat-table tfoot td,
+.year-heat-table tfoot th,
+.year-heat-table td:last-child {
+  background: transparent;
+}
+
+@media (max-width: 767.98px) {
+  .year-segment-bars li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .year-segment-track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+.year-accounts-table td {
+  white-space: nowrap;
+}
