@@ -1,0 +1,35 @@
+.help-page {
+  max-width: 760px;
+}
+
+.help-contents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-bottom: 24px;
+}
+
+.help-section {
+  margin-bottom: 20px;
+  scroll-margin-top: 16px;
+}
+
+.help-section h3 {
+  margin-top: 20px;
+}
+
+.help-section li + li {
+  margin-top: 6px;
+}
+
+.help-section dd + dt {
+  margin-top: 12px;
+}
+
+.help-section dd {
+  margin-bottom: 0;
+}
+
+.help-example {
+  max-width: 24rem;
+}

@@ -34,6 +34,13 @@ const SECTIONS = [
     to: "/segments",
     matches: (path) => path.startsWith("/segments") || path === "/payee-rules",
   },
+  {
+    label: "Help",
+    to: "/help",
+    matches: (path) => path === "/help",
+    // The bottom bar has no room for a fifth item; on phones Help is a Settings tab.
+    desktopOnly: true,
+  },
 ];
 
 // One menu: a sidebar on desktop and a bottom bar on phones (see theme.css).
@@ -51,7 +58,9 @@ function NavigationBar() {
           <Link
             key={section.label}
             to={section.to}
-            className={`app-nav-link${active ? " active" : ""}`}
+            className={`app-nav-link${active ? " active" : ""}${
+              section.desktopOnly ? " d-none d-md-block" : ""
+            }`}
             aria-current={active ? "page" : undefined}
           >
             {section.label}

@@ -19,6 +19,11 @@ function SettingsTabs() {
           Payee rules
         </Nav.Link>
       </Nav.Item>
+      <Nav.Item className="d-md-none">
+        <Nav.Link as={NavLink} to="/help">
+          Help
+        </Nav.Link>
+      </Nav.Item>
     </Nav>
   );
 }

@@ -15,7 +15,7 @@ function activeItem(nav) {
   return within(nav).getAllByRole("link").filter((link) => link.getAttribute("aria-current") === "page");
 }
 
-test("shows the four sections and the app name", () => {
+test("shows the sections and the app name", () => {
   const nav = renderAt("/month");
 
   expect(within(nav).getByRole("link", { name: "Finance Manager" })).toHaveAttribute("href", "/");
@@ -23,6 +23,7 @@ test("shows the four sections and the app name", () => {
   expect(within(nav).getByRole("link", { name: "Transactions" })).toHaveAttribute("href", "/transactions");
   expect(within(nav).getByRole("link", { name: "Accounts" })).toHaveAttribute("href", "/accounts");
   expect(within(nav).getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/segments");
+  expect(within(nav).getByRole("link", { name: "Help" })).toHaveAttribute("href", "/help");
 });
 
 test.each([
@@ -46,6 +47,7 @@ test.each([
   ["/segments", "Settings"],
   ["/segments/3/merge", "Settings"],
   ["/payee-rules", "Settings"],
+  ["/help", "Help"],
 ])("on %s, %s is the current section", (path, section) => {
   const nav = renderAt(path);
 
