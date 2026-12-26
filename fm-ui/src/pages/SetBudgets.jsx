@@ -216,7 +216,9 @@ function SetBudgets() {
                 </Form.Select>
               </Form.Group>
               <p className="text-muted mb-0">
-                Earlier months keep their old budgets.
+                Repeats every month until you change it. Earlier months keep
+                their old budgets.{" "}
+                <Link to="/help#budgets">How budgets work</Link>
               </p>
             </div>
 

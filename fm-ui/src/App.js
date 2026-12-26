@@ -17,6 +17,7 @@ import YearView from "./pages/YearView";
 import SetBudgets from "./pages/SetBudgets";
 import Transactions from "./pages/Transactions";
 import Import from "./pages/Import";
+import Help from "./pages/Help";
 
 // Old account links (/:id/transactions and /:id/edit) open the new account pages.
 function RedirectToAccount({ suffix = "" }) {
@@ -63,6 +64,7 @@ class App extends Component {
             <Route path="/month" element={<MonthlyDashboard />} />
             <Route path="/year" element={<YearView />} />
             <Route path="/budgets" element={<SetBudgets />} />
+            <Route path="/help" element={<Help />} />
             <Route
               path="/:id/edit"
               element={<RedirectToAccount suffix="/edit" />}
