@@ -7,6 +7,9 @@ spring:
     driver-class-name: org.h2.Driver
     username: sa
     password:
+  # The migrations are PostgreSQL; the tests in com.migration run them against PostgreSQL.
+  flyway:
+    enabled: false
   jpa:
     hibernate:
       ddl-auto: create-drop
