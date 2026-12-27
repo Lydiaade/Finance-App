@@ -225,7 +225,7 @@ Design: [add an account](https://claude.ai/artifact/GWn4i29AF2UHisRi29ZEGu#artbo
 An ISA is a tax wrapper around savings or investments, not a type of its own. Today an account is either an ISA or one of those, so a stocks and shares ISA is grouped with savings.
 
 - [ ] Take ISA out of the account types, and add an optional kind of ISA: cash, Help to Buy, stocks and shares, or Lifetime
-- [ ] On the form, show “This is an ISA” only for Savings and Investments. Savings offers cash, Help to Buy and Lifetime; Investments offers stocks and shares and Lifetime. Refuse any other pairing in the backend too
+- [ ] On the add and edit forms, show “This is an ISA” only for Savings and Investments. Existing accounts can be changed at any time, keeping their transactions and balances, and the ISA allowance is worked out again from their past moves. Savings offers cash, Help to Buy and Lifetime; Investments offers stocks and shares and Lifetime. Refuse any other pairing in the backend too
 - [ ] Add a Flyway migration that turns existing ISA accounts into Savings with the kind “not set”, and ask for the type and kind on the Accounts screen. Never guess from the name
 - [ ] Use the kind of ISA instead of `BankAccountType.ISA` in `MoveRules` and `IsaService`. Money into any ISA counts as saved and towards the allowance, each once
 - [ ] Group ISAs with the savings or investments they hold, with an ISA label beside the name, and list what was paid into each ISA under the allowance
