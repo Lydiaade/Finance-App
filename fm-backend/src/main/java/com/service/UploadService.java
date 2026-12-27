@@ -59,10 +59,20 @@ public class UploadService {
     // A row is a likely duplicate when the account already has a transaction with the same date,
     // amount, payee and memo. Matching is by count, so two identical rows in one file are both
     // saved the first time, and re-importing the file saves neither.
-    @Transactional
-    public UploadResultResponse saveFile(MultipartFile file, int bankAccountId) throws IOException, InvalidCsvFileException, ColumnMatchNeededException {
+    // Replacing a past import (its columns were wrong) removes it first, so its rows aren't taken
+    // for duplicates. Any failure rolls the removal back, so the past import is never lost.
+    @Transactional(rollbackFor = Exception.class)
+    public UploadResultResponse saveFile(MultipartFile file, int bankAccountId, Long replaces) throws IOException, InvalidCsvFileException, ColumnMatchNeededException {
         BankAccount bankAccount = accountRepository.findById(bankAccountId)
                 .orElseThrow(() -> new FileNotFoundException("This bank account does not exist"));
+        if (replaces != null) {
+            FileUpload replaced = getFile(replaces);
+            if (replaced.getBankAccount() == null || replaced.getBankAccount().getId() != bankAccountId) {
+                throw new IllegalArgumentException("That import is for a different account");
+            }
+            deleteFile(replaces);
+            fileUploadRepository.flush();
+        }
         String content = new String(file.getBytes(), StandardCharsets.UTF_8);
         FileLayout layout = csvHelper.readLayout(content);
         ColumnMatch match = columnMatchService.matchFor(bankAccount, layout)

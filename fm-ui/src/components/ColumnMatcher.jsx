@@ -23,7 +23,8 @@ function exampleAmount(value) {
 }
 
 // The "Match the columns" screen: which column of the file is the date, payee, amount and so on.
-function ColumnMatcher({ layout, onSave, onCancel }) {
+// replacing is the past import that saving will replace, if there is one.
+function ColumnMatcher({ layout, onSave, onCancel, replacing = null }) {
   const { columns, examples, suggestedMatch } = layout;
   const [roles, setRoles] = useState(() => rolesFrom(suggestedMatch, columns));
   const [dateFormat, setDateFormat] = useState(
@@ -111,8 +112,13 @@ function ColumnMatcher({ layout, onSave, onCancel }) {
       </Button>
       <h2 className="h4">Match the columns</h2>
       <p className="text-muted">
-        You only do this once for each account. Later files will import straight
-        away.
+        {replacing
+          ? `Saving replaces the ${replacing.successfulTransactions} ${
+              replacing.successfulTransactions === 1
+                ? "transaction"
+                : "transactions"
+            } from ${replacing.fileName}. Later files use these columns too.`
+          : "Later files for this account use the same columns. You can change them if something looks wrong."}
       </p>
       {isBarclays && (
         <Alert variant="light" className="border">
@@ -208,7 +214,7 @@ function ColumnMatcher({ layout, onSave, onCancel }) {
       )}
       <div className="d-flex gap-2 mt-3">
         <Button type="submit" disabled={busy}>
-          Save and import
+          {replacing ? "Save and replace" : "Save and import"}
         </Button>
         <Button variant="outline-primary" onClick={onCancel} disabled={busy}>
           Cancel

@@ -95,8 +95,10 @@ function Help() {
           </li>
         </ol>
         <p className="mb-0">
-          Imported the wrong file? Choose Undo beside it under Past imports on
-          the <Link to="/import">Import page</Link>.
+          Dates, payees or amounts wrong after an import? Choose Fix columns
+          beside it under Past imports on the{" "}
+          <Link to="/import">Import page</Link>. Imported the wrong file
+          altogether? Choose Undo instead.
         </p>
       </Section>
 
