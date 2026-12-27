@@ -34,9 +34,11 @@ public class UploadController {
     }
 
     @PostMapping("/upload")
-    public ResponseEntity<?> uploadTransactions(@RequestParam("file") MultipartFile file, @RequestParam("bankAccount") int bankAccountId) {
+    // replaces is a past import of the same account that this file takes the place of.
+    public ResponseEntity<?> uploadTransactions(@RequestParam("file") MultipartFile file, @RequestParam("bankAccount") int bankAccountId,
+                                                @RequestParam(value = "replaces", required = false) Long replaces) {
         try {
-            UploadResultResponse response = uploadService.saveFile(file, bankAccountId);
+            UploadResultResponse response = uploadService.saveFile(file, bankAccountId, replaces);
             return new ResponseEntity<>(response, HttpStatus.ACCEPTED);
         } catch (ColumnMatchNeededException e) {
             return new ResponseEntity<>(e.getLayout(), HttpStatus.CONFLICT);

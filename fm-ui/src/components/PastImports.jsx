@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Alert, Button, Modal } from "react-bootstrap";
 import { Link } from "react-router-dom";
 import { BACKEND_URL } from "../config";
-import { readErrorMessage } from "../helpers/api";
+import { undoImport } from "../helpers/uploads";
 
 function importedOn(dateTime) {
   if (!dateTime) return "";
@@ -14,7 +14,7 @@ function importedOn(dateTime) {
 }
 
 // Past imports, newest first. Undoing one deletes the transactions it added, after a confirmation.
-function PastImports({ refreshKey }) {
+function PastImports({ refreshKey, onFix }) {
   const [uploads, setUploads] = useState(null);
   const [error, setError] = useState("");
   const [confirming, setConfirming] = useState(null);
@@ -48,18 +48,7 @@ function PastImports({ refreshKey }) {
     setBusy(true);
     setError("");
     try {
-      const response = await fetch(
-        `${BACKEND_URL}/uploads/upload/${confirming.id}`,
-        { method: "DELETE" }
-      );
-      if (!response.ok) {
-        throw new Error(
-          await readErrorMessage(
-            response,
-            "Couldn't undo this import. Please try again."
-          )
-        );
-      }
+      await undoImport(confirming.id);
       setConfirming(null);
       setReloadCount((count) => count + 1);
     } catch (err) {
@@ -105,7 +94,18 @@ function PastImports({ refreshKey }) {
                   <td>{upload.bankAccount?.name}</td>
                   <td>{importedOn(upload.uploadedAt)}</td>
                   <td className="text-end">{upload.successfulTransactions}</td>
-                  <td className="text-end">
+                  <td className="text-end text-nowrap">
+                    {onFix && (
+                      <Button
+                        size="sm"
+                        variant="outline-primary"
+                        className="me-2"
+                        aria-label={`Fix columns for ${upload.fileName}`}
+                        onClick={() => onFix(upload)}
+                      >
+                        Fix columns
+                      </Button>
+                    )}
                     <Button
                       size="sm"
                       variant="outline-danger"

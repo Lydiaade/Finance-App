@@ -1,6 +1,6 @@
 import { Component } from "react";
 import { BACKEND_URL } from "../config";
-import { Button, Form } from "react-bootstrap";
+import { Alert, Button, Form } from "react-bootstrap";
 import UploadResult from "./UploadResult";
 import ColumnMatcher from "./ColumnMatcher";
 import {
@@ -25,6 +25,24 @@ class UploadFile extends Component {
   componentDidMount() {
     this.getBankAccounts();
     this.checkMatch(this.state.bankAccount);
+  }
+
+  // Fixing a past import: its account is chosen, and the file has to be chosen again because the
+  // app doesn't keep files.
+  componentDidUpdate(previous) {
+    const { fixing } = this.props;
+    if (fixing && fixing !== previous.fixing) {
+      this.setState({
+        bankAccount: String(fixing.bankAccount.id),
+        selectedFile: null,
+        fieldErrors: {},
+        alert: null,
+        result: null,
+        summary: null,
+        matching: null,
+      });
+      this.checkMatch(String(fixing.bankAccount.id));
+    }
   }
 
   // Whether the account's columns are already matched, shown under the account choice.
@@ -66,11 +84,28 @@ class UploadFile extends Component {
     }
   };
 
-  // Saves the match, then imports the same file with it.
+  // Saves the match, then imports the same file with it. When fixing a past import, the file
+  // replaces it in one step: if the import fails, the past import is left as it was.
   saveMatchAndImport = async (match) => {
+    const { fixing } = this.props;
     await saveColumnMatch(this.state.bankAccount, match);
     this.setState({ matching: null, hasMatch: true });
-    await this.onSubmit();
+    const imported = await this.onSubmit();
+    if (!fixing) return;
+    if (imported) {
+      this.props.onFixingEnded?.();
+      return;
+    }
+    this.setState(({ alert }) =>
+      alert
+        ? {
+            alert: {
+              ...alert,
+              body: `${alert.body} Nothing was changed: the earlier import of ${fixing.fileName} is still there.`,
+            },
+          }
+        : null
+    );
   };
 
   getBankAccounts = () => {
@@ -151,6 +186,7 @@ class UploadFile extends Component {
     const formData = new FormData();
     formData.append("file", selectedFile);
     formData.append("bankAccount", bankAccount);
+    if (this.props.fixing) formData.append("replaces", this.props.fixing.id);
 
     try {
       const response = await fetch(`${BACKEND_URL}/uploads/upload`, {
@@ -169,7 +205,7 @@ class UploadFile extends Component {
           fieldErrors: {},
         });
         this.props.onUploaded?.();
-        return;
+        return true;
       }
 
       if (response.status === 409) {
@@ -206,13 +242,22 @@ class UploadFile extends Component {
   };
 
   render() {
-    const { alert, bankAccount, bankAccounts, fieldErrors, result, summary } =
-      this.state;
+    const {
+      alert,
+      bankAccount,
+      bankAccounts,
+      fieldErrors,
+      result,
+      selectedFile,
+      summary,
+    } = this.state;
+    const { fixing } = this.props;
 
     if (this.state.matching) {
       return (
         <ColumnMatcher
           layout={this.state.matching}
+          replacing={this.props.fixing}
           onSave={this.saveMatchAndImport}
           onCancel={() => this.setState({ matching: null })}
         />
@@ -221,12 +266,30 @@ class UploadFile extends Component {
 
     return (
       <div>
+        {fixing && (
+          <Alert variant="warning">
+            <h2 className="h5">Fix {fixing.fileName}</h2>
+            <p>
+              Choose the same file again, then check its columns. Its
+              transactions are replaced when you save. Segments come back from
+              your payee rules, but any you chose just for one payment are lost.
+            </p>
+            <Button
+              size="sm"
+              variant="outline-secondary"
+              onClick={this.props.onFixingEnded}
+            >
+              Cancel
+            </Button>
+          </Alert>
+        )}
         <Form className="import-form">
           <Form.Group className="mb-3" controlId="formBankAccount">
             <Form.Label>Account</Form.Label>
             <Form.Select
               value={bankAccount}
               onChange={this.handleBankAccountChange}
+              disabled={Boolean(fixing)}
               isInvalid={!!fieldErrors.bankAccount}
               required
             >
@@ -241,7 +304,7 @@ class UploadFile extends Component {
               {fieldErrors.bankAccount}
             </Form.Control.Feedback>
           </Form.Group>
-          {bankAccount && this.state.hasMatch !== null && (
+          {!fixing && bankAccount && this.state.hasMatch !== null && (
             <p className="text-muted small mb-3">
               {this.state.hasMatch ? (
                 <>
@@ -271,9 +334,21 @@ class UploadFile extends Component {
             <Form.Control.Feedback type="invalid">
               {fieldErrors.selectedFile}
             </Form.Control.Feedback>
+            {fixing &&
+              selectedFile &&
+              selectedFile.name !== fixing.fileName && (
+                <Form.Text>
+                  This file is called {selectedFile.name}, not {fixing.fileName}
+                  . Check it&apos;s the right one.
+                </Form.Text>
+              )}
           </Form.Group>
-          <Button variant="primary" type="button" onClick={this.onSubmit}>
-            Import file
+          <Button
+            variant="primary"
+            type="button"
+            onClick={fixing ? this.openMatcher : this.onSubmit}
+          >
+            {fixing ? "Check columns" : "Import file"}
           </Button>
         </Form>
 
@@ -306,6 +381,10 @@ class UploadFile extends Component {
                 <dt>skipped</dt>
               </div>
             </dl>
+            <p className="text-muted">
+              If the dates, payees or amounts look wrong, choose Fix columns
+              under Past imports.
+            </p>
           </section>
         )}
         {result && (
