@@ -2,7 +2,7 @@
 
 27 Dec 2026 · @Lydia
 
-**Tickets 1 to 14 and 17 are done. Two are left for later: payslips and the tax view.** The app works at the end of every ticket, so you can stop after any of them. The screens are on the [design canvas](https://claude.ai/artifact/GWn4i29AF2UHisRi29ZEGu).
+**Tickets 1 to 14, 17 and 18 are done. Ticket 19, ISAs that are also savings or investments, is next. Two are left for later: payslips and the tax view.** The app works at the end of every ticket, so you can stop after any of them. The screens are on the [design canvas](https://claude.ai/artifact/GWn4i29AF2UHisRi29ZEGu).
 
 ## Tickets at a glance
 
@@ -23,11 +23,12 @@
 | 17 | Linked transfers | Both, with a separate review | Medium | Done (#60) |
 | 13 | Overview tabs and month insights | Both | Medium | Done (#61) |
 | 14 | Year view | Both | Medium | Done (#62) |
-| 18 | More date formats in bank files | Both | Small | In review |
+| 18 | More date formats in bank files | Both | Small | Done (#69) |
+| 19 | ISAs that are also savings or investments | Both, with a separate review | Medium | Not started |
 | 15 | Payslips and tax rates | Both, with a separate review | Large | Later |
 | 16 | Tax view | Both | Medium | Later |
 
-**After ticket 18, nothing is planned next.** Tickets 15 and 16, the tax work, are left until later; build 15 before 16.
+**Ticket 19 is next.** Tickets 15 and 16, the tax work, are left until later; build 15 before 16.
 
 Tickets 5 and 6 are done: the totals use segment roles, so segments can be renamed and merged safely. Your segments were tidied to 17 in six groups (Income, Giving, Essentials, Lifestyle, Other, Savings); the screens below use made-up names, so build them from the real ones.
 
@@ -216,6 +217,22 @@ Built: every account has Update balance and a balance history on its page; the l
 Built: segments can be marked “Count towards ISA allowance” in Settings. Money going out in those segments from any account except an ISA counts as paid in, so the ISAs themselves don’t need files. The allowance is entered for each tax year on the Accounts screen, with last year’s suggested. Known limits are in docs/finance-rules.md.
 
 **Done when:** the amount paid in matches your own ISA records for this tax year.
+
+### 19. ISAs that are also savings or investments
+
+Design: [add an account](https://claude.ai/artifact/GWn4i29AF2UHisRi29ZEGu#artboard-AddAccount) and [accounts](https://claude.ai/artifact/GWn4i29AF2UHisRi29ZEGu#artboard-Accounts)
+
+An ISA is a tax wrapper around savings or investments, not a type of its own. Today an account is either an ISA or one of those, so a stocks and shares ISA is grouped with savings.
+
+- [ ] Take ISA out of the account types, and add an optional kind of ISA: cash, Help to Buy, stocks and shares, or Lifetime
+- [ ] On the form, show “This is an ISA” only for Savings and Investments. Savings offers cash, Help to Buy and Lifetime; Investments offers stocks and shares and Lifetime. Refuse any other pairing in the backend too
+- [ ] Add a Flyway migration that turns existing ISA accounts into Savings with the kind “not set”, and ask for the type and kind on the Accounts screen. Never guess from the name
+- [ ] Use the kind of ISA instead of `BankAccountType.ISA` in `MoveRules` and `IsaService`. Money into any ISA counts as saved and towards the allowance, each once
+- [ ] Group ISAs with the savings or investments they hold, with an ISA label beside the name, and list what was paid into each ISA under the allowance
+- [ ] Show the £4,000 Lifetime ISA limit, which is part of the overall allowance. Store it by tax year like the allowance
+- [ ] Update rule 7, the accounts table in `docs/finance-rules.md` and the Help page
+
+**Done when:** net worth, saved and ISA allowance used are the same before and after the migration, and a stocks and shares ISA shows under Investments and still uses the allowance.
 
 ## Stage 5: transfers, insights and tax
 
