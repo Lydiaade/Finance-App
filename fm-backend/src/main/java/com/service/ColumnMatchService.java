@@ -180,14 +180,11 @@ public class ColumnMatchService {
     }
 
     private DateFormatOption guessDateFormat(String example) {
-        String date = example.trim().split("\\s+")[0];
-        if (date.matches("\\d{4}[-/.]\\d{1,2}[-/.]\\d{1,2}")) {
-            return DateFormatOption.YEAR_MONTH_DAY;
+        Optional<DateFormatOption> recognised = DateFormatOption.recognise(example);
+        if (recognised.isPresent()) {
+            return recognised.get();
         }
-        if (example.trim().matches("\\d{1,2} [A-Za-z]{3} \\d{4}.*")) {
-            return DateFormatOption.DAY_MONTH_NAME_YEAR;
-        }
-        String[] parts = date.split("[-/.]");
+        String[] parts = example.trim().split("\\s+")[0].split("[-/.]");
         if (parts.length == 3 && parts[1].matches("\\d+") && Integer.parseInt(parts[1]) > 12) {
             return DateFormatOption.MONTH_DAY_YEAR;
         }

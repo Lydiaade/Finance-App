@@ -16,10 +16,13 @@ export const COLUMN_ROLES = [
 export const DATE_FORMATS = [
   { value: "DAY_MONTH_YEAR", label: "Day, month, year (18/12/2026)" },
   { value: "MONTH_DAY_YEAR", label: "Month, day, year (12/18/2026)" },
-  { value: "YEAR_MONTH_DAY", label: "Year, month, day (2026-12-18)" },
+  {
+    value: "YEAR_MONTH_DAY",
+    label: "Year, month, day (2026-12-18, with or without a time)",
+  },
   {
     value: "DAY_MONTH_NAME_YEAR",
-    label: "Day, month name, year (18 Dec 2026)",
+    label: "Day, month name, year (18 Dec 2026 or 18 December 2026)",
   },
 ];
 

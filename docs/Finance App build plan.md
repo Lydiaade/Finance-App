@@ -1,6 +1,6 @@
 # Finance App build plan
 
-26 Dec 2026 · @Lydia
+27 Dec 2026 · @Lydia
 
 **Tickets 1 to 14 and 17 are done. Two are left for later: payslips and the tax view.** The app works at the end of every ticket, so you can stop after any of them. The screens are on the [design canvas](https://claude.ai/artifact/GWn4i29AF2UHisRi29ZEGu).
 
@@ -23,10 +23,11 @@
 | 17 | Linked transfers | Both, with a separate review | Medium | Done (#60) |
 | 13 | Overview tabs and month insights | Both | Medium | Done (#61) |
 | 14 | Year view | Both | Medium | Done (#62) |
+| 18 | More date formats in bank files | Both | Small | In review |
 | 15 | Payslips and tax rates | Both, with a separate review | Large | Later |
 | 16 | Tax view | Both | Medium | Later |
 
-**Nothing is planned next.** Tickets 15 and 16, the tax work, are left until later; build 15 before 16.
+**After ticket 18, nothing is planned next.** Tickets 15 and 16, the tax work, are left until later; build 15 before 16.
 
 Tickets 5 and 6 are done: the totals use segment roles, so segments can be renamed and merged safely. Your segments were tidied to 17 in six groups (Income, Giving, Essentials, Lifestyle, Other, Savings); the screens below use made-up names, so build them from the real ones.
 
@@ -181,6 +182,16 @@ Built without real sample files: tested against made-up files in the usual card 
 The design doesn’t yet show the date format choice or separate money in and money out columns. Keep Barclays’s payee and memo split (one column, separated by tabs) as part of its preset.
 
 **Done when:** Barclays files import as before, and your card file imports with purchases counted as spending.
+
+### 18. More date formats in bank files
+
+- [x] Read full month names (27 February 2026) as well as short ones
+- [x] Read dates with a time and time zone (2026-07-28 20:39:32+00:00), using the date it was in the UK
+- [x] Read dates that can only mean one thing whatever format is saved, so accounts already matched need no change
+
+Built: the date reading and guessing are in `DateFormatOption`. The saved format now only decides between day first and month first (05/06/2026).
+
+**Done when:** files from both banks import with no rows skipped for their date, and a payment just after midnight in summer lands on the right day.
 
 ## Stage 4: net worth and ISA allowance
 

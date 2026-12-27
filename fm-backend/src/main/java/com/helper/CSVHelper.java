@@ -23,8 +23,8 @@ import org.springframework.stereotype.Service;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.math.BigDecimal;
+import java.time.DateTimeException;
 import java.time.LocalDate;
-import java.time.format.DateTimeParseException;
 import java.util.*;
 
 @Service
@@ -228,14 +228,9 @@ public class CSVHelper {
         if (date.isEmpty()) {
             throw new UnsuccessfulTransactionRetrieval("Missing date");
         }
-        String cleaned = date;
-        if (format.isNumeric()) {
-            // A time after the date is ignored, and -, . or / can separate the parts.
-            cleaned = date.split("[\\sT]")[0].replaceAll("[-.]", "/");
-        }
         try {
-            return LocalDate.parse(cleaned, format.formatter());
-        } catch (DateTimeParseException e) {
+            return format.read(date);
+        } catch (DateTimeException e) {
             throw new UnsuccessfulTransactionRetrieval("Invalid date '" + date + "', expected " + format.example());
         }
     }

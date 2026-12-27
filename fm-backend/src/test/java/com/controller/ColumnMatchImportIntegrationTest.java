@@ -102,6 +102,16 @@ class ColumnMatchImportIntegrationTest {
     }
 
     @Test
+    void fullMonthNamesAndTimesWithAZoneAreGuessed() throws Exception {
+        BankAccount card = account("Card", BankAccountType.CREDIT_CARD, null, null);
+
+        upload(card, "Date,Description,Amount\n27 February 2026,PRET,6.45\n")
+                .andExpect(jsonPath("$.suggestedMatch.dateFormat").value("DAY_MONTH_NAME_YEAR"));
+        upload(card, "Date,Description,Amount\n2026-07-28 20:39:32+00:00,PRET,6.45\n")
+                .andExpect(jsonPath("$.suggestedMatch.dateFormat").value("YEAR_MONTH_DAY"));
+    }
+
+    @Test
     void onceMatchedACardFileImportsWithPurchasesCountedAsSpending() throws Exception {
         BankAccount card = account("Card", BankAccountType.CREDIT_CARD, null, null);
         saveMatch(card, "{\"dateColumn\": \"Date\", \"payeeColumn\": \"Description\", \"amountColumn\": \"Amount\", "
