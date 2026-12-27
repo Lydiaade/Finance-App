@@ -343,6 +343,21 @@ public class CSVHelperTest {
                 result.rows().stream().map(row -> row.transaction().getDate()).toList());
     }
 
+    // The match says dd/mm/yyyy, as one saved before these dates were recognised would.
+    @Test
+    public void fullMonthNamesAndTimesWithAZoneAreReadWhateverFormatIsChosen() throws Exception {
+        lenient().when(payeeSegmentRuleRepository.findByPaidTo(anyString())).thenReturn(Optional.empty());
+        BankAccount account = new BankAccount("Card", null, null, BigDecimal.ZERO, LocalDate.now());
+
+        CsvParseResult result = csvHelper.parseTransactions("When,Who,How much\n"
+                        + "27 February 2026,A,-1\n2026-07-28 20:39:32+00:00,B,-1\n2026-07-31 23:30:00+00:00,C,-1\n05/06/2026,D,-1\n",
+                account, simpleMatch(DateFormatOption.DAY_MONTH_YEAR));
+
+        assertEquals(List.of(), result.skippedRows());
+        assertEquals(List.of(LocalDate.of(2026, 2, 27), LocalDate.of(2026, 7, 28), LocalDate.of(2026, 8, 1), LocalDate.of(2026, 6, 5)),
+                result.rows().stream().map(row -> row.transaction().getDate()).toList());
+    }
+
     @Test
     public void bracketsDrCrAndTheMinusSignAreReadAsSigns() throws Exception {
         lenient().when(payeeSegmentRuleRepository.findByPaidTo(anyString())).thenReturn(Optional.empty());
