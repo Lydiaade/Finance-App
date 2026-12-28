@@ -27,6 +27,9 @@ public class BankAccount {
     private String accountNumber;
     @Convert(converter = BankAccountTypeConverter.class)
     private BankAccountType accountType;
+    // Null when the account isn't an ISA.
+    @Enumerated(EnumType.STRING)
+    private IsaKind isaKind;
     // Any bank's name. Accounts saved before this was free text hold "BARCLAYS".
     private String bankName;
     private Currency currency;
@@ -63,6 +66,18 @@ public class BankAccount {
 
     public void setId(int id) {
         this.id = id;
+    }
+
+    public IsaKind getIsaKind() {
+        return isaKind;
+    }
+
+    public void setIsaKind(IsaKind isaKind) {
+        this.isaKind = isaKind;
+    }
+
+    public boolean isIsa() {
+        return isaKind != null;
     }
 
     public String getName() {
@@ -142,12 +157,12 @@ public class BankAccount {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
         BankAccount that = (BankAccount) o;
-        return isMainBankAccount() == that.isMainBankAccount() && Objects.equals(getId(), that.getId()) && Objects.equals(getName(), that.getName()) && Objects.equals(getSortCode(), that.getSortCode()) && Objects.equals(getAccountNumber(), that.getAccountNumber()) && getAccountType() == that.getAccountType() && Objects.equals(getBankName(), that.getBankName()) && Objects.equals(getCurrency(), that.getCurrency()) && Objects.equals(getCurrentBalance(), that.getCurrentBalance()) && Objects.equals(getCurrentBalanceDate(), that.getCurrentBalanceDate());
+        return isMainBankAccount() == that.isMainBankAccount() && Objects.equals(getId(), that.getId()) && Objects.equals(getName(), that.getName()) && Objects.equals(getSortCode(), that.getSortCode()) && Objects.equals(getAccountNumber(), that.getAccountNumber()) && getAccountType() == that.getAccountType() && getIsaKind() == that.getIsaKind() && Objects.equals(getBankName(), that.getBankName()) && Objects.equals(getCurrency(), that.getCurrency()) && Objects.equals(getCurrentBalance(), that.getCurrentBalance()) && Objects.equals(getCurrentBalanceDate(), that.getCurrentBalanceDate());
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(getId(), getName(), getSortCode(), getAccountNumber(), getAccountType(), getBankName(), getCurrency(), getCurrentBalance(), getCurrentBalanceDate(), isMainBankAccount());
+        return Objects.hash(getId(), getName(), getSortCode(), getAccountNumber(), getAccountType(), getIsaKind(), getBankName(), getCurrency(), getCurrentBalance(), getCurrentBalanceDate(), isMainBankAccount());
     }
 
     @Override

@@ -20,6 +20,9 @@ public class IsaAllowance {
     @Column(nullable = false)
     private BigDecimal amount;
 
+    // The Lifetime ISA limit, part of the allowance. Null until entered.
+    private BigDecimal lifetimeLimit;
+
     public IsaAllowance() {
     }
 
@@ -42,5 +45,13 @@ public class IsaAllowance {
 
     public void setAmount(BigDecimal amount) {
         this.amount = amount;
+    }
+
+    public BigDecimal getLifetimeLimit() {
+        return lifetimeLimit;
+    }
+
+    public void setLifetimeLimit(BigDecimal lifetimeLimit) {
+        this.lifetimeLimit = lifetimeLimit;
     }
 }

@@ -50,6 +50,11 @@ function Accounts() {
 
   useEffect(load, [load]);
 
+  // Accounts that were the old ISA type, waiting for their type and kind of ISA to be chosen.
+  const isasToCheck = (accounts ?? []).filter(
+    (account) => account.isaKind === "NOT_SET"
+  );
+
   const groups = ACCOUNT_GROUPS.map((name) => {
     const inGroup = (accounts ?? []).filter(
       (account) => accountGroup(account.accountType) === name
@@ -98,6 +103,24 @@ function Accounts() {
           <IsaAllowance />
         </div>
       )}
+      {isasToCheck.length > 0 && (
+        <Alert variant="warning" aria-label="ISAs to check">
+          <p className="mb-2">
+            Choose whether{" "}
+            {isasToCheck.length === 1 ? "this ISA holds" : "these ISAs hold"}{" "}
+            savings or investments, and the kind of ISA. Until then{" "}
+            {isasToCheck.length === 1 ? "it's" : "they're"} shown under Savings
+            and still count towards your allowance.
+          </p>
+          <ul className="mb-0">
+            {isasToCheck.map((account) => (
+              <li key={account.id}>
+                <Link to={`/accounts/${account.id}/edit`}>{account.name}</Link>
+              </li>
+            ))}
+          </ul>
+        </Alert>
+      )}
       {accounts !== null && accounts.length === 0 && (
         <section className="fm-card">
           <p className="mb-0">
@@ -125,6 +148,11 @@ function Accounts() {
                   <div>
                     <div className="account-row-name">
                       {account.name}
+                      {account.isaKind && (
+                        <Badge bg="success" className="ms-2">
+                          ISA
+                        </Badge>
+                      )}
                       {account.mainAccount && (
                         <Badge bg="light" text="dark" className="ms-2">
                           Main

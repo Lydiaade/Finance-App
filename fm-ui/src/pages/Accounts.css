@@ -141,3 +141,9 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.isa-paid-in li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}

@@ -22,6 +22,12 @@ function year(extra = {}) {
     paidIn: 3000,
     left: 17000,
     countingSegments: ["ISA"],
+    isaAccounts: [],
+    paidInWithoutAccount: 0,
+    lifetimeLimit: null,
+    suggestedLifetimeLimit: 4000,
+    lifetimePaidIn: 0,
+    lifetimeLeft: null,
     ...extra,
   };
 }
@@ -121,4 +127,54 @@ test("says how to start counting when no segment counts yet", async () => {
     "href",
     "/segments"
   );
+});
+
+test("lists what went into each ISA, and money counted only by segment", async () => {
+  mockFetch(
+    year({
+      isaAccounts: [
+        { accountId: 3, name: "Rainy day", isaKind: "CASH", paidIn: 2500 },
+        { accountId: 4, name: "Vanguard", isaKind: "NOT_SET", paidIn: 0 },
+      ],
+      paidInWithoutAccount: 500,
+    })
+  );
+  await renderCard();
+
+  const list = screen.getByRole("list");
+  expect(list).toHaveTextContent("Rainy day · Cash ISA£2,500.00");
+  expect(list).toHaveTextContent("Vanguard · ISA£0.00");
+  expect(list).toHaveTextContent("Counted by segment, ISA not known£500.00");
+  expect(screen.queryByText(/Lifetime ISA:/)).not.toBeInTheDocument();
+});
+
+test("with a Lifetime ISA, its limit is shown and saved with the allowance", async () => {
+  mockFetch(
+    year({
+      isaAccounts: [
+        { accountId: 5, name: "Moneybox", isaKind: "LIFETIME", paidIn: 1000 },
+      ],
+      lifetimePaidIn: 1000,
+    })
+  );
+  await renderCard();
+
+  expect(
+    screen.getByText(/Lifetime ISA: £1,000.00 paid in/)
+  ).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Enter its limit" }));
+  expect(
+    screen.getByLabelText("Lifetime ISA limit for 2026/27 (£)")
+  ).toHaveValue(4000);
+  fireEvent.change(
+    screen.getByLabelText("Lifetime ISA limit for 2026/27 (£)"),
+    {
+      target: { value: "4500" },
+    }
+  );
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  });
+
+  expect(saved[0].body).toEqual({ amount: 20000, lifetimeLimit: 4500 });
 });

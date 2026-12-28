@@ -5,7 +5,6 @@ export const ACCOUNT_TYPES = [
   { value: "CURRENT", label: "Current account", group: "Everyday" },
   { value: "CREDIT_CARD", label: "Credit card", group: "Everyday" },
   { value: "SAVINGS", label: "Savings", group: "Savings" },
-  { value: "ISA", label: "ISA", group: "Savings" },
   {
     value: "INVESTMENTS",
     label: "Investments",
@@ -14,6 +13,35 @@ export const ACCOUNT_TYPES = [
   { value: "PENSION", label: "Pension", group: "Investments and pensions" },
   { value: "LOAN", label: "Loan", group: "Borrowing" },
 ];
+
+// An ISA is a Savings or Investments account with a kind of ISA. NOT_SET is for accounts that were
+// the old ISA type, until their kind is chosen.
+export const ISA_KINDS = [
+  { value: "CASH", label: "Cash ISA", types: ["SAVINGS"] },
+  { value: "HELP_TO_BUY", label: "Help to Buy ISA", types: ["SAVINGS"] },
+  {
+    value: "STOCKS_AND_SHARES",
+    label: "Stocks and shares ISA",
+    types: ["INVESTMENTS"],
+  },
+  {
+    value: "LIFETIME",
+    label: "Lifetime ISA",
+    types: ["SAVINGS", "INVESTMENTS"],
+  },
+];
+
+export function canBeIsa(type) {
+  return type === "SAVINGS" || type === "INVESTMENTS";
+}
+
+export function isaKindsFor(type) {
+  return ISA_KINDS.filter((kind) => kind.types.includes(type));
+}
+
+export function isaKindLabel(kind) {
+  return ISA_KINDS.find((option) => option.value === kind)?.label ?? "ISA";
+}
 
 // Card and loan balances are entered as the amount owed and saved as negative.
 export function isOwedType(type) {

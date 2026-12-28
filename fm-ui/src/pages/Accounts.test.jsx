@@ -70,7 +70,7 @@ test("accounts are grouped by type, each group with its total", async () => {
     summary(2, "Credit card", "CREDIT_CARD", -312.4, {
       bankName: "Barclaycard",
     }),
-    summary(3, "Cash ISA", "ISA", 4200),
+    summary(3, "Cash ISA", "SAVINGS", 4200, { isaKind: "CASH" }),
     summary(4, "Student loan", "LOAN", -24100),
   ]);
 
@@ -106,7 +106,7 @@ test("net worth is shown and equals the group totals added up", async () => {
   renderPage([
     summary(1, "Everyday account", "CURRENT", 1842.16),
     summary(2, "Credit card", "CREDIT_CARD", -312.4),
-    summary(3, "Cash ISA", "ISA", 4200),
+    summary(3, "Cash ISA", "SAVINGS", 4200, { isaKind: "CASH" }),
     summary(4, "Workplace pension", "PENSION", 12300),
     summary(5, "Student loan", "LOAN", -24100),
   ]);
@@ -145,4 +145,51 @@ test("shows an error with a retry when accounts can't load", async () => {
     await screen.findByText("Couldn't load your accounts.")
   ).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+});
+
+test("an ISA is grouped with what it holds and labelled ISA", async () => {
+  renderPage([
+    summary(1, "Stocks and shares ISA", "INVESTMENTS", 8420, {
+      isaKind: "STOCKS_AND_SHARES",
+    }),
+    summary(2, "General investments", "INVESTMENTS", 100),
+  ]);
+
+  const investments = await screen.findByRole("region", {
+    name: "Investments and pensions",
+  });
+  const isa = within(investments).getByRole("link", {
+    name: /Stocks and shares ISA/,
+  });
+  expect(within(isa).getByText("ISA")).toBeInTheDocument();
+  expect(
+    within(
+      within(investments).getByRole("link", { name: /General investments/ })
+    ).queryByText("ISA")
+  ).not.toBeInTheDocument();
+});
+
+test("ISAs whose kind isn't set are listed with a link to choose it", async () => {
+  renderPage([
+    summary(1, "Old ISA", "SAVINGS", 500, { isaKind: "NOT_SET" }),
+    summary(2, "Rainy day", "SAVINGS", 100),
+  ]);
+
+  const note = await screen.findByRole("alert", { name: "ISAs to check" });
+  expect(within(note).getByRole("link", { name: "Old ISA" })).toHaveAttribute(
+    "href",
+    "/accounts/1/edit"
+  );
+  expect(
+    within(note).queryByRole("link", { name: "Rainy day" })
+  ).not.toBeInTheDocument();
+});
+
+test("without ISAs to check there's no note", async () => {
+  renderPage([summary(1, "Rainy day", "SAVINGS", 100)]);
+
+  await screen.findByRole("region", { name: "Savings" });
+  expect(
+    screen.queryByRole("alert", { name: "ISAs to check" })
+  ).not.toBeInTheDocument();
 });

@@ -3,6 +3,7 @@ package com.service;
 import com.dto.AccountBalance;
 import com.dto.BankAccount;
 import com.dto.BankAccountType;
+import com.dto.IsaKind;
 import com.dto.SegmentRole;
 import com.dto.TransactionType;
 import com.dto.FileUpload;
@@ -150,6 +151,7 @@ public class AccountService {
                     account.getName(),
                     account.getBankName(),
                     account.getAccountType(),
+                    account.getIsaKind(),
                     account.isMainBankAccount(),
                     financeManagerService.calculateAccountBalance(account, anchor),
                     anchor.amount(),
@@ -243,6 +245,7 @@ public class AccountService {
         BankAccount account = new BankAccount();
         applyDetails(account, request.name(), request.accountBank(), request.accountType(),
                 request.sortCode(), request.accountNumber());
+        account.setIsaKind(parseIsaKind(request.isaKind(), account.getAccountType()));
         account.setCurrency(parseCurrency(request.currency()));
         account.setCurrentBalance(request.currentBalance() == null ? BigDecimal.ZERO : request.currentBalance());
         account.setCurrentBalanceDate(parseBalanceDate(request.balanceDate()));
@@ -262,6 +265,11 @@ public class AccountService {
                 request.accountType() == null && account.getAccountType() != null ? account.getAccountType().name() : request.accountType(),
                 request.sortCode() == null ? account.getSortCode() : request.sortCode(),
                 request.accountNumber() == null ? account.getAccountNumber() : request.accountNumber());
+        if (request.isaKind() != null) {
+            account.setIsaKind(parseIsaKind(request.isaKind(), account.getAccountType()));
+        } else if (account.isIsa() && !account.getIsaKind().canBe(account.getAccountType())) {
+            throw new IllegalArgumentException(cantBe(account.getAccountType()));
+        }
         account = accountRepository.save(account);
         if (Boolean.TRUE.equals(request.mainAccount())) {
             makeMain(account);
@@ -317,6 +325,35 @@ public class AccountService {
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("'" + accountType + "' isn't a type of account");
         }
+    }
+
+    // Blank means the account isn't an ISA. "Not set" is only for accounts that were the old ISA type.
+    private IsaKind parseIsaKind(String isaKind, BankAccountType type) {
+        if (isaKind == null || isaKind.isBlank()) {
+            return null;
+        }
+        IsaKind kind;
+        try {
+            kind = IsaKind.valueOf(isaKind.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("'" + isaKind + "' isn't a kind of ISA");
+        }
+        if (kind == IsaKind.NOT_SET) {
+            throw new IllegalArgumentException("Choose the kind of ISA");
+        }
+        if (!kind.canBe(type)) {
+            throw new IllegalArgumentException(cantBe(type));
+        }
+        return kind;
+    }
+
+    private String cantBe(BankAccountType type) {
+        if (type != BankAccountType.SAVINGS && type != BankAccountType.INVESTMENTS) {
+            return "Only Savings and Investments accounts can be ISAs";
+        }
+        return type == BankAccountType.SAVINGS
+                ? "A Savings account can be a cash, Help to Buy or Lifetime ISA"
+                : "An Investments account can be a stocks and shares or Lifetime ISA";
     }
 
     // Stored as 12-34-56. Blank (or just the dashes of an empty form) means no sort code.

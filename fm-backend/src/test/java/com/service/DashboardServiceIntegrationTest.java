@@ -4,6 +4,7 @@ import com.dto.BankAccount;
 import com.dto.BudgetPeriod;
 import com.dto.SegmentBudget;
 import com.dto.BankAccountType;
+import com.dto.IsaKind;
 import com.dto.Segment;
 import com.dto.SegmentRole;
 import com.dto.Transaction;
@@ -136,9 +137,10 @@ class DashboardServiceIntegrationTest {
     void theOtherSideOfAMoveIntoAnIsaInvestmentsOrPensionIsntCountedAgain() {
         add("2026-03-01", "2000", "Salary", TransactionType.INCOME);
         add("2026-03-02", "-500", "Savings", TransactionType.TRANSFER);
-        for (BankAccountType type : List.of(BankAccountType.ISA, BankAccountType.INVESTMENTS, BankAccountType.PENSION)) {
+        for (BankAccountType type : List.of(BankAccountType.SAVINGS, BankAccountType.INVESTMENTS, BankAccountType.PENSION)) {
             BankAccount holding = new BankAccount(type.name(), null, null, BigDecimal.ZERO, LocalDate.of(2026, 1, 1));
             holding.setAccountType(type);
+            holding.setIsaKind(type == BankAccountType.SAVINGS ? IsaKind.CASH : null);
             add(accountRepository.save(holding), LocalDate.of(2026, 3, 2), "500", "Savings", TransactionType.TRANSFER);
         }
 

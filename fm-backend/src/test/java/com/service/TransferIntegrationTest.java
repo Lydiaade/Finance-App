@@ -2,6 +2,7 @@ package com.service;
 
 import com.dto.BankAccount;
 import com.dto.BankAccountType;
+import com.dto.IsaKind;
 import com.dto.FileUpload;
 import com.dto.PayeeSegmentRule;
 import com.dto.Transaction;
@@ -71,6 +72,12 @@ class TransferIntegrationTest {
     private BankAccount account(String name, BankAccountType type, String opening) {
         BankAccount account = new BankAccount(name, null, null, new BigDecimal(opening), LocalDate.of(2026, 1, 1));
         account.setAccountType(type);
+        return accountRepository.save(account);
+    }
+
+    private BankAccount isa(String name, BankAccountType type, IsaKind kind) {
+        BankAccount account = account(name, type, "0");
+        account.setIsaKind(kind);
         return accountRepository.save(account);
     }
 
@@ -144,7 +151,7 @@ class TransferIntegrationTest {
     @Test
     void payingOffACardOrMovingBetweenSavingsIsNeitherSpendingNorSaving() throws FileNotFoundException {
         BankAccount card = account("Card", BankAccountType.CREDIT_CARD, "-300.00");
-        BankAccount isa = account("Cash ISA", BankAccountType.ISA, "0");
+        BankAccount isa = isa("Cash ISA", BankAccountType.SAVINGS, IsaKind.CASH);
 
         transferService.createMove(move(everyday, card, "300"));
         transferService.createMove(move(savings, isa, "1000"));
@@ -163,10 +170,10 @@ class TransferIntegrationTest {
 
     @Test
     void aMoveIntoAnIsaCountsTowardsTheAllowanceOnceBecauseOfTheAccount() throws FileNotFoundException {
-        BankAccount isa = account("Stocks and shares ISA", BankAccountType.ISA, "0");
+        BankAccount isa = isa("Stocks and shares ISA", BankAccountType.INVESTMENTS, IsaKind.STOCKS_AND_SHARES);
 
         transferService.createMove(move(everyday, isa, "3000"));
-        transferService.createMove(move(isa, account("Other ISA", BankAccountType.ISA, "0"), "500"));
+        transferService.createMove(move(isa, isa("Other ISA", BankAccountType.SAVINGS, IsaKind.CASH), "500"));
 
         assertMoney("3000.00", isaService.getAllowance(2025).paidIn());
     }
@@ -311,7 +318,7 @@ class TransferIntegrationTest {
     @Test
     void eachTransactionIsInOneSuggestionAtMost() {
         BankAccount card = account("Card", BankAccountType.CREDIT_CARD, "0");
-        BankAccount isa = account("ISA", BankAccountType.ISA, "0");
+        BankAccount isa = isa("ISA", BankAccountType.SAVINGS, IsaKind.CASH);
         Transaction out = add(everyday, DAY, "-100.00", "MOVE");
         add(savings, DAY, "100.00", "IN ONE");
         add(card, DAY.plusDays(1), "100.00", "IN TWO");

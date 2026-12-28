@@ -1,6 +1,7 @@
 package com.dto.response;
 
 import com.dto.BankAccountType;
+import com.dto.IsaKind;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -13,6 +14,7 @@ public record AccountSummaryResponse(
         String name,
         String bankName,
         BankAccountType accountType,
+        IsaKind isaKind,
         boolean mainAccount,
         BigDecimal balance,
         BigDecimal balanceFrom,

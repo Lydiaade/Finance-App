@@ -26,8 +26,8 @@ public final class MoveRules {
     // New money into an ISA, from any account that isn't an ISA. Money taken back out doesn't
     // give allowance back, and moves between ISAs don't count.
     public static BigDecimal isaPaidIn(Transaction move) {
-        boolean hereIsIsa = move.getAccount().getAccountType() == BankAccountType.ISA;
-        boolean thereIsIsa = move.getTransferAccount().getAccountType() == BankAccountType.ISA;
+        boolean hereIsIsa = move.getAccount().isIsa();
+        boolean thereIsIsa = move.getTransferAccount().isIsa();
         if (hereIsIsa == thereIsIsa) {
             return BigDecimal.ZERO;
         }

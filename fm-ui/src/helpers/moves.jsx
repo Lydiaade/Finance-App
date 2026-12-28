@@ -1,7 +1,7 @@
 import { BACKEND_URL } from "../config";
 import { readErrorMessage } from "./api";
 
-const HOLDS_SAVINGS = ["SAVINGS", "ISA", "INVESTMENTS", "PENSION"];
+const HOLDS_SAVINGS = ["SAVINGS", "INVESTMENTS", "PENSION"];
 const OWED = ["CREDIT_CARD", "LOAN"];
 
 // How a move between two of your accounts counts, as worked out by the backend's MoveRules.
