@@ -414,14 +414,14 @@ class AccountControllerTest {
         mockMvc.perform(get("/accounts/banks")).andExpect(status().isOk()).andExpect(jsonPath("$[1]").value("Monzo"));
         mockMvc.perform(get("/accounts/types"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(7))
+                .andExpect(jsonPath("$.length()").value(6))
                 .andExpect(jsonPath("$[0]").value("CURRENT"));
     }
 
     @Test
     void returnsEveryAccountsSummary() throws Exception {
         when(accountService.getAccountSummaries()).thenReturn(List.of(new AccountSummaryResponse(1, "Everyday", "Barclays",
-                BankAccountType.CURRENT, true, new BigDecimal("1842.16"), new BigDecimal("1000.00"), LocalDate.of(2026, 11, 1), null)));
+                BankAccountType.CURRENT, null, true, new BigDecimal("1842.16"), new BigDecimal("1000.00"), LocalDate.of(2026, 11, 1), null)));
 
         mockMvc.perform(get("/accounts/summary"))
                 .andExpect(status().isOk())

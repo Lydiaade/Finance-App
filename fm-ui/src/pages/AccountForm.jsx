@@ -3,10 +3,12 @@ import { Alert, Button, Form, Modal, Spinner } from "react-bootstrap";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   ACCOUNT_TYPES,
+  canBeIsa,
   createAccount,
   deleteAccount,
   fetchAccount,
   fetchBankSuggestions,
+  isaKindsFor,
   isOwedType,
   toStoredBalance,
   updateAccount,
@@ -30,7 +32,14 @@ const EMPTY = {
   sortCode: "",
   accountNumber: "",
   mainAccount: false,
+  isIsa: false,
+  isaKind: "",
 };
+
+// What's sent for the kind of ISA: blank when it isn't one.
+function isaKindToSave(form) {
+  return canBeIsa(form.accountType) && form.isIsa ? form.isaKind : "";
+}
 
 // Adding (no id) and editing (/accounts/:id/edit) share this form. If saving fails, everything
 // typed stays and the reason is shown.
@@ -68,6 +77,12 @@ function AccountForm() {
           sortCode: account.sortCode ?? "",
           accountNumber: account.accountNumber ?? "",
           mainAccount: account.mainBankAccount,
+          isIsa: Boolean(account.isaKind),
+          isaKind:
+            account.isaKind && account.isaKind !== "NOT_SET"
+              ? account.isaKind
+              : "",
+          isaKindNotSet: account.isaKind === "NOT_SET",
         };
         setForm(loaded);
         setShowDetails(Boolean(account.sortCode || account.accountNumber));
@@ -80,12 +95,25 @@ function AccountForm() {
       event.target.type === "checkbox"
         ? event.target.checked
         : event.target.value;
-    setForm((previous) => ({ ...previous, [field]: value }));
+    setForm((previous) => {
+      const next = { ...previous, [field]: value };
+      // A kind of ISA the new type can't be is cleared, so it has to be chosen again.
+      if (
+        !isaKindsFor(next.accountType).some(
+          (kind) => kind.value === next.isaKind
+        )
+      ) {
+        next.isaKind = "";
+      }
+      return next;
+    });
   };
 
   const validate = () => {
     if (!form.name.trim()) return "Give the account a name.";
     if (!form.accountType) return "Choose the type of account.";
+    if (canBeIsa(form.accountType) && form.isIsa && !form.isaKind)
+      return "Choose the kind of ISA.";
     if (editing) return "";
     if (form.balance === "" || Number.isNaN(Number(form.balance)))
       return "Enter the balance, or 0.";
@@ -112,6 +140,7 @@ function AccountForm() {
           sortCode: form.sortCode,
           accountNumber: form.accountNumber,
           mainAccount: form.mainAccount,
+          isaKind: isaKindToSave(form),
         });
       } else {
         const created = await createAccount({
@@ -124,6 +153,7 @@ function AccountForm() {
           balanceDate: form.balanceDate,
           currency: "GBP",
           isMainAccount: form.mainAccount,
+          isaKind: isaKindToSave(form),
         });
         accountId = created.id;
       }
@@ -216,6 +246,49 @@ function AccountForm() {
                 ))}
               </div>
             </fieldset>
+
+            {canBeIsa(form.accountType) && (
+              <div className="mb-3">
+                <Form.Check
+                  id="account-is-isa"
+                  label="This is an ISA"
+                  checked={form.isIsa}
+                  onChange={update("isIsa")}
+                  disabled={busy}
+                />
+                {form.isIsa && (
+                  <fieldset className="mt-2 ms-4">
+                    <legend className="form-label fs-6">Kind of ISA</legend>
+                    {form.isaKindNotSet && (
+                      <p className="small mb-2">
+                        This account was set up before ISAs had a kind. Choose
+                        Savings or Investments above, then its kind. It counts
+                        towards your allowance whichever you choose.
+                      </p>
+                    )}
+                    <div className="type-choices">
+                      {isaKindsFor(form.accountType).map((kind) => (
+                        <Form.Check
+                          key={kind.value}
+                          type="radio"
+                          className="type-choice"
+                          id={`isa-kind-${kind.value}`}
+                          name="isaKind"
+                          label={kind.label}
+                          value={kind.value}
+                          checked={form.isaKind === kind.value}
+                          onChange={update("isaKind")}
+                          disabled={busy}
+                        />
+                      ))}
+                    </div>
+                    <Form.Text>
+                      Money you pay in counts towards your ISA allowance.
+                    </Form.Text>
+                  </fieldset>
+                )}
+              </div>
+            )}
 
             {editing ? (
               <p className="text-muted mb-0">

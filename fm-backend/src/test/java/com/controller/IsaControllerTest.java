@@ -32,7 +32,8 @@ class IsaControllerTest {
 
     private IsaAllowanceResponse year() {
         return new IsaAllowanceResponse(2026, "2026/27", LocalDate.of(2026, 4, 6), LocalDate.of(2027, 4, 5),
-                new BigDecimal("20000.00"), null, new BigDecimal("3000.00"), new BigDecimal("17000.00"), List.of("ISA"));
+                new BigDecimal("20000.00"), null, new BigDecimal("3000.00"), new BigDecimal("17000.00"), List.of("ISA"),
+                List.of(), BigDecimal.ZERO, null, new BigDecimal("4000.00"), BigDecimal.ZERO, null);
     }
 
     @Test

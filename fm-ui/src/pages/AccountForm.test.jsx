@@ -25,7 +25,11 @@ const existing = {
 
 let requests;
 
-function mockFetch({ saveStatus = 200, saveMessage = "" } = {}) {
+function mockFetch({
+  saveStatus = 200,
+  saveMessage = "",
+  account = existing,
+} = {}) {
   requests = [];
   global.fetch = jest.fn((url, options = {}) => {
     const method = options.method ?? "GET";
@@ -38,7 +42,7 @@ function mockFetch({ saveStatus = 200, saveMessage = "" } = {}) {
       });
     if (path === "/accounts/banks") return response(200, ["Barclays", "Monzo"]);
     if (path === "/accounts/account/1" && method === "GET")
-      return response(200, existing);
+      return response(200, account);
     if (method === "DELETE") return response(204, "");
     if (saveStatus !== 200) return response(saveStatus, saveMessage);
     if (method === "POST") return response(201, { id: 7 });
@@ -96,6 +100,7 @@ test("adding a credit card needs no sort code and opens the new account", async 
         balanceDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
         currency: "GBP",
         isMainAccount: false,
+        isaKind: "",
       },
     },
   ]);
@@ -165,6 +170,7 @@ test("editing fills in the account and renaming saves only the details", async (
         sortCode: "11-22-33",
         accountNumber: "12345678",
         mainAccount: true,
+        isaKind: "",
       },
     },
   ]);
@@ -200,4 +206,91 @@ test("deleting an account asks first", async () => {
     { method: "DELETE", path: "/accounts/account/1", body: undefined },
   ]);
   expect(screen.getByText("Accounts page")).toBeInTheDocument();
+});
+
+test("only Savings and Investments can be ISAs, each with its own kinds", async () => {
+  mockFetch();
+  await renderForm("/accounts/new");
+
+  fireEvent.click(screen.getByLabelText("Current account"));
+  expect(screen.queryByLabelText("This is an ISA")).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByLabelText("Savings"));
+  fireEvent.click(screen.getByLabelText("This is an ISA"));
+  expect(screen.getByLabelText("Cash ISA")).toBeInTheDocument();
+  expect(screen.getByLabelText("Help to Buy ISA")).toBeInTheDocument();
+  expect(screen.getByLabelText("Lifetime ISA")).toBeInTheDocument();
+  expect(
+    screen.queryByLabelText("Stocks and shares ISA")
+  ).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByLabelText("Investments"));
+  expect(screen.getByLabelText("Stocks and shares ISA")).toBeInTheDocument();
+  expect(screen.getByLabelText("Lifetime ISA")).toBeInTheDocument();
+  expect(screen.queryByLabelText("Cash ISA")).not.toBeInTheDocument();
+});
+
+test("an ISA needs its kind, which is then saved", async () => {
+  mockFetch();
+  await renderForm("/accounts/new");
+
+  fireEvent.change(screen.getByLabelText("Name"), {
+    target: { value: "Vanguard ISA" },
+  });
+  fireEvent.click(screen.getByLabelText("Investments"));
+  fireEvent.click(screen.getByLabelText("This is an ISA"));
+  await save("Add account");
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "Choose the kind of ISA."
+  );
+  expect(requests).toEqual([]);
+
+  fireEvent.click(screen.getByLabelText("Stocks and shares ISA"));
+  await save("Add account");
+
+  expect(requests[0].body).toMatchObject({
+    accountType: "INVESTMENTS",
+    isaKind: "STOCKS_AND_SHARES",
+  });
+});
+
+test("a kind the new type can't be is cleared, and unticking saves it as not an ISA", async () => {
+  mockFetch({
+    account: { ...existing, accountType: "SAVINGS", isaKind: "CASH" },
+  });
+  await renderForm("/accounts/1/edit");
+
+  expect(screen.getByLabelText("This is an ISA")).toBeChecked();
+  expect(screen.getByLabelText("Cash ISA")).toBeChecked();
+  fireEvent.click(screen.getByLabelText("Investments"));
+  await save("Save changes");
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "Choose the kind of ISA."
+  );
+
+  fireEvent.click(screen.getByLabelText("This is an ISA"));
+  await save("Save changes");
+  expect(requests[0].body).toMatchObject({
+    accountType: "INVESTMENTS",
+    isaKind: "",
+  });
+});
+
+test("an ISA whose kind isn't set asks for it", async () => {
+  mockFetch({
+    account: { ...existing, accountType: "SAVINGS", isaKind: "NOT_SET" },
+  });
+  await renderForm("/accounts/1/edit");
+
+  expect(screen.getByLabelText("This is an ISA")).toBeChecked();
+  expect(screen.getByText(/set up before ISAs had a kind/)).toBeInTheDocument();
+  ["Cash ISA", "Help to Buy ISA", "Lifetime ISA"].forEach((kind) =>
+    expect(screen.getByLabelText(kind)).not.toBeChecked()
+  );
+  await save("Save changes");
+
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "Choose the kind of ISA."
+  );
+  expect(requests).toEqual([]);
 });

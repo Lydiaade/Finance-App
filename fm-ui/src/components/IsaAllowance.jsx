@@ -1,14 +1,21 @@
 import { useCallback, useEffect, useState } from "react";
 import { Alert, Button, Form, ProgressBar } from "react-bootstrap";
 import { Link } from "react-router-dom";
+import { isaKindLabel } from "../helpers/accounts";
 import { fetchIsaAllowance, saveIsaAllowance } from "../helpers/isa";
 import { formatMoney } from "../helpers/utils";
 
-// This tax year's ISA allowance: how much new money has gone in and how much is left.
+function isMoney(text) {
+  return text !== "" && !Number.isNaN(Number(text)) && Number(text) >= 0;
+}
+
+// This tax year's ISA allowance: how much new money has gone in, how much is left, what went into
+// each ISA and, with a Lifetime ISA, how much of its limit (part of the allowance) is used.
 function IsaAllowance() {
   const [year, setYear] = useState(null);
   const [editing, setEditing] = useState(false);
   const [amount, setAmount] = useState("");
+  const [lifetimeLimit, setLifetimeLimit] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -18,6 +25,9 @@ function IsaAllowance() {
         setYear(loaded);
         setEditing(loaded.allowance === null);
         setAmount(String(loaded.allowance ?? loaded.suggestedAllowance ?? ""));
+        setLifetimeLimit(
+          String(loaded.lifetimeLimit ?? loaded.suggestedLifetimeLimit ?? "")
+        );
       })
       .catch((err) => setError(err.message));
   }, []);
@@ -26,14 +36,22 @@ function IsaAllowance() {
 
   const save = async (event) => {
     event.preventDefault();
-    if (amount === "" || Number.isNaN(Number(amount)) || Number(amount) < 0) {
+    if (!isMoney(amount)) {
       setError("Enter the allowance in pounds.");
+      return;
+    }
+    if (hasLifetimeIsa && !isMoney(lifetimeLimit)) {
+      setError("Enter the Lifetime ISA limit in pounds.");
       return;
     }
     setBusy(true);
     setError("");
     try {
-      const saved = await saveIsaAllowance(year.startYear, Number(amount));
+      const saved = await saveIsaAllowance(
+        year.startYear,
+        Number(amount),
+        hasLifetimeIsa ? Number(lifetimeLimit) : undefined
+      );
       setYear(saved);
       setEditing(false);
     } catch (err) {
@@ -42,6 +60,9 @@ function IsaAllowance() {
       setBusy(false);
     }
   };
+
+  const isaAccounts = year?.isaAccounts ?? [];
+  const hasLifetimeIsa = isaAccounts.some((isa) => isa.isaKind === "LIFETIME");
 
   if (year === null) {
     return error ? <Alert variant="warning">{error}</Alert> : null;
@@ -97,6 +118,22 @@ function IsaAllowance() {
               The allowance can change each tax year, so check the current one.
             </Form.Text>
           </Form.Group>
+          {hasLifetimeIsa && (
+            <Form.Group controlId="isa-lifetime-limit" className="mt-2">
+              <Form.Label className="small">
+                Lifetime ISA limit for {year.label} (£)
+              </Form.Label>
+              <Form.Control
+                type="number"
+                step="0.01"
+                min="0"
+                value={lifetimeLimit}
+                onChange={(event) => setLifetimeLimit(event.target.value)}
+                disabled={busy}
+              />
+              <Form.Text>Part of the allowance, not extra to it.</Form.Text>
+            </Form.Group>
+          )}
         </Form>
       ) : (
         <>
@@ -118,6 +155,48 @@ function IsaAllowance() {
             </Button>
           </div>
         </>
+      )}
+
+      {!editing && isaAccounts.length > 0 && (
+        <ul className="isa-paid-in list-unstyled small mt-2 mb-0">
+          {isaAccounts.map((isa) => (
+            <li key={isa.accountId}>
+              <span>
+                {isa.name}
+                <span className="text-muted">
+                  {" "}
+                  · {isaKindLabel(isa.isaKind)}
+                </span>
+              </span>
+              <span>{formatMoney(isa.paidIn)}</span>
+            </li>
+          ))}
+          {Number(year.paidInWithoutAccount) > 0 && (
+            <li>
+              <span className="text-muted">
+                Counted by segment, ISA not known
+              </span>
+              <span>{formatMoney(year.paidInWithoutAccount)}</span>
+            </li>
+          )}
+        </ul>
+      )}
+      {!editing && hasLifetimeIsa && (
+        <div className="text-muted small mt-1">
+          Lifetime ISA: {formatMoney(year.lifetimePaidIn)} paid in
+          {year.lifetimeLimit === null
+            ? ". "
+            : ` of its ${formatMoney(year.lifetimeLimit)} limit. `}
+          {year.lifetimeLimit === null && (
+            <Button
+              variant="link"
+              className="p-0 align-baseline small"
+              onClick={() => setEditing(true)}
+            >
+              Enter its limit
+            </Button>
+          )}
+        </div>
       )}
 
       {year.countingSegments.length === 0 && (

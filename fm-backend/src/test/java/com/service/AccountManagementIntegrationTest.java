@@ -2,6 +2,7 @@ package com.service;
 
 import com.dto.BankAccount;
 import com.dto.BankAccountType;
+import com.dto.IsaKind;
 import com.dto.request.NewBankAccountRequest;
 import com.dto.request.UpdateAccountRequest;
 import com.repository.AccountRepository;
@@ -43,6 +44,70 @@ class AccountManagementIntegrationTest {
         entityManager.flush();
         entityManager.clear();
         return accountRepository.findById(account.getId()).orElseThrow();
+    }
+
+    private NewBankAccountRequest isaRequest(String type, String isaKind) {
+        return new NewBankAccountRequest("ISA", null, null, BigDecimal.ZERO, type, "Vanguard", "GBP", "2026-12-01", false, isaKind);
+    }
+
+    @Test
+    void savingsCanBeACashHelpToBuyOrLifetimeIsaAndInvestmentsAStocksAndSharesOrLifetimeIsa() {
+        for (String kind : new String[]{"CASH", "HELP_TO_BUY", "LIFETIME"}) {
+            assertEquals(IsaKind.valueOf(kind), reload(accountService.createAccount(isaRequest("SAVINGS", kind))).getIsaKind());
+        }
+        for (String kind : new String[]{"STOCKS_AND_SHARES", "LIFETIME"}) {
+            assertEquals(IsaKind.valueOf(kind), reload(accountService.createAccount(isaRequest("INVESTMENTS", kind))).getIsaKind());
+        }
+        assertNull(reload(accountService.createAccount(isaRequest("SAVINGS", ""))).getIsaKind());
+    }
+
+    @Test
+    void anyOtherPairingIsRefused() {
+        assertThrows(IllegalArgumentException.class, () -> accountService.createAccount(isaRequest("INVESTMENTS", "CASH")));
+        assertThrows(IllegalArgumentException.class, () -> accountService.createAccount(isaRequest("SAVINGS", "STOCKS_AND_SHARES")));
+        assertThrows(IllegalArgumentException.class, () -> accountService.createAccount(isaRequest("CURRENT", "CASH")));
+        assertThrows(IllegalArgumentException.class, () -> accountService.createAccount(isaRequest("PENSION", "LIFETIME")));
+        assertThrows(IllegalArgumentException.class, () -> accountService.createAccount(isaRequest("SAVINGS", "NOT_SET")));
+        assertThrows(IllegalArgumentException.class, () -> accountService.createAccount(isaRequest("SAVINGS", "PREMIUM_BONDS")));
+        assertThrows(IllegalArgumentException.class, () -> accountService.createAccount(isaRequest("ISA", null)));
+    }
+
+    @Test
+    void anAccountCanBeChangedToOrFromAnIsa() throws FileNotFoundException {
+        BankAccount savings = accountService.createAccount(isaRequest("SAVINGS", null));
+
+        accountService.updateAccount(savings.getId(), new UpdateAccountRequest(null, null, null, null, null, null, "CASH"));
+        assertEquals(IsaKind.CASH, reload(savings).getIsaKind());
+
+        accountService.updateAccount(savings.getId(), new UpdateAccountRequest(null, null, "INVESTMENTS", null, null, null, "STOCKS_AND_SHARES"));
+        assertEquals(BankAccountType.INVESTMENTS, reload(savings).getAccountType());
+        assertEquals(IsaKind.STOCKS_AND_SHARES, reload(savings).getIsaKind());
+
+        accountService.updateAccount(savings.getId(), new UpdateAccountRequest(null, null, null, null, null, null, ""));
+        assertNull(reload(savings).getIsaKind());
+    }
+
+    @Test
+    void changingTheTypeToOneTheIsaCantBeIsRefused() {
+        BankAccount isa = accountService.createAccount(isaRequest("SAVINGS", "CASH"));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> accountService.updateAccount(isa.getId(), new UpdateAccountRequest(null, null, "CURRENT", null, null, null)));
+        assertThrows(IllegalArgumentException.class,
+                () -> accountService.updateAccount(isa.getId(), new UpdateAccountRequest(null, null, "INVESTMENTS", null, null, null)));
+    }
+
+    @Test
+    void anIsaWhoseKindIsNotSetKeepsItUntilOneIsChosen() throws FileNotFoundException {
+        BankAccount old = accountService.createAccount(isaRequest("SAVINGS", null));
+        old.setIsaKind(IsaKind.NOT_SET);
+        accountRepository.save(old);
+
+        accountService.updateAccount(old.getId(), new UpdateAccountRequest("Renamed", null, null, null, null, null));
+        assertEquals(IsaKind.NOT_SET, reload(old).getIsaKind());
+
+        accountService.updateAccount(old.getId(), new UpdateAccountRequest(null, null, "INVESTMENTS", null, null, null, "STOCKS_AND_SHARES"));
+        assertEquals(IsaKind.STOCKS_AND_SHARES, reload(old).getIsaKind());
     }
 
     @Test

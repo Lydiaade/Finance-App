@@ -24,7 +24,7 @@
 | 13 | Overview tabs and month insights | Both | Medium | Done (#61) |
 | 14 | Year view | Both | Medium | Done (#62) |
 | 18 | More date formats in bank files | Both | Small | Done (#69) |
-| 19 | ISAs that are also savings or investments | Both, with a separate review | Medium | Not started |
+| 19 | ISAs that are also savings or investments | Both, with a separate review | Medium | In review |
 | 15 | Payslips and tax rates | Both, with a separate review | Large | Later |
 | 16 | Tax view | Both | Medium | Later |
 
@@ -224,13 +224,15 @@ Design: [add an account](https://claude.ai/artifact/GWn4i29AF2UHisRi29ZEGu#artbo
 
 An ISA is a tax wrapper around savings or investments, not a type of its own. Today an account is either an ISA or one of those, so a stocks and shares ISA is grouped with savings.
 
-- [ ] Take ISA out of the account types, and add an optional kind of ISA: cash, Help to Buy, stocks and shares, or Lifetime
-- [ ] On the form, show “This is an ISA” only for Savings and Investments. Savings offers cash, Help to Buy and Lifetime; Investments offers stocks and shares and Lifetime. Refuse any other pairing in the backend too
-- [ ] Add a Flyway migration that turns existing ISA accounts into Savings with the kind “not set”, and ask for the type and kind on the Accounts screen. Never guess from the name
-- [ ] Use the kind of ISA instead of `BankAccountType.ISA` in `MoveRules` and `IsaService`. Money into any ISA counts as saved and towards the allowance, each once
-- [ ] Group ISAs with the savings or investments they hold, with an ISA label beside the name, and list what was paid into each ISA under the allowance
-- [ ] Show the £4,000 Lifetime ISA limit, which is part of the overall allowance. Store it by tax year like the allowance
-- [ ] Update rule 7, the accounts table in `docs/finance-rules.md` and the Help page
+- [x] Take ISA out of the account types, and add an optional kind of ISA: cash, Help to Buy, stocks and shares, or Lifetime
+- [x] On the add and edit forms, show “This is an ISA” only for Savings and Investments. Existing accounts can be changed at any time, keeping their transactions and balances, and the ISA allowance is worked out again from their past moves. Savings offers cash, Help to Buy and Lifetime; Investments offers stocks and shares and Lifetime. Refuse any other pairing in the backend too
+- [x] Add a Flyway migration that turns existing ISA accounts into Savings with the kind “not set”, and ask for the type and kind on the Accounts screen. Never guess from the name
+- [x] Use the kind of ISA instead of `BankAccountType.ISA` in `MoveRules` and `IsaService`. Money into any ISA counts as saved and towards the allowance, each once
+- [x] Group ISAs with the savings or investments they hold, with an ISA label beside the name, and list what was paid into each ISA under the allowance
+- [x] Show the £4,000 Lifetime ISA limit, which is part of the overall allowance. Store it by tax year like the allowance
+- [x] Update rule 7, the accounts table in `docs/finance-rules.md` and the Help page
+
+Built: the kind of ISA is `BankAccount.isaKind` (`IsaKind`), added by `V4__isa_kind.sql`, which also holds the Lifetime ISA limit on `isa_allowances`. `MoveRules` and `IsaService` check the kind instead of the account type.
 
 **Done when:** net worth, saved and ISA allowance used are the same before and after the migration, and a stocks and shares ISA shows under Investments and still uses the allowance.
 

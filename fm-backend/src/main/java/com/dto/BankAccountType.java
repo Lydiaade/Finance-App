@@ -4,14 +4,13 @@ public enum BankAccountType {
     CURRENT,
     CREDIT_CARD,
     SAVINGS,
-    ISA,
     INVESTMENTS,
     PENSION,
     LOAN;
 
     // Money already held as savings: a Savings-role transfer on one of these isn't new saving.
     public boolean holdsSavings() {
-        return this == SAVINGS || this == ISA || this == INVESTMENTS || this == PENSION;
+        return this == SAVINGS || this == INVESTMENTS || this == PENSION;
     }
 
     // Accounts saved before these types existed were DEBIT or CREDIT.

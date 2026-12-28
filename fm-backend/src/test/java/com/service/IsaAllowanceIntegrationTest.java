@@ -2,10 +2,12 @@ package com.service;
 
 import com.dto.BankAccount;
 import com.dto.BankAccountType;
+import com.dto.IsaKind;
 import com.dto.Segment;
 import com.dto.Transaction;
 import com.dto.TransactionType;
 import com.dto.request.IsaAllowanceRequest;
+import com.dto.response.IsaAccountPaidInResponse;
 import com.dto.response.IsaAllowanceResponse;
 import com.repository.AccountRepository;
 import com.repository.SegmentRepository;
@@ -47,12 +49,18 @@ class IsaAllowanceIntegrationTest {
     @BeforeEach
     void setUp() {
         current = account("Current", BankAccountType.CURRENT);
-        cashIsa = account("Cash ISA", BankAccountType.ISA);
-        stocksIsa = account("Stocks and shares ISA", BankAccountType.ISA);
+        cashIsa = isa("Cash ISA", BankAccountType.SAVINGS, IsaKind.CASH);
+        stocksIsa = isa("Stocks and shares ISA", BankAccountType.INVESTMENTS, IsaKind.STOCKS_AND_SHARES);
         Segment isa = new Segment("ISA");
         isa.setCountsTowardsIsa(true);
         segmentRepository.save(isa);
         segmentRepository.save(new Segment("Savings"));
+    }
+
+    private BankAccount isa(String name, BankAccountType type, IsaKind kind) {
+        BankAccount account = account(name, type);
+        account.setIsaKind(kind);
+        return accountRepository.save(account);
     }
 
     private BankAccount account(String name, BankAccountType type) {
@@ -68,8 +76,79 @@ class IsaAllowanceIntegrationTest {
         transactionRepository.save(transaction);
     }
 
+    // Money moved from one account into another, with only this side known.
+    private void move(BankAccount from, BankAccount to, String date, String amount) {
+        Transaction transaction = new Transaction(LocalDate.parse(date), from, new BigDecimal(amount).negate(), "Debit", "MOVE", "");
+        transaction.setTransferAccount(to);
+        transaction.setType(TransactionType.TRANSFER);
+        transaction.setSegment("Undefined");
+        transactionRepository.save(transaction);
+    }
+
     private void assertMoney(String expected, BigDecimal actual) {
         assertEquals(0, new BigDecimal(expected).compareTo(actual), "expected " + expected + " but was " + actual);
+    }
+
+    @Test
+    void whatWentIntoEachIsaIsListedAndMoneyCountedBySegmentIsKeptApart() {
+        BankAccount lifetime = isa("Lifetime ISA", BankAccountType.SAVINGS, IsaKind.LIFETIME);
+        move(current, cashIsa, "2026-05-01", "1000.00");
+        move(current, lifetime, "2026-05-02", "300.00");
+        move(current, lifetime, "2026-06-02", "200.00");
+        add(current, "2026-07-01", "-50.00", "ISA");
+
+        IsaAllowanceResponse year = isaService.getAllowance(2026);
+
+        assertMoney("1550.00", year.paidIn());
+        assertMoney("50.00", year.paidInWithoutAccount());
+        assertEquals(List.of("Cash ISA", "Lifetime ISA", "Stocks and shares ISA"),
+                year.isaAccounts().stream().map(IsaAccountPaidInResponse::name).toList());
+        assertMoney("1000.00", year.isaAccounts().get(0).paidIn());
+        assertMoney("500.00", year.isaAccounts().get(1).paidIn());
+        assertMoney("0", year.isaAccounts().get(2).paidIn());
+        assertMoney("500.00", year.lifetimePaidIn());
+    }
+
+    @Test
+    void theLifetimeLimitIsStoredForEachTaxYearAndSuggestedForTheNext() {
+        assertMoney("4000.00", isaService.getAllowance(2026).suggestedLifetimeLimit());
+        assertNull(isaService.getAllowance(2026).lifetimeLimit());
+
+        BankAccount lifetime = isa("Lifetime ISA", BankAccountType.SAVINGS, IsaKind.LIFETIME);
+        move(current, lifetime, "2026-05-02", "1000.00");
+        IsaAllowanceResponse saved = isaService.setAllowance(2026, new IsaAllowanceRequest(new BigDecimal("20000"), new BigDecimal("4500")));
+
+        assertMoney("4500.00", saved.lifetimeLimit());
+        assertMoney("3500.00", saved.lifetimeLeft());
+        assertMoney("4500.00", isaService.getAllowance(2027).suggestedLifetimeLimit());
+        assertMoney("4500.00", isaService.setAllowance(2026, new IsaAllowanceRequest(new BigDecimal("21000"))).lifetimeLimit());
+        assertThrows(IllegalArgumentException.class,
+                () -> isaService.setAllowance(2026, new IsaAllowanceRequest(new BigDecimal("20000"), new BigDecimal("20001"))));
+        assertThrows(IllegalArgumentException.class,
+                () -> isaService.setAllowance(2026, new IsaAllowanceRequest(new BigDecimal("20000"), new BigDecimal("-1"))));
+        assertThrows(IllegalArgumentException.class,
+                () -> isaService.setAllowance(2026, new IsaAllowanceRequest(new BigDecimal("4000"))));
+    }
+
+    @Test
+    void anIsaWhoseKindIsNotSetStillCounts() {
+        BankAccount old = isa("Old ISA", BankAccountType.SAVINGS, IsaKind.NOT_SET);
+        move(current, old, "2026-05-01", "800.00");
+        add(old, "2026-06-01", "-100.00", "ISA");
+
+        assertMoney("800.00", isaService.getAllowance(2026).paidIn());
+    }
+
+    @Test
+    void markingAnAccountAsAnIsaLaterCountsWhatWasAlreadyMovedIntoIt() {
+        BankAccount savings = account("Easy access", BankAccountType.SAVINGS);
+        move(current, savings, "2026-05-01", "700.00");
+        assertMoney("0", isaService.getAllowance(2026).paidIn());
+
+        savings.setIsaKind(IsaKind.CASH);
+        accountRepository.save(savings);
+
+        assertMoney("700.00", isaService.getAllowance(2026).paidIn());
     }
 
     @Test

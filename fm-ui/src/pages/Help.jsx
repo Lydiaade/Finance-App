@@ -216,9 +216,16 @@ function Help() {
           that date. If it doesn&apos;t match your bank, open the account and
           choose Update balance.
         </p>
-        <p className="mb-0">
+        <p>
           Net worth is all your accounts added up, minus loans and card
           balances.
+        </p>
+        <p className="mb-0">
+          An ISA is a Savings or Investments account with “This is an ISA”
+          ticked when you add or edit it. Choose its kind: cash, Help to Buy or
+          Lifetime for savings, stocks and shares or Lifetime for investments.
+          Money moved into it counts towards your ISA allowance, shown on{" "}
+          <Link to="/accounts">Accounts</Link> with what went into each ISA.
         </p>
       </Section>
 
@@ -230,6 +237,7 @@ function Help() {
         <ul className="mb-0">
           <li>turning carry-over on or off</li>
           <li>changing how a segment counts</li>
+          <li>marking an account as an ISA, or not</li>
           <li>merging segments</li>
           <li>changing the segment or type of an old payment</li>
           <li>importing older payments, or undoing an import</li>

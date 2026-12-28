@@ -53,6 +53,7 @@ class FlywayUpgradeTest {
         jdbc.update("INSERT INTO transaction (id, account_id, amount, paid_to, segment, date) VALUES (1, 1, -12.50, 'TESCO', 'Supermarket', DATE '2026-12-01')");
         jdbc.update("INSERT INTO payee_segment_rules (id, paid_to, segment, match_type) VALUES (1, 'TESCO', 'Supermarket', NULL)");
         jdbc.update("INSERT INTO payee_type_rules (id, paid_to, type) VALUES (1, 'TESCO', 'SPENDING')");
+        jdbc.update("INSERT INTO bank_account (id, name, is_main_bank_account, account_type) VALUES (2, 'Old ISA', false, 'ISA')");
     }
 
     @AfterEach
@@ -114,7 +115,9 @@ class FlywayUpgradeTest {
         assertEquals(new BigDecimal("-12.50"), jdbc.queryForObject("SELECT amount FROM transaction WHERE id = 1", BigDecimal.class));
         assertEquals("EXACT", jdbc.queryForObject("SELECT match_type FROM payee_segment_rules WHERE id = 1", String.class));
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM account_balances", Integer.class));
-        assertEquals(List.of("0", "1", "2", "3"), appliedVersions());
+        assertEquals(Map.of("account_type", "SAVINGS", "isa_kind", "NOT_SET"),
+                jdbc.queryForMap("SELECT account_type, isa_kind FROM bank_account WHERE id = 2"));
+        assertEquals(List.of("0", "1", "2", "3", "4"), appliedVersions());
     }
 
     @Test
@@ -123,11 +126,11 @@ class FlywayUpgradeTest {
         assertTrue(causedByFlyway(refused), "expected Flyway to stop the app, but: " + refused);
 
         try (ConfigurableApplicationContext restoring = startApp(RESTORE_ARGUMENTS)) {
-            assertEquals(List.of("0", "1", "2", "3"), appliedVersions());
+            assertEquals(List.of("0", "1", "2", "3", "4"), appliedVersions());
             assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM transaction", Integer.class));
         }
         try (ConfigurableApplicationContext normal = startApp(List.of())) {
-            assertEquals(List.of("0", "1", "2", "3"), appliedVersions());
+            assertEquals(List.of("0", "1", "2", "3", "4"), appliedVersions());
         }
     }
 

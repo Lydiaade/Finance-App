@@ -41,10 +41,12 @@ Moves to savings and card payments should be typed Transfer; the monthly review 
 | Type | What to track |
 | --- | --- |
 | Everyday | Two current accounts and a credit card |
-| Savings | Personal, high interest, holiday and long-term savings |
-| ISAs | Help to Buy ISA, cash ISA, and stocks and shares ISA |
+| Savings | Personal, high interest, holiday and long-term savings, and the cash and Help to Buy ISAs |
+| Investments | The stocks and shares ISA |
 | Long term | Workplace pensions |
 | Debt | Student loan and credit card balance |
+
+An ISA isn't a type of account: it's a Savings or Investments account marked "This is an ISA", with its kind. Savings can be a cash, Help to Buy or Lifetime ISA; Investments can be a stocks and shares or Lifetime ISA. An ISA is grouped, and counted as saved, with the savings or investments it holds. Accounts that were the old ISA type became Savings with the kind not set, until it's chosen on the Accounts screen; they still count as ISAs. An account can be changed to or from an ISA at any time, keeping its transactions and balances.
 
 ## Rules
 
@@ -56,6 +58,6 @@ Moves to savings and card payments should be typed Transfer; the monthly review 
 5. **Savings rate** is saved divided by take-home pay. Pension payments are left out because they come out before take-home pay.
 6. **Net worth** is all account, investment and pension balances, minus debts. Card and loan balances are what's owed, so they count as negative; a loan always does, even if entered without the minus. Net worth is the Accounts screen's balances added up, so it equals the group totals.
    - **An account's balance** is worked out from its latest dated balance (the one entered when it was added, or one entered since with Update balance), plus the transactions after that date. A balance on a date is the balance at the end of that day, so that day's transactions are already in it. Earlier balances are kept as a history.
-7. **ISA allowance used** counts new money paid into every ISA. Growth and transfers between ISAs don’t count. In the app, money counts when it goes out of any account except an ISA in a segment marked “Count towards ISA allowance”, so money from savings, investments or a card counts as new money. Money taken back out doesn’t give allowance back. Known limits: a payment into an ISA from an account not in the app isn’t seen, and flexible ISAs, where withdrawals can be paid back without using allowance, aren’t handled. The allowance for each tax year is entered in the app.
+7. **ISA allowance used** counts new money paid into every ISA (any account with a kind of ISA). Growth and transfers between ISAs don’t count. In the app, money counts when it goes out of any account except an ISA in a segment marked “Count towards ISA allowance”, so money from savings, investments or a card counts as new money. Money taken back out doesn’t give allowance back. Known limits: a payment into an ISA from an account not in the app isn’t seen, and flexible ISAs, where withdrawals can be paid back without using allowance, aren’t handled. The allowance for each tax year is entered in the app. The Accounts screen lists what moved into each ISA; money counted by its segment doesn't say which ISA it went to, so it's shown on its own. The Lifetime ISA limit is part of the allowance, not extra to it, and is entered for each tax year like the allowance (£4,000 is suggested when no earlier year has one). Because the allowance is worked out from the moves each time, changing an account to or from an ISA changes what counts, including for past months.
 8. **A tax year** runs from 6 April to 5 April. The monthly view uses calendar months, April to March.
 9. **Limits and rates** are stored by tax year, never fixed in the code.

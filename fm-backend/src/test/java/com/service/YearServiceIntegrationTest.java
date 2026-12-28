@@ -2,6 +2,7 @@ package com.service;
 
 import com.dto.BankAccount;
 import com.dto.BankAccountType;
+import com.dto.IsaKind;
 import com.dto.Transaction;
 import com.dto.TransactionType;
 import com.dto.request.RecordBalanceRequest;
@@ -52,7 +53,9 @@ class YearServiceIntegrationTest {
         BankAccount savings = account("Rainy day savings", BankAccountType.SAVINGS, "0.00", "2026-03-31");
         BankAccount pension = account("Workplace pension", BankAccountType.PENSION, "9000.00", "2026-03-15");
         BankAccount loan = account("Student loan", BankAccountType.LOAN, "10000.00", "2026-03-31");
-        account("New ISA", BankAccountType.ISA, "100.00", "2026-08-01");
+        BankAccount newIsa = account("New ISA", BankAccountType.SAVINGS, "100.00", "2026-08-01");
+        newIsa.setIsaKind(IsaKind.CASH);
+        accountRepository.save(newIsa);
 
         add(current, "2026-04-25", "2000.00", "Salary", TransactionType.INCOME);
         add(current, "2026-04-28", "-100.00", "Tithe", TransactionType.SPENDING);

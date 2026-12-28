@@ -22,14 +22,13 @@ class BankAccountTypeTest {
 
     @Test
     void typesAreSavedByName() {
-        assertEquals("ISA", converter.convertToDatabaseColumn(BankAccountType.ISA));
+        assertEquals("INVESTMENTS", converter.convertToDatabaseColumn(BankAccountType.INVESTMENTS));
         assertNull(converter.convertToDatabaseColumn(null));
     }
 
     @Test
-    void savingsIsasInvestmentsAndPensionsHoldSavings() {
+    void savingsInvestmentsAndPensionsHoldSavings() {
         assertTrue(BankAccountType.SAVINGS.holdsSavings());
-        assertTrue(BankAccountType.ISA.holdsSavings());
         assertTrue(BankAccountType.INVESTMENTS.holdsSavings());
         assertTrue(BankAccountType.PENSION.holdsSavings());
         assertFalse(BankAccountType.CURRENT.holdsSavings());

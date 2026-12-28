@@ -11,11 +11,12 @@ export async function fetchIsaAllowance(taxYear) {
   return response.json();
 }
 
-export async function saveIsaAllowance(taxYear, amount) {
+// lifetimeLimit left out keeps the Lifetime ISA limit already saved for the year.
+export async function saveIsaAllowance(taxYear, amount, lifetimeLimit) {
   const response = await fetch(`${BACKEND_URL}/isa/allowance/${taxYear}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ amount }),
+    body: JSON.stringify({ amount, lifetimeLimit }),
   });
   if (!response.ok) {
     throw new Error(
